@@ -11,8 +11,9 @@ import { routeKey } from './history/routeKey';
 import { Toast, useToast } from './ui/Toast';
 import { USES } from './rules/uses';
 import { runPresetsSliced, bandsFromFloors, type PresetResult } from './design/presets';
-import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, inBin, purgeBin, trashDesign, untrashDesign, deleteForever, type MyDesign } from './design/mine';
+import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, inBin, purgeBin, trashDesign, untrashDesign, deleteForever, nearbyDesigns, refileDesign, type MyDesign } from './design/mine';
 import { Bin } from './ui/Bin';
+import { EarlierShape } from './ui/EarlierShape';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
 import { fromLocalBands, lngLatOf, toLocalBands } from './design/convert';
 import { Editor } from './editor/Editor';
@@ -381,6 +382,29 @@ export default function App() {
     toast.show(`Moved “${name}” to the bin.`, { label: 'Undo', run: () => setMine((all) => untrashDesign(all, id)) });
   }, [mine, toast]);
   const binItems = useMemo(() => mine.filter((m) => inBin(m) && m.plot === plotHash).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!)), [mine, plotHash]);
+  // designs saved for an earlier shape of this plot (undo-bin-rotate spec §10.2): file one here, or load its own plot back
+  const earlierItems = useMemo(() => nearbyDesigns(mine, plotHash), [mine, plotHash]);
+  const checkHere = useCallback((id: string) => {
+    const m = mine.find((x) => x.id === id);
+    if (!m) return;
+    const name = m.file.name, was = m.plot, here = plotHash;
+    setMine((all) => refileDesign(all, id, here));
+    toast.show(`Moved ‘${name}’ to this plot.`, { label: 'Undo', run: () => {
+      setMine((all) => refileDesign(all, id, was));
+      setSelected((s) => (s === id ? null : s));
+      setCompare((c) => (c === id ? null : c));
+    } });
+  }, [mine, plotHash, toast]);
+  const openPlotOf = useCallback((id: string) => {
+    const m = mine.find((x) => x.id === id);
+    if (!m?.file.plot || m.file.plot.length < 3) return;
+    try {
+      const ll = lngLatOf(m.file);
+      placeImported(m.file.plot.map((p) => ll(p as [number, number])), `Load plot of ‘${m.file.name}’`);
+    } catch (e) {
+      toast.show(`Could not load the plot of ‘${m.file.name}’: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [mine, placeImported, toast]);
 
   // ---- guided editor: open, start from, import, save, close; the selected band's outline is edited on the map
   const editDesignFor = useCallback((id: string): EditDesign | null => {
@@ -786,6 +810,7 @@ export default function App() {
         onDeleteMine={deleteMine}
         binSlot={<Bin items={binItems} onRestore={(id) => { setMine((all) => untrashDesign(all, id)); toast.show(`Restored “${mine.find((m) => m.id === id)?.file.name ?? 'design'}”.`); }}
           onDeleteForever={(id) => setMine((all) => deleteForever(all, id))} onEmpty={() => setMine((all) => all.filter((m) => !(inBin(m) && m.plot === plotHash)))} />}
+        earlierSlot={earlierItems.length ? <EarlierShape items={earlierItems} onCheckHere={checkHere} onOpenPlot={openPlotOf} /> : null}
         onOpenGallery={() => setGalleryOpen(true)}
         dp={dp}
         onDp={setDp}

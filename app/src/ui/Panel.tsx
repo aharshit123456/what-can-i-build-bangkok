@@ -70,6 +70,8 @@ interface Props {
   onDeleteMine: (id: string) => void;
   /** deleted designs of this plot (the bin) */
   binSlot?: ReactNode;
+  /** designs saved for an earlier shape of this plot (spec §10.2), shown at the end of My designs; null when there are none */
+  earlierSlot?: ReactNode;
   onOpenGuide: () => void;
   /** open the guided editor on a copy of a design (a design of yours: on the design itself), or blank */
   onEdit: (id: string | null) => void;
@@ -306,7 +308,7 @@ export function Panel(p: Props) {
               </div>
               {sel && !pinnedIds.includes(sel.id) && <div className="sel-card">{card(sel)}</div>}
               {sel?.view && cmp?.view && <CompareDiff a={sel.view} b={cmp.view} onClose={() => p.onCompare(null)} />}
-              <LibraryList entries={p.library} selected={p.selected} compare={p.compare} onSelect={p.onSelect} onCompare={p.onCompare} />
+              <LibraryList entries={p.library} selected={p.selected} compare={p.compare} onSelect={p.onSelect} onCompare={p.onCompare} mineTail={p.earlierSlot} />
               {p.binSlot}
             </>
           );

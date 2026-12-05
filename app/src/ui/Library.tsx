@@ -1,6 +1,6 @@
 // Library list (20 starters + my designs) and the compare diff (spec §4).
 import { useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { fmt } from '../engine/limits';
 import { RuleChip } from './RuleGuide';
 import { firstFail, statusOf, type LibEntry, type LibView } from '../design/library';
@@ -10,12 +10,14 @@ const FILTERS: [Filter, string][] = [['all', 'All'], ['pass', 'Passing'], ['fail
 const VERDICT = { pass: 'PASS', conditional: 'COND.', fail: 'FAIL', na: 'N/A' } as const;
 const FAMILY = { low: 'low-rise', high: 'high-rise', lesson: 'common mistake' } as const;
 
-export function LibraryList({ entries, selected, compare, onSelect, onCompare }: {
+export function LibraryList({ entries, selected, compare, onSelect, onCompare, mineTail }: {
   entries: LibEntry[];
   selected: string | null;
   compare: string | null;
   onSelect: (id: string | null) => void;
   onCompare: (id: string | null) => void;
+  /** shown at the end of "My designs" (designs for an earlier plot shape, spec §10.2); null = nothing */
+  mineTail?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState(true);
@@ -68,8 +70,8 @@ export function LibraryList({ entries, selected, compare, onSelect, onCompare }:
       </div>
       {open && (
         <>
-          {mine.length > 0 && <><div className="lib-group">My designs</div><ul className="lib-list">{mine.map(row)}</ul></>}
-          {mine.length > 0 && rest.length > 0 && <div className="lib-group">Starters</div>}
+          {(mine.length > 0 || !!mineTail) && <><div className="lib-group">My designs</div>{mine.length > 0 && <ul className="lib-list">{mine.map(row)}</ul>}{mineTail}</>}
+          {(mine.length > 0 || !!mineTail) && rest.length > 0 && <div className="lib-group">Starters</div>}
           <ul className="lib-list">{rest.map(row)}</ul>
           {!shown.length && <div className="hint">No design matches this filter.</div>}
           <div className="hint">Click a row to see it in 3D with its checklist. {selected ? 'Shift-click another row (or “compare”) to compare.' : ''}</div>

@@ -45,6 +45,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
 - **A bin for deleted designs:** deleting one of *My designs* moves it to the bin; the message offers Undo, and the bin (under the design list) restores it or deletes it for good. Designs are kept in the bin for 30 days.
 - **Estimated road widths are flagged where they matter:** when a tower's feasibility rests on an estimated road width (it fails H1 on it, or passes only if it is right), a line under the design cards says so and *Enter the road width* takes you to a field for the measured right-of-way.
 - **Without WebGL** the map area says so and the panel still works (rules, numbers, checklists, links); if the graphics card resets the 3D view, a *Reload the view* button brings it back from the URL.
+- **Designs for an earlier plot shape:** after a plot edit, designs saved for its old shape are listed at the end of *My designs*: check one on the new shape, or open its plot again (one undo step).
 - **Share and export:**
   - the URL always encodes the current plot and settings;
   - your own designs are not in the link (they live in your browser): *Copy link* says so and offers the design file;
