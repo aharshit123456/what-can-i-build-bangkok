@@ -409,11 +409,11 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     let paved = 0;
     if (high && footprintCS) paved = area(S.t(S.t(S.t(footprintCS.offset(Y10.h4FireRoad, 'Round')).intersect(plotCS)).subtract(footprintCS)));
 
-    // P1: every floor inside the plot
+    // G1: every floor inside the plot (geometry check, not a law)
     const outOfPlot = perPlate((p) => area(S.t(cs(S, p).subtract(plotCS))));
     const outside = offenders(floors, (f) => outOfPlot(f.polys), 'outside');
     const p1: CheckRow = {
-      id: 'P1', label: 'Building inside the plot (P1)',
+      id: 'G1', label: 'Building inside the plot (G1)',
       actual: !floors.length ? '—' : outside.length ? outside.slice(0, 3).join('; ') + (outside.length > 3 ? ` (+${outside.length - 3} more)` : '') : 'every floor inside the plot',
       limit: 'no floor area outside the boundary', status: !floors.length ? 'info' : outside.length ? 'fail' : 'pass',
     };

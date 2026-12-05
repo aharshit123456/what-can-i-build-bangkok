@@ -35,7 +35,7 @@ describe('presets on the default plot', () => {
       const rs = runPresets(s, DEFAULT_DESIGN_PARAMS);
       for (const r of rs) {
         expect(r.error, `${r.id}: ${r.error}`).toBeUndefined();
-        if (r.design && r.design.floors.length && r.id !== 'X-no-setback') expect(row(r, 'P1')?.status, r.id).toBe('pass');
+        if (r.design && r.design.floors.length && r.id !== 'X-no-setback') expect(row(r, 'G1')?.status, r.id).toBe('pass');
       }
       const by = (id: string) => rs.find((r) => r.id === id)!;
       const fails = (r: PresetResult, ids: string[]) => r.design!.checklist.some((x) => ids.includes(x.id) && x.status === 'fail');

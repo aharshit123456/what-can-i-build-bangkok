@@ -155,7 +155,7 @@ export function Panel(p: Props) {
           <>
             <div className={`zone ${isY10 ? 'good' : 'bad'}`}>{p.zone.zone ?? 'outside the zoning data'} {p.zone.category ? `(${p.zone.category})` : ''}</div>
             {!isY10 && <div className="warn">Rules only encoded for ย.10. The numbers below still use ย.10 rules.</div>}
-            {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). Using the zone at the centroid (P6).</div>}
+            {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). Using the zone at the centroid (G4).</div>}
             <div className="hint">Point-in-polygon of the plot centroid. Zoning polygons: Kanesuan/KNS.MAP (unofficial, S2).</div>
           </>
         )}

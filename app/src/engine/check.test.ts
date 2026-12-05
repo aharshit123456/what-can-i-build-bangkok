@@ -28,13 +28,13 @@ const run = (s: SiteResult, floors: Floor[], extra: Partial<DesignInput> = {}) =
 const row = (d: ReturnType<typeof run>, id: string) => d.checklist.find((r) => r.id === id);
 
 describe('evaluateDesign', () => {
-  it('P1 fails for a floor outside the plot and names the band', () => {
+  it('G1 fails for a floor outside the plot and names the band', () => {
     const s = site(12);
     const d = run(s, [...band(s.low.designBase, 2, 3), ...band(grow(s.ring as Vec2[] as unknown as Polys, 3), 1, 3, 6, 'residential', 'Overhang')]);
-    expect(row(d, 'P1')?.status).toBe('fail');
-    expect(row(d, 'P1')?.actual).toMatch(/Overhang/);
+    expect(row(d, 'G1')?.status).toBe('fail');
+    expect(row(d, 'G1')?.actual).toMatch(/Overhang/);
     const ok = run(s, band(s.low.designBase, 2, 3));
-    expect(row(ok, 'P1')?.status).toBe('pass');
+    expect(row(ok, 'G1')?.status).toBe('pass');
   });
 
   it('H4 fails for a HIGH band in the 6 m fire ring and passes inside inset(P, 6)', () => {
@@ -109,7 +109,7 @@ describe('evaluateDesign', () => {
     expect(d.regime).toBe('HIGH');
     expect(d.feasible).toBe(false);
     expect(row(d, 'H1')?.status).toBe('fail');
-    expect(row(d, 'P1')?.status).toBe('info');
+    expect(row(d, 'G1')?.status).toBe('info');
   });
 
   it('checks a 40-floor design in ≤ 5 ms without the mesh (after warm-up)', () => {

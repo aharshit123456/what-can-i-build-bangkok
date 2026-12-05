@@ -52,12 +52,12 @@ export function contextRows(ctx: SiteContext | undefined): CheckRow[] {
   const rows: CheckRow[] = [];
   const zoneOk = ctx.zone === ctx.supportedZone;
   rows.push({
-    id: 'P0', label: `Zone is ${ctx.supportedZone} (rules encoded only for ${ctx.supportedZone})`,
+    id: 'G2', label: `Zone is ${ctx.supportedZone} (rules encoded only for ${ctx.supportedZone})`,
     actual: ctx.zone ?? 'outside the zoning data', limit: ctx.supportedZone,
     status: zoneOk ? 'pass' : 'fail',
   });
-  if (ctx.crossesBoundary) rows.push({ id: 'P6', label: 'Plot inside one zone', actual: `also touches ${ctx.otherZones.join(', ')}`, limit: 'one zone (the centroid zone is used)', status: 'flag' });
-  if (!ctx.roadFound) rows.push({ id: 'B2r', label: 'Governing road identified', actual: 'no mapped road near the plot; W is a 6 m default', limit: 'a road the frontage faces', status: 'flag' });
+  if (ctx.crossesBoundary) rows.push({ id: 'G4', label: 'Plot inside one zone', actual: `also touches ${ctx.otherZones.join(', ')}`, limit: 'one zone (the centroid zone is used)', status: 'flag' });
+  if (!ctx.roadFound) rows.push({ id: 'G3', label: 'Governing road identified', actual: 'no mapped road near the plot; W is a 6 m default', limit: 'a road the frontage faces', status: 'flag' });
   return rows;
 }
 
