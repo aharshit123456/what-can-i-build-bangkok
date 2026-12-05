@@ -383,3 +383,111 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - a ย.9 plot shows "not covered";
   - `sel=L-courtyard` still selects the courtyard block.
 
+## Reality check (2026-12-05)
+
+Research notes for undo-bin-rotate spec §10.6. Nothing here ships: no preset, label or verdict on a named building appears in the UI, exports or screenshots. The engine was used as it is (`computeSite`, `rankFrontage`, `estimateRoadWidth`, `checkZone`), from a throwaway vitest script that has been deleted. Every conclusion is about **our engine and our reading of the rules**, never about whether a building is lawful. "Likely reason" means a likely reason, not a finding.
+
+### Method
+
+- **Towers:** taken from `buildings.geojson` by OSM name, with a `height` or `building:levels` tag. Each footprint centroid is in ย.10 (`zoneAt`).
+- **Plot (a guess for every tower):** there was no imagery, so each plot comes from OSM only. A side on a road runs along the road edge: the centreline offset by half the class-default width, or by about 8 m for the Sukhumvit kerb (half a 3-lane carriageway plus a footpath). A side facing a neighbour runs midway between the two footprints. A side with nothing mapped is marked "not tested".
+- **Road width W:** first the app's automatic pick (top `rankFrontage` edge with `estimateRoadWidth`). Then the Sukhumvit edge with the app's own estimate, 14 m, which covers one one-way carriageway. Then Sukhumvit at about 30 m, measured from OSM: the two carriageway centrelines are about 11–12 m apart, plus half of each 3-lane carriageway and the footpaths. That is a rough reading, not a survey.
+- **Real height:** the OSM `height` tag if there is one, otherwise floors × 3.2 m.
+- **B2:** the sky plane 2·(W + d) at the outline's nearest point to the frontage (d_front), and the d the real height would need.
+- **Z1 floor area:** OSM outline area × floors, an upper bound because it treats the outline as every floor. Where there is a height tag, height ÷ 3.2 × outline is also given. The limit compared is 8 × the guessed plot.
+- **H3/H4:** the smallest gap from the OSM outline to each guessed boundary, against 6 m.
+- **Plot sizes and completion years:** from property-listing sites (DDproperty, FazWaz, Thailand-Property, Nation/Bangkok Post PR). They are not authoritative and are marked "listing".
+
+| Tower (OSM id) | OSM tags | Outline m² | Guessed plot m² (listing) | Built (listing) |
+|---|---|---|---|---|
+| Hyde Heritage Thonglor (w1067654886) | 45 levels, no height | 1,647 | 4,034 (≈ 4,070: 2-2-18 rai) | 2022, so 2013 plan |
+| The Madison (w253416405) | 36 levels, height 140 | 2,106 | 4,349 (≈ 3,920: 2-1-80 rai) | 2006/07 |
+| Fullerton (w324275318) | 37 levels, height 163 m | 1,282 | 5,183 (≈ 3,620: 905 sq wah) | 2006 |
+| Waterford Diamond Tower (w76510915) | 46 levels, no height | 2,234 | 3,735 (≈ 3,320: 2-0-30 rai) | 1997–99 |
+
+**The Marque Sukhumvit was not checked.** It sits on the west edge of the OSM extract (bbox w = 100.571; its outline crosses that edge), so the roads and neighbours to its west (the Soi 39 side) are missing. A plot guess there would have only one side.
+
+### Hyde Heritage Thonglor (the only one likely permitted under the 2013 plan)
+
+- **Plot guess:** a corner plot. Soi 59 is on the west and Sukhumvit on the south. The east side runs along lane w1548737589 (centreline) and the north side along lane w872851241. Area 4,034 m², close to the listing's ≈ 4,070 m². Two of the road-side vertices fall in the digitisation's unzoned road corridor, so `checkZone` flags a boundary crossing (see observation 4).
+- **H1:**
+  - **App's automatic pick: Soi 59, W = 6 (class default). H1 fails.** Inconsistent; likely reason: our road choice (observation 1, R6).
+  - On the Sukhumvit edge (47 m frontage): at W = 14, H1 passes but the floor-area cap is 30,000 m² (H1 needs a road of 18 m or more above that). At W = 30, H1 passes and FAR 8 caps the floor area.
+- **B2 (Sukhumvit, W = 30):** the outline comes to d = 7.6 m from the kerb, where the plane allows 75 m. The estimated 144 m would need d ≥ 42 m. The outline runs from d = 7.6 to 76.9 m, so its back half clears the plane (214 m allowed there).
+  - Inconsistent for the OSM outline as one prism. Likely reason: the outline is the base or podium, and the tower stands further back. A press article mentions 8 floors of common areas. Only imagery can confirm it.
+  - With the app's automatic road (Soi 59, W = 6), the plane allows 25 m at the front.
+  - MR 55 ข้อ 46 corner relief (the wider road governs) is only a flag in the engine (R6). Its 60 m limit on length along the narrower road is near the edge here: the outline is about 64 m along Soi 59.
+- **Z1:** 45 × 1,647 = 74,116 m² against 8 × 4,034 = 32,272 m² (38,726 m² at 9.6).
+  - Inconsistent on the outline. Consistent if the typical floor averages ≤ ~720 m² (FAR 8) or ≤ ~860 m² (FAR 9.6, with a bonus, R4).
+  - Likely reason: the OSM outline is the podium, not the typical floor. 311 units over 45 floors is about 7 units a floor, which suits a floor of that size.
+  - R2 (parking counts toward FAR) and the two basements push the other way.
+- **H3/H4:** gaps of 7.6 m (south), 8.8 m (east), 15.1 m (north) and 6.5 m (west). **Consistent.** This is a weak test: two sides are lane guesses, and the west gap is only 0.5 m over 6 m.
+
+### The Madison
+
+- **Plot guess:** a corner plot. Sukhumvit is on the south and Soi 41 on the east. The west side runs along the centreline of service lane w1367269561 (between the tower and S-Metro). The north side is unknown, so it was put 6 m off the face and is not tested. Area 4,349 m², more than the listing's ≈ 3,920 m², so the north side is probably too generous.
+- **H1:**
+  - **App's automatic pick: Soi 41, W = 6. H1 fails.** Inconsistent; likely reason: our road choice (observation 1, R6).
+  - On the Sukhumvit edge (46 m): at W = 14, H1 passes but the cap is 30,000 m². At W = 30, H1 passes.
+- **B2 (Sukhumvit, W = 30):** d_front = 9.6 m, where the plane allows 79 m. The tagged 140 m would need d ≥ 40 m. The outline runs from d = 9.6 to 92.8 m.
+  - Inconsistent as one prism. Likely reason: the outline is podium and tower together, and the tag may include a roof crown (R5: we measure B2 to the highest point).
+  - B2 is a building-control rule (bylaw ข้อ 49 / MR 55 ข้อ 44), so the plan's era is not a likely reason here.
+- **Z1:** 36 × 2,106 = 75,813 m², or 140 ÷ 3.2 × 2,106 = 92,134 m², against 8 × 4,349 = 34,792 m² (31,360 m² on the listing area). Inconsistent. Likely reasons:
+  - it was permitted under the 1999 plan or earlier (built 2006/07);
+  - the outline is the podium, not the typical floor.
+- **H3/H4:** gaps of 9.6 m (south), 8.7 m (east) and 6.4 m (west). The north side is not tested. **Consistent under the guess.** The west gap drops to about 4.4 m if the whole service lane belongs to the neighbour.
+
+### Fullerton
+
+- **Plot guess:** Sukhumvit is on the south and Soi Chumbala (`highway=service`) on the west. The east side runs at x = 36 m, beyond driveway w1286197094. The north side runs midway to the small building to the north. Area 5,183 m², against the listing's ≈ 3,620 m². The guess is too big; the triangle along Sukhumvit to the south-east is probably not part of the plot.
+- **H1:** the app's automatic pick is Sukhumvit at W = 14. H1 passes, but the cap is 30,000 m². At W = 30 the cap is FAR 8. **Consistent** at both widths; the cap at W = 14 is covered under Z1 below.
+- **B2 (W = 30):** d_front = 25.4 m, where the plane allows 111 m. At W = 14 it allows 79 m.
+  - Against the tagged 163 m: inconsistent; it would need d ≥ 51.5 m.
+  - Against 37 × 3.2 = 118 m: it would need d ≥ 29 m, which is within the error of our W and kerb line, so this is close to consistent.
+  - Likely reason for the gap: the 163 m tag includes a crown, or the tag is wrong. 37 levels at 4.4 m each is tall for flats. Under R5 a real crown would count toward B2.
+- **Z1:** 37 × 1,282 = 47,441 m², or 65,311 m² from the tag.
+  - On the guessed plot the limit is 41,464 m² (49,757 m² at 9.6). The floors-based figure is consistent only with the bonus.
+  - On the listing area (28,960 m², or 34,752 m² at 9.6) it is inconsistent.
+  - At the app's W = 14 the 30,000 m² cap is also exceeded. Likely reason: the one-carriageway width estimate (observation 2).
+  - Likely reasons overall: it was permitted under the 1999 plan (built 2006), or the typical floor is smaller than the outline.
+- **H3/H4:** 2.2 m to the assumed east edge of Soi Chumbala (4.2 m to its centreline), 15 m (east), 6.3 m (north, a guess) and 28.6 m (south). **Inconsistent on the west.** Likely reasons:
+  - Soi Chumbala is a private lane on the same plot or on an amalgamated plot, so the boundary lies beyond it. Its far edge is about 6.2 m from the outline.
+  - The OSM outline is offset by a few metres, which is common for outlines traced from imagery.
+
+### Waterford Diamond Tower
+
+- **Plot guess:** a rectangle. The east, south and west sides run midway to the neighbouring footprints (The Capital, the buildings to the south, G.M. Mansion). The north side runs along the south edge of service lane w762773205, which leads to Soi 30/1. Area 3,735 m², against the listing's ≈ 3,320 m².
+  - No side of the guess touches a public road: The Capital stands between the tower and Soi 30/1. Access is by lanes w762773205 or w872859286.
+- **H1:**
+  - The app's automatic pick is Soi 30/1 at W = 6 (class default; OSM has no width tag). Every nearby road is a residential or service way at its class default, so H1 fails whichever is picked.
+  - Inconsistent. Likely reasons:
+    - The permit likely predates the current access rule (MR 50 amended it in 1997; built 1997–99), not verified.
+    - Soi 30/1 is wider than its 6 m class default.
+- **B2:** even with a hypothetical 10 m road on the north lane, d_front = 15.9 m gives 52 m against about 147 m. Measured to the far side of Soi 30/1 (about 28 m from the east face), the plane allows about 55 m. Inconsistent. Likely reason: the permit predates the rules we encode; the dates were not checked.
+- **Z1:** 46 × 2,234 = 102,762 m² against 8 × 3,735 = 29,880 m², 3.4 times the limit. Inconsistent. Likely reasons:
+  - it was permitted before the 1999 plan, which introduced plan FAR limits of this kind (from memory, not checked);
+  - the outline includes a podium.
+- **H3/H4:** 3.9 m (west), 4.9 m (east) and 4.4 m (south), all midway guesses, and 15.9 m (north).
+  - The east and south could still work if the boundary sat 6 m from the tower and closer to the low neighbours.
+  - The west cannot. G.M. Mansion (OSM `building:levels=20`, so also over 23 m) is about 7 m from the tower's west face. No boundary line gives both buildings 6 m.
+  - Inconsistent. Likely reasons: the permits predate MR 33 or fall under its transitional rules, or the levels tag is wrong. This cannot be told apart from here.
+
+### Engine observations (logged, not changed)
+
+1. **The automatic road pick makes H1 fail on Sukhumvit corner plots.**
+   - `rankFrontage` scores each plot edge by the distance from its midpoint to the nearest road centreline. On both corner plots (Hyde with Soi 59, The Madison with Soi 41) the long soi edge wins, at its 6 m class default, so H1 fails even though the plot has 46–47 m on Sukhumvit.
+   - The engine uses one road for both H1 and B2. MR 33's access test (H1) reads as "frontage on a road of 10 m or more", which any adjoining road can satisfy. B2 uses the nearest road, with corner relief.
+   - Separating the two, with H1 taking the best adjoining road and B2 the nearest one plus the relief flag, would remove this false fail. It is a reading-of-rules change (R6), so it is left for a decision. Today the user can override the frontage by hand.
+2. **The dual-carriageway width estimate caps floor area on Sukhumvit.** Sukhumvit is mapped as two one-way ways, each estimated at 14 m (already noted under "W estimate"). On all three Sukhumvit plots this makes the H1 cap of 30,000 m² for roads under 18 m bind, where the right-of-way is about 30 m and FAR 8 would bind instead.
+3. **The B2 comparison is weak with OSM outlines.** An OSM outline has one height, so the podium and tower come as one prism. All three Sukhumvit towers break the 2:1 plane at the front of their outline and clear it at the back. A real test needs the tower outline separate from the podium.
+4. **The road-side vertices of a kerb-drawn plot fall in the digitisation's unzoned road corridor** (Hyde, Fullerton). `checkZone` then reports a boundary crossing into "(unzoned)". A plot drawn to the kerb in the app would show the same warning. The digitisation's ย.10 edge sits a few metres inside our kerb guess; this is not a zone question.
+5. **R10 is untested** (the arterial-road frontage strips). Three of the four plots front Sukhumvit, which is exactly the case it covers.
+
+### Not verified
+
+- **Plots:** every plot is a guess from OSM geometry; none was checked against imagery or land records.
+- **Listing figures:** plot sizes and completion years come from listing and PR sites. Permit dates, which are what decide the plan era, were not found.
+- **Sukhumvit W of about 30 m:** a reading of OSM geometry, not a survey.
+- **Tags and outlines:** OSM height and levels tags, and the outlines, were taken as they are.
+- **The Marque Sukhumvit:** not run (edge of the extract).
+
