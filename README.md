@@ -87,6 +87,14 @@ Today the registries drive the guide and every code shown in the UI; the engine 
 | 4 | Other Thai localities (provincial and town plans), after checking where each national rule applies | Data and per-locality instruments |
 | 5 | India: Mumbai (DCPR 2034) and Bengaluru (RMP 2015), with new floor-area components and evaluators. Nothing about their law has been verified yet | Code and data |
 
+## Limits
+
+- **One zone:** the rules are encoded for ย.10 only. A plot in another zone is named in words, marked *not assessed*, and offered a move into a ย.10 area.
+- **One simple plot:** plots with holes, and several parcels combined, aren't supported.
+- **Mapped area:** 3D buildings and roads cover Thong Lo and Ekkamai only.
+- **Road widths are estimates** from OpenStreetMap unless you type a measured right-of-way. On corner plots the automatic road pick can choose the narrower road; pick the frontage yourself.
+- **Your own designs live in your browser:** share links carry the plot and settings, not your designs (send the design file).
+
 ## Run locally
 
 ```sh
