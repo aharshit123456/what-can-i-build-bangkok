@@ -96,7 +96,7 @@ try {
   await shot('01-pinned-w12');
 
   // ---- B. select a preset by clicking its row; compare with another
-  check('B click selects a preset', await click('.lib-main', 'Terraced tower') && await until(`window.__gm.controls.snapshot().selected === 'H-terraced-tower'`, 3000));
+  check('B click selects a preset', await click('.lib-main', 'Terraced tower') && await until(`window.__gm.controls.snapshot().selected === 'tower-terraced'`, 3000));
   check('B its card opens with the checklist', await until(`!!document.querySelector('.sel-card .card.design.selected table.check')`, 3000));
   check('B compare via the row button', await evaluate(`(() => { const r = [...document.querySelectorAll('.lib-row')].find(x => x.textContent.includes('Courtyard')); r?.querySelector('.lib-cmp')?.click(); return !!r; })()`) && await until(`!!document.querySelector('.compare table.cmp')`, 3000));
   await sleep(1500);
@@ -112,9 +112,9 @@ try {
   await click('.lib-filters button', 'All');
 
   // ---- D. design file round trip: export a preset, re-import it through the Design tab, keep it after reload
-  const file = await evaluate(`JSON.stringify(window.__gm.designFile('H-point-tower'))`);
+  const file = await evaluate(`JSON.stringify(window.__gm.designFile('tower-point'))`);
   check('D a preset exports to a design file', !!file && JSON.parse(file).format === 'bkk-design', file ? `${JSON.parse(file).bands.length} bands` : 'null');
-  const before = L.find((e) => e.id === 'H-point-tower');
+  const before = L.find((e) => e.id === 'tower-point');
   const f2 = JSON.parse(file); f2.name = 'My point tower';
   await evaluate(`document.querySelector('details.import').open = true`);
   await click('.import .tabs button', 'Design');
@@ -156,6 +156,7 @@ try {
   await libReady();
   const note = await evaluate(`document.querySelector('.pinned .verdict-banner')?.textContent ?? ''`);
   check('G W = 6: note explains why no tower passes (H1)', note.includes('H1'), note);
+  await until(`(() => { const t = [...document.querySelectorAll('.pinned .card.design .tag')].map(t => t.textContent); return t.length === 2 && t.every(x => x === 'LOW'); })()`, 8000);
   const p6 = await evaluate(`[...document.querySelectorAll('.pinned .card.design .tag')].map(t => t.textContent)`);
   check('G W = 6: both pinned cards are low-rise', p6.length === 2 && p6.every((t) => t === 'LOW'), p6.join(','));
   await evaluate(`document.querySelector('.pinned')?.scrollIntoView({ block: 'start' })`);
@@ -163,7 +164,7 @@ try {
   await shot('04-pinned-w6');
 
   // ---- H. share link selecting a preset
-  await go('?onboarding=0&w=12&sel=X-podium-over-fire-lane');
+  await go('?onboarding=0&w=12&sel=mistake-podium-over-fire-lane');
   await libReady();
   check('H sel= link selects a preset', await until(`!!document.querySelector('.sel-card .card.design.selected') && document.querySelector('.sel-card .title').textContent.includes('fire lane')`, 8000));
   // ---- I. gallery: open from the map button, tabs, pick a card, Esc
@@ -176,7 +177,7 @@ try {
   await shot('05-gallery-mistakes');
   await click('.g-tabs button', 'All');
   check('I picking a card selects it and closes', await evaluate(`(() => { const c = [...document.querySelectorAll('.g-card')].find(x => x.textContent.includes('Twin bars')); c?.querySelector('.g-pick')?.click(); return !!c; })()`)
-    && await until(`!document.querySelector('.gallery') && window.__gm.controls.snapshot().selected === 'L-twin-bars'`, 3000));
+    && await until(`!document.querySelector('.gallery') && window.__gm.controls.snapshot().selected === 'low-twin-bars'`, 3000));
   await click('.gallery-fab');
   await until(`!!document.querySelector('.gallery')`, 2000);
   await key('Escape');

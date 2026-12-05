@@ -1,0 +1,105 @@
+/* ---- rule chips (spec §6.1): code in monospace, coloured by concept group */
+.rchip { display: inline-flex; align-items: center; font: 700 10.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 5px; margin: 0 2px; border-radius: 5px; border: 1px solid #cfd5dc; background: #f1f3f6; color: #1f2933; cursor: pointer; vertical-align: 1px; white-space: nowrap; }
+.rchip:hover, .rchip:focus-visible { border-color: #1f2933; outline: none; box-shadow: 0 0 0 2px rgba(31, 41, 51, .15); }
+.rchip.g-classification { background: #eef0ff; border-color: #c9cff5; color: #2d3a8c; }
+.rchip.g-potential { background: #e6f0fa; border-color: #b8d0ea; color: #1d4f86; }
+.rchip.g-open_space { background: #e3f4e8; border-color: #b4dcc0; color: #17663a; }
+.rchip.g-setbacks { background: #fde8e9; border-color: #f3bcc0; color: #9b1c27; }
+.rchip.g-envelope { background: #f0e8fb; border-color: #d5c3f0; color: #5b2a9b; }
+.rchip.g-access { background: #fff0e0; border-color: #f3cfa5; color: #8a4a06; }
+.rchip.g-parking { background: #eceff3; border-color: #cbd2da; color: #374151; }
+.rchip.g-use { background: #e7f6f6; border-color: #b6e0e0; color: #11605f; }
+.rchip.g-environment { background: #eef7e2; border-color: #cfe5b0; color: #3f6212; }
+.rchip.g-overlay { background: #f5f5f4; border-color: #d6d3d1; color: #57534e; }
+.rchip.g-geometry { background: #fff; border-style: dashed; color: #4a5563; }
+.rchip.g-assumption { background: #fff8e1; border-color: #f0dc9a; color: #7a5b00; }
+.rchip.g-oq { background: #fff; border-color: #e0a95b; color: #8a5300; font-weight: 600; }
+.rchip.unknown { cursor: default; }
+.rchip-card { position: fixed; z-index: 80; width: 290px; padding: 9px 11px; background: #1f2933; color: #f3f4f6; border-radius: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, .3); font-size: 12px; line-height: 1.45; pointer-events: none; }
+.rchip-card.up { transform: translateY(-100%); }
+.rc-title { font-size: 12.5px; margin-bottom: 3px; }
+.rc-alias { color: #cbd5e1; font-weight: 500; }
+.rc-plain { color: #e5e7eb; }
+.rc-here { margin-top: 5px; color: #a7f3d0; }
+.rc-here span { color: #9ca3af; }
+.rc-meta { margin-top: 5px; color: #9ca3af; font-size: 11px; }
+.rc-open { margin-top: 3px; color: #fde68a; font-size: 10.5px; }
+
+/* ---- guide drawer (spec §6.2): right side, over the panel; full screen on phones */
+.rguide { position: fixed; top: 0; right: 0; bottom: 0; z-index: 55; width: min(480px, 100vw); display: flex; flex-direction: column; background: #fff; border-left: 1px solid #d9dde3; box-shadow: -14px 0 32px rgba(15, 23, 42, .18); animation: rg-in .2s ease-out; }
+@keyframes rg-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rguide { animation: none; } }
+.rg-head { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 6px; }
+.rg-head h2 { margin: 0; font-size: 18px; }
+.rg-sub { font-size: 12px; color: #4a5563; }
+.rg-close { border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; color: #4a5563; align-self: flex-start; }
+.rg-search { margin: 4px 16px 8px; padding: 7px 10px; border: 1px solid #cfd5dc; border-radius: 8px; font-size: 13px; }
+.rg-tabs { display: flex; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid #e5e7eb; }
+.rg-tabs button { font-size: 12.5px; padding: 3px 12px; border-radius: 14px; border: 1px solid #d9dde3; background: #fff; cursor: pointer; }
+.rg-tabs button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
+.rg-body { overflow: auto; padding: 10px 16px 24px; flex: 1; font-size: 12.5px; line-height: 1.5; }
+.rg-group h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #6b7480; margin: 16px 0 6px; }
+.rg-concept { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fbfcfd; }
+.rg-concept h4 { margin: 0 0 3px; font-size: 14px; }
+.rg-concept p { margin: 3px 0; }
+.rg-measure, .rg-aka { color: #4a5563; font-size: 12px; }
+.rg-here-h { margin: 8px 0 4px; font-weight: 700; font-size: 11.5px; color: #374151; }
+.g-diagram svg { display: block; width: 100%; max-width: 300px; height: auto; margin: 6px 0; background: #fff; border-radius: 6px; border: 1px solid #eef0f3; }
+.rg-inst { border: 1px solid #dde1e6; border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: #fff; outline: none; }
+.rg-inst.focus { border-color: #ff8a00; box-shadow: 0 0 0 3px rgba(255, 138, 0, .28); }
+.rg-inst-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rg-inst-h .rchip { cursor: default; }
+.rg-alias { font: 600 10.5px ui-monospace, Menlo, monospace; color: #6b7480; }
+.rg-kind { font-size: 10.5px; padding: 0 6px; border-radius: 6px; background: #f1f3f6; color: #4a5563; }
+.rg-kind.k-assumption { background: #fff8e1; color: #7a5b00; }
+.rg-plain { margin: 5px 0; }
+.rg-inst dl { display: grid; grid-template-columns: 96px 1fr; gap: 2px 8px; margin: 4px 0 0; font-size: 12px; }
+.rg-inst dt { color: #6b7480; }
+.rg-inst dd { margin: 0; }
+.rg-herev { color: #155d3e; font-weight: 600; }
+.rg-swatch { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.rg-law { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.rg-law.draft { background: repeating-linear-gradient(45deg, #fff 0 10px, #fafafa 10px 20px); }
+.rg-law h3 { margin: 0; font-size: 14px; }
+.rg-local { font-weight: 500; color: #4a5563; font-size: 12.5px; }
+.rg-lawmeta { font-size: 11.5px; color: #4a5563; margin: 2px 0 4px; }
+.rg-status { font-weight: 700; color: #155d3e; }
+.rg-status.draft { color: #a0101c; }
+.rg-docs { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; margin: 4px 0; }
+.rg-clauses { list-style: none; padding: 0; margin: 6px 0 0; }
+.rg-clauses li { padding: 2px 0; border-top: 1px dashed #eef0f3; }
+.rg-clause { display: inline-block; min-width: 82px; color: #374151; font-weight: 600; }
+.rg-ctitle { color: #4a5563; }
+.rg-none { color: #6b7480; font-style: italic; }
+.rg-key { border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; background: #fbfcfd; }
+.rg-key table { border-collapse: collapse; margin: 4px 0; }
+.rg-key td { padding: 1px 10px 1px 0; }
+.rg-key p { margin: 4px 0 0; color: #4a5563; }
+.rg-az { list-style: none; padding: 0; margin: 10px 0; }
+.rg-az > li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 3px 0; border-top: 1px dashed #eef0f3; align-items: baseline; }
+.rg-az > li:has(.rg-inst), .rg-az > li:has(.rg-oq) { display: block; }
+.az-sub { grid-column: 2; color: #6b7480; font-size: 11.5px; }
+.az-alias .az-label { color: #4a5563; font-style: italic; }
+.rg-word { font-weight: 700; font-size: 11.5px; padding: 0 6px; border-radius: 6px; background: #f1f3f6; }
+.rg-oq { outline: none; }
+.rg-oq.focus .rg-oq-h { background: #fff3dc; }
+.rg-oq-h { display: flex; gap: 6px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 3px 0; cursor: pointer; font-size: 12.5px; }
+.rg-oq-st { margin-left: auto; color: #6b7480; font-size: 11px; }
+.rg-oq-b { padding: 2px 0 6px 10px; border-left: 3px solid #f0d199; margin-left: 4px; }
+.rg-oq-b p { margin: 2px 0; }
+.rg-src { color: #6b7480; font-size: 11px; }
+.rg-empty { color: #6b7480; padding: 16px 0; }
+.rg-conf { color: #4a5563; font-size: 11.5px; }
+.guide-btn { font-size: 12px; padding: 2px 10px; border-radius: 12px; border: 1px solid #1f2933; background: #fff; cursor: pointer; font-weight: 600; }
+.jur-badge { font-size: 12px; color: #374151; }
+.jur-badge b { color: #155d3e; }
+.jur-badge.nc b { color: #a0101c; }
+.ccode { width: 1%; white-space: nowrap; }
+.conf-w { display: inline-block; font-size: 10px; padding: 0 4px; border-radius: 4px; background: #eef0f3; color: #374151; margin-left: 4px; }
+.conf-w.assumption { background: #fff5dc; } .conf-w.secondary { background: #e1effa; }
+@media (max-width: 700px) { .rguide { width: 100vw; } }
+.jur-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.jur-row .guide-btn { flex: none; }
+.rchip-card { white-space: normal; text-align: left; font-weight: 400; }
+.jur-row .jur-badge { font-size: 11.5px; }
+.jur-row .guide-btn { padding: 1px 9px; font-size: 11.5px; }

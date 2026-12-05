@@ -5,8 +5,12 @@
 # build / deps
 node_modules/
 app/dist/
+app/dist-profile/
 *.log
 
 # local noise
 .DS_Store
 screenshots/breakit/downloads/
+
+# profiling sessions (large: traces and screen recordings)
+profiles/

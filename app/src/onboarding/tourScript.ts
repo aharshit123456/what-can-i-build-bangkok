@@ -35,10 +35,10 @@ function plotPhrase(ring: [number, number][], area: number): string {
 }
 
 function designSentence(id: 'A' | 'B', view: DesignView | null): string {
-  if (!view) return `Design ${id} could not be computed for this plot.`;
+  if (!view) return `The ${id === 'A' ? 'low-rise' : 'high-rise'} design could not be computed for this plot.`;
   const { d, v } = view;
-  if (!v.generated) return `Design ${id}: not allowed here. ${v.headline}`;
-  const what = `Design ${id}: ${d.floors.length} storeys, FAR ${d.stats.far.toFixed(2)}.`;
+  if (!v.generated) return `${d.name}: not allowed here. ${v.headline}`;
+  const what = `${d.name}: ${d.floors.length} storeys, FAR ${d.stats.far.toFixed(2)}.`;
   if (v.status === 'pass') return `${what} Passes. ${d.bindingNote ? `It stops where ${lowerFirst(d.bindingNote).replace(/\.$/, '')}.` : ''}`.trim();
   return `${what} ${VERDICT[v.status]}: ${v.headline}`;
 }
@@ -142,7 +142,7 @@ export function tourChapters(c: Controls, ui: TourUi, reduced: boolean): Chapter
         const r = c.read();
         const B = r.B;
         if (B && !B.v.generated && B.v.failing.some((x) => x.id === 'H1')) {
-          return `Design B, a tower: not allowed. A high-rise needs a road at least 10 m wide; this one is about ${(r.site?.W ?? 0).toFixed(0)} m.`;
+          return `The tower: not allowed. A high-rise needs a road at least 10 m wide; this one is about ${(r.site?.W ?? 0).toFixed(0)} m.`;
         }
         return designSentence('B', B);
       },
@@ -212,7 +212,7 @@ export function tourChapters(c: Controls, ui: TourUi, reduced: boolean): Chapter
 }
 
 function widenSentence(B: DesignView | null): string {
-  if (!B) return 'Design B could not be computed on a 12 m road.';
+  if (!B) return 'The tower could not be computed on a 12 m road.';
   const { d, v } = B;
   if (!v.generated) return `Even on a 12 m road, design B is not allowed. ${v.headline}`;
   const size = `${d.floors.length} storeys, ${d.slabHeight.toFixed(0)} m`;

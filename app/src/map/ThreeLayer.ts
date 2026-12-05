@@ -12,6 +12,7 @@ import type { DesignResult } from '../engine/designs';
 import type { Verdict } from '../engine/verdict';
 import { fmt } from '../engine/limits';
 import { buildMassing, hatch, PALETTE_A, PALETTE_B } from './massing';
+import { timed } from '../perf';
 
 export interface SceneVisibility {
   low: boolean;
@@ -274,9 +275,9 @@ export class ThreeLayer implements CustomLayerInterface {
     this.camera.projectionMatrix = m.multiply(this.model);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     this.renderer.resetState();
-    this.renderer.render(this.scene, this.camera);
+    timed('three.render', () => this.renderer!.render(this.scene, this.camera));
     const c = this.map.getCanvas();
-    this.labels?.place(this.camera.projectionMatrix, c.clientWidth, c.clientHeight, this.vis);
+    timed('labels.place', () => this.labels?.place(this.camera.projectionMatrix, c.clientWidth, c.clientHeight, this.vis));
   }
 
   setVisibility(v: SceneVisibility): void {
@@ -351,7 +352,7 @@ export class ThreeLayer implements CustomLayerInterface {
       if (!view || !site) continue;
       const { d, v } = view;
       const mats = this.dmats[id];
-      const massing = buildMassing(d, site.sky, id === 'A' ? PALETTE_A : PALETTE_B);
+      const massing = timed('buildMassing', () => buildMassing(d, site.sky, id === 'A' ? PALETTE_A : PALETTE_B));
       const failing = v.status === 'fail';
       if (massing) {
         const geom = new THREE.BufferGeometry();

@@ -24,7 +24,7 @@ export interface Verdict {
 const rank = (r: CheckRow) => (r.status === 'fail' ? 0 : r.status === 'flag' && r.id !== 'B7' ? 1 : 2);
 
 /** Why the HIGH regime is closed, in words, from the engine's own inputs (H1 gate, H3 inset). */
-export function accessExplanation(site: SiteResult, wEstimated: boolean, subject = 'Design B'): string {
+export function accessExplanation(site: SiteResult, wEstimated: boolean, subject = 'A high-rise'): string {
   const parts: string[] = [];
   if (site.W < Y10.h1MinRoad) parts.push(`road ${site.W.toFixed(1)} m (${wEstimated ? 'estimated' : 'user value'}) < ${Y10.h1MinRoad} m required for a high-rise`);
   if (site.frontageLength < Y10.h1MinFrontage) parts.push(`frontage ${site.frontageLength.toFixed(1)} m < ${Y10.h1MinFrontage} m`);
@@ -74,10 +74,10 @@ export function designVerdict(d: DesignResult, site: SiteResult, wEstimated: boo
     headline = `NOT ASSESSED: the plot is in ${ctx!.zone ?? 'no mapped zone'}, and only ${ctx!.supportedZone} rules are encoded. The figures use ${ctx!.supportedZone} rules for illustration only.`;
     status = 'fail';
   } else if (d.regime === 'HIGH' && !site.high.allowed) {
-    headline = accessExplanation(site, wEstimated, d.id === 'B' ? 'Design B' : 'A high-rise');
+    headline = accessExplanation(site, wEstimated, d.id === 'B' ? d.name : 'A high-rise');
     status = 'fail';
   } else if (!generated) {
-    headline = `Design ${d.id} not generated: ${d.bindingNote || 'no floor fits the envelope'}`;
+    headline = `${d.name} not generated: ${d.bindingNote || 'no floor fits the envelope'}`;
   } else if (failing.length) {
     const ids = [...new Set(failing.map((r) => r.id))];
     headline = `NOT PERMITTED: ${ids.join(', ')} ${ids.length > 1 ? 'fail' : 'fails'} (${failing[0].label.replace(/\s*\([^)]*\)\s*$/, '')})`;

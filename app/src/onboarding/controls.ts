@@ -49,6 +49,8 @@ export interface Controls {
   openImport(open: boolean): void;
   /** the design gallery modal */
   openGallery(open: boolean): void;
+  /** the rule guide drawer: a code to open it at, null for its start, false to close */
+  openGuide(entry?: string | null | false): void;
   snapshot(): AppSnapshot;
   restore(s: AppSnapshot): void;
   /** latest engine results (after React has re-rendered) */

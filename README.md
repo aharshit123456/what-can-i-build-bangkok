@@ -32,6 +32,9 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - Select any design to see it in 3D with its checklist; compare two side by side (only the differing checks are listed).
   - Each design comes with a checklist; the rule that binds and the reason for any failure are shown in words. An infeasible design is never shown as compliant.
 - **Bring your own design:** every design downloads as a `.bkk-design.json` file (bands of identical floors, lng/lat). Import one (Import → Design, or drop it on the map) and it is checked like the starters and kept under *My designs* for that plot.
+- **Rule guide:** every rule code in the app (Z4, B2, H4, G1, OQ R18…) is a chip. Hover or focus it for a one-line card with this plot's value; click it to open the guide at that entry.
+  - The guide has three tabs: *Concepts* (what each rule is about, with schematic diagrams), *Laws* (the instruments, their clauses and status; the draft 4th revision is shown as not in force) and *A–Z* (every code, alias and open question).
+  - The panel header shows the coverage: Bangkok · Comprehensive Plan 2556 · ย.10, researched from primary texts. Other zones say "not covered".
 - **Share and export:**
   - the URL always encodes the current plot and settings;
   - GLB export of the 3D shapes;
@@ -44,10 +47,32 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
 | `app/` | Vite + React + TypeScript. MapLibre GL (OpenFreeMap basemap), three.js custom layer, manifold-3d (WASM CSG) for the envelope geometry, terra-draw for editing |
 | `app/src/engine/` | The rules engine: envelopes, designs, verdicts. Pure functions, unit- and fuzz-tested |
 | `app/src/design/` | The design file format (`bkk-design` v1), the 20 starter presets, the library ranking and *My designs* |
-| `app/src/rules/` | Rule values with their legal sources (`y10.ts`) and building-type differences (`uses.ts`) |
+| `app/src/rules/` | Rule values the engine reads today (`y10.ts`) and building-type differences (`uses.ts`) |
+| `app/src/regulation/`, `app/src/jurisdictions/` | Rules as data: concepts, legal instruments, rule instances and open questions; the Bangkok profile |
+| `app/src/guide/`, `app/src/ui/RuleGuide.tsx` | The rule guide: search, A–Z, laws and concepts, rule chips |
 | `research/` | Rules spec (`00-rules-spec.md`), research notes, the ย.10 deep dive, building types, and the open-questions log (`OPEN-QUESTIONS.md`) |
 | `docs/` | Primary legal texts (Gazette PDFs, ministerial regulations, Bangkok bylaw 2544, EIA notifications) and targeted Thai–English translations of ambiguous clauses |
 | `screenshots/` | Views of the app, plus the break-it scenario screenshots |
+
+## Architecture: rules as data
+
+```
+concepts (what a rule is about, true in any city: "sky plane", "floor area ratio")
+  → instruments (versioned legal documents: MR 33, MR 55, Bylaw 2544, Plan 2556, draft 4th revision)
+    → rule instances (one clause applied to one concept: code, value, sources, confidence, open questions)
+      → jurisdiction profile (national → city → plan zone → overlays; th.bangkok today)
+        → engine (reads the active rule set)
+```
+
+Today the registries drive the guide and every code shown in the UI; the engine still reads `rules/y10.ts`. The next step moves the engine onto the resolved rule set, so a fictional test jurisdiction can run the whole engine with different laws and no engine change. Coverage is claimed only where it has been researched.
+
+| Phase | Scope | Mostly data or code? |
+|---|---|---|
+| 1 | All 2013 Bangkok zones: FAR/OSR per zone, a use-permission matrix per zone, plots that cross zones | Mostly data; one new evaluator |
+| 2 | Plan versioning: preview the draft 4th revision (not in force); zone codes scoped by plan | Data and an instrument picker |
+| 3 | Bangkok overlays: airport surfaces, Rattanakosin and river height limits, arterial frontage strips, planned road widening, canals | Geometry data and small evaluators |
+| 4 | Other Thai localities (provincial and town plans), after checking where each national rule applies | Data and per-locality instruments |
+| 5 | India: Mumbai (DCPR 2034) and Bengaluru (RMP 2015), with new floor-area components and evaluators. Nothing about their law has been verified yet | Code and data |
 
 ## Run locally
 

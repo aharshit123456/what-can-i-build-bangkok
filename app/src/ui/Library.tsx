@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { MouseEvent } from 'react';
 import { fmt } from '../engine/limits';
+import { RuleChip } from './RuleGuide';
 import { firstFail, statusOf, type LibEntry, type LibView } from '../design/library';
 
 type Filter = 'all' | 'pass' | 'fail' | 'lesson';
@@ -107,7 +108,7 @@ export function CompareDiff({ a, b, onClose }: { a: LibView; b: LibView; onClose
         <tbody>
           {facts.map(([k, f]) => { const x = f(a), y = f(b); return <tr key={k} className={x === y ? 'same' : ''}><td>{k}</td><td>{x}</td><td>{y}</td></tr>; })}
           <tr className="grp"><td colSpan={3}>{diff.length ? `${diff.length} checks differ` : 'Every check gives the same result'}</td></tr>
-          {diff.map((id) => <tr key={id}><td>{(rowsA.get(id) ?? rowsB.get(id))!.label}</td>{cell(rowsA.get(id))}{cell(rowsB.get(id))}</tr>)}
+          {diff.map((id) => <tr key={id}><td><RuleChip code={id} /> {(rowsA.get(id) ?? rowsB.get(id))!.label}</td>{cell(rowsA.get(id))}{cell(rowsB.get(id))}</tr>)}
         </tbody>
       </table>
       <div className="hint">In 3D the selected design is solid; the compare design fades back.</div>

@@ -149,7 +149,7 @@ describe('guide steps', () => {
       ['plot', { plotKey: 'b' }],
       ['road', { w: 12 }],
       ['designs', { selected: 'A' }],
-      ['library', { selected: 'H-point-tower' }],
+      ['library', { selected: 'tower-point' }],
       ['assumptions', { assumptionsKey: '{"farBonus":0.2}' }],
     ];
     for (const [id, change] of cases) {

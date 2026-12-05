@@ -22,12 +22,12 @@ const SHOTS = [
   ['09-z4-inspector-w12-selB', '?w=12&cam=iso&sel=B', "document.querySelector('.z4')?.scrollIntoView({block:'start'})"],
   ['10-library-w12', '?w=12&cam=iso', "document.querySelector('[data-guide=pinned]')?.scrollIntoView({block:'start'})"],
   ['11-library-list-w6', '?cam=iso', "document.querySelector('.library')?.scrollIntoView({block:'start'})"],
-  ['12-preset-selected-w12', '?w=12&cam=iso&sel=H-terraced-tower', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
-  ['13-compare-w12', '?w=12&cam=iso&sel=H-point-tower', "[...document.querySelectorAll('.lib-row')].find(r => r.textContent.includes('Courtyard'))?.querySelector('.lib-cmp')?.click(); setTimeout(() => document.querySelector('.compare')?.scrollIntoView({block:'start'}), 300)"],
-  ['14-lesson-w12', '?w=12&cam=iso&sel=X-podium-over-fire-lane', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
+  ['12-preset-selected-w12', '?w=12&cam=iso&sel=tower-terraced', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
+  ['13-compare-w12', '?w=12&cam=iso&sel=tower-point', "[...document.querySelectorAll('.lib-row')].find(r => r.textContent.includes('Courtyard'))?.querySelector('.lib-cmp')?.click(); setTimeout(() => document.querySelector('.compare')?.scrollIntoView({block:'start'}), 300)"],
+  ['14-lesson-w12', '?w=12&cam=iso&sel=mistake-podium-over-fire-lane', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
   ['15-gallery-w12', '?w=12&cam=iso', "document.querySelector('.gallery-fab')?.click()"],
   ['16-gallery-w6', '?cam=iso', "document.querySelector('.gallery-fab')?.click()"],
-  ['17-gallery-mistakes-w12', '?w=12&cam=iso&sel=H-point-tower', "document.querySelector('.gallery-fab')?.click(); setTimeout(() => [...document.querySelectorAll('.g-tabs button')].find(b => b.textContent.startsWith('Common'))?.click(), 200)"],
+  ['17-gallery-mistakes-w12', '?w=12&cam=iso&sel=tower-point', "document.querySelector('.gallery-fab')?.click(); setTimeout(() => [...document.querySelectorAll('.g-tabs button')].find(b => b.textContent.startsWith('Common'))?.click(), 200)"],
 ];
 const ONLY = process.env.ONLY; // e.g. ONLY=09 to capture a subset
 // the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it

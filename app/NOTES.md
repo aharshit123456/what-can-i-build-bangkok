@@ -271,8 +271,8 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - **Export uses 9 decimals, not 7 (≈ 0.1 mm).** With 7, a design sitting exactly on a limit (A on B3, a tower on the H3/H4 line) failed after a round trip.
 - **Area limits (Z1/Z2 FAR, Z3, Z4, B3) are checked to 0.05 m² (`AREA_TOL`)** instead of 1e-6. They are shown to 1 m². The golden test is unchanged.
 - **Bands side by side at the same level form one storey (several parts).** Otherwise twin bars would count 14 storeys, not 7 (storeys, B8).
-- **`H-max-gfa` sweeps the tower plate (5 sizes) and keeps the largest GFA that passes every check.** It does not bisect podium and tower separately.
-- **`X-no-setback`:** the spec says it fails P0, but extruding the plot itself stays inside the plot, so P1 passes. It fails B1/H3/H4/B2/Z3/B3 instead.
+- **`tower-max-gfa` sweeps the tower plate (5 sizes) and keeps the largest GFA that passes every check.** It does not bisect podium and tower separately.
+- **`mistake-no-setback`:** the spec says it fails P0, but extruding the plot itself stays inside the plot, so P1 passes. It fails B1/H3/H4/B2/Z3/B3 instead.
 - **Presets are evaluated on the main thread.** About 150–400 ms for all 20 in Node, mostly in A's own generator on 120-vertex plots; the default plot is much faster. The Web Worker (P2) is not done.
 
 ### Tests
@@ -281,3 +281,51 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - `scripts/library.mjs`: 30 checks, all passing, including the gallery and the tour's end card.
   - `scripts/onboarding.mjs`: 41/41.
   - `scripts/breakit.mjs`: 19/19.
+
+## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
+
+### Registries
+- **Types:** `regulation/types.ts`.
+- **Concepts:** `regulation/concepts.ts`, 36 jurisdiction-neutral concepts. `aka` holds general terms only.
+- **Open questions:** `regulation/openQuestions.ts`, one-line summaries of R1–R27. `research/OPEN-QUESTIONS.md` stays the record.
+- **Bangkok data:** under `jurisdictions/th/`, one file per instrument, composed in `th/bangkok/profile.ts` (`BANGKOK`).
+  - B4, B5 and L1 live in `national/mr55.ts`, not `bylaw2544.ts` as the spec's tree has it: their primary source is MR 55, and each instance id starts with its file's instrument.
+- **Rule values:** every rules-table value is copied byte for byte (a test checks this).
+- **Open questions per rule:** the union of the rules table and the spec's §5.1 table. Z6 adds R23/R24; B6 adds R21/R22. S5, a sources question, sits in B7's note.
+- **Dates:** `effectiveFrom` is set only where a research file states it (Plan 2556).
+- **Part B not started:** the engine still reads `rules/y10.ts`. The registries drive the UI only.
+
+### Codes and aliases (spec §7)
+- **Geometry and data checks:** P1 → **G1** (building inside the plot), P0 → **G2** (zone supported), B2r → **G3** (governing road identified), P6 → **G4** (plot inside one zone).
+  - P6 isn't in the spec's table; it follows the same rule.
+  - This rename was committed alone. Every golden status, actual, limit and number is unchanged; only the G1 label text changed.
+- **Modelling assumptions:** **M1** parapet 1.2 m, **M2** 30 m² per stall, **M3** 45 m² unit. M is a new prefix: a letter that means nothing else in the app.
+- **H6** is an alias of B3: one instance. The engine's `L1–L3` row id is an alias of L1.
+- **Preset ids:** `L-…` → `low-…`, `H-…` → `tower-…`, `X-…` → `mistake-…`. For example `L-courtyard` → `low-courtyard`, `H-point-tower` → `tower-point`, `L-shape` → `low-l-shape`.
+  - Old ids stay as aliases (`design/ids.ts`). Share links decode them, and a test covers it.
+  - A and B keep their ids, so `sel=A` and `sel=B` still work. They are shown by name ("Low-rise block", "Tower on podium"); headlines, tour captions and the rules panel no longer print "Design A/B".
+- **Confidence:** shown as words ("legal text", "secondary source", "our assumption") instead of T/S/A.
+
+### UI
+- **`RuleChip`:** monospace, coloured by concept group.
+  - Hover or focus shows a card: title, plain line, this plot's value, confidence and source. The card follows the chip on scroll.
+  - Click opens the guide at that entry. Touch: tap shows the card, a second tap opens the entry. Esc closes the card.
+- **Where the chips are:** checklist rows (a new code column), the binding line, the failing list, verdict headlines, the rules table, the Z4 inspector (OQ R18), assumption labels, the legend, compare rows and gallery cards.
+  - Library rows keep plain text, because the row is itself a button.
+  - 3D map labels stay plain text.
+- **Guide drawer:**
+  - opens from the chips, the "§ Rule guide" button in the header and the help menu (`Controls.openGuide`);
+  - has search (code, alias, title, value, concept, aka, clause such as "ข้อ 49", open questions) and three tabs: Concepts with six schematic SVG diagrams, Laws (national → plan; the draft 4th revision is marked "Draft, not in force") and A–Z (a code key, then every code, alias and OQ);
+  - shows each rule's value for this plot, taken from `engine/explain.ts`, the same strings as the rules table.
+- **Header:** "Bangkok · Comprehensive Plan 2556 · ย.10 · researched from primary texts". For another zone it shows "Zone ย.X: not covered: rules for illustration only". "v0.1 learning tool" is removed.
+
+### Tests
+- `regulation/registry.test.ts`: references resolve; codes are unique; texts exist; laws cite a source; R1–R27 are all present; rules-table values match; documents exist; the draft has no instances. Every code the app emits resolves: checklists, bindings, context rows and rules-table keys across 6 uses × 3 road widths × A, B and all presets.
+- `guide/model.test.ts`: A–Z completeness; concepts and laws coverage; lookup of aliases and "OQ R18"; search by code, clause (ข้อ 49), aka (FSI) and word (sky); value here for Z1, B1 and H3.
+- `share.test.ts`: old preset ids in links.
+- `scripts/breakit.mjs` 20–25:
+  - a chip shows its card, and a click opens the guide at H3;
+  - search "sky" and the Laws tab with the draft marked;
+  - a ย.9 plot shows "not covered";
+  - `sel=L-courtyard` still selects the courtyard block.
+

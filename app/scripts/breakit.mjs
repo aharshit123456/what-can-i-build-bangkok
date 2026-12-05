@@ -55,6 +55,25 @@ const SCENARIOS = [
   ['19-type-mixed-share', '?type=mixed&opt=stn&sel=A', { has: ['Condo over ground-floor retail', 'GFA retail (ground floor)'] }],
   ['13-design-params-extreme', '?w=12&sel=B', { has: ['What can I build here?'] },
     `(async () => { for (const dp of [{ ftfLow: 0.5, podiumFloors: 0, ftfPodium: 0.5, ftfTower: 0.5, towerPlate: 10, unitSize: 1 }, { ftfLow: 20, podiumFloors: 30, ftfPodium: 10, ftfTower: 10, towerPlate: 100000, unitSize: 1000 }, { ftfLow: 2.9, podiumFloors: 4, ftfPodium: 3, ftfTower: 3.1, towerPlate: 750, unitSize: 45 }]) { window.__gm.setDp(dp); await new Promise(r => setTimeout(r, 300)); } return 'ok'; })()`],
+  // rule guide (rule-registry spec §8.6)
+  ['20-chip-hover-card', '?w=12&sel=tower-point', { has: ['Click for the full entry'] },
+    // headless pages have no window focus, so .focus() fires no focus event: send the one React listens to
+    `(async () => { let c; for (let k = 0; k < 50 && !(c = document.querySelector('table.check .rchip')); k++) await new Promise(r => setTimeout(r, 200)); c.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 300)); c.focus(); c.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); return c.dataset.code; })()`],
+  ['21-chip-opens-guide-entry', '?w=12&sel=tower-point', { has: ['Rule guide', 'How we check it', 'FOCUSED:H3'] },
+    `(async () => { let c; for (let k = 0; k < 50 && !(c = [...document.querySelectorAll('table.check .rchip')].find(x => x.dataset.code === 'H3')); k++) await new Promise(r => setTimeout(r, 200)); c.click();
+      await new Promise(r => setTimeout(r, 800)); const e = document.querySelector('.rg-inst.focus')?.dataset.entry;
+      document.body.insertAdjacentText('beforeend', ' FOCUSED:' + e); return e; })()`],
+  ['22-guide-search-sky', '?w=12', { has: ['Sky plane', 'HITS:'] },
+    `(async () => { document.querySelector('.guide-btn').click(); await new Promise(r => setTimeout(r, 400));
+      const i = document.querySelector('.rg-search'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'sky'); i.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 400)); const n = document.querySelectorAll('.rg-body .rg-inst').length;
+      if (n > 0) document.body.insertAdjacentText('beforeend', ' HITS:' + n); return n; })()`],
+  ['23-guide-laws-draft', '?w=12', { has: ['Draft, not in force', 'MR 33'] },
+    `(async () => { document.querySelector('.guide-btn').click(); await new Promise(r => setTimeout(r, 400));
+      [...document.querySelectorAll('.rg-tabs button')].find(b => b.textContent === 'Laws').click(); return true; })()`],
+  ['24-other-zone-not-covered', `?plot=${Y9}`, { has: ['not covered', 'NOT ASSESSED'] }],
+  ['25-old-share-link', '?w=12&sel=L-courtyard', { has: ['SEL:low-courtyard'] },
+    `(() => { const s = window.__gm.controls.snapshot().selected; document.body.insertAdjacentText('beforeend', ' SEL:' + s); return s; })()`],
 ];
 
 // the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it

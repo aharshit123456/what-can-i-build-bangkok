@@ -13,6 +13,8 @@ import { roadName } from '../data/site';
 import type { ViewMode } from '../App';
 import type { LibEntry, Pinned } from '../design/library';
 import { LibraryList, CompareDiff } from './Library';
+import { RuleChip, WithChips, useGuide } from './RuleGuide';
+import { CONFIDENCE_WORDS } from '../regulation/types';
 
 interface Props {
   site: SiteResult | null;
@@ -65,6 +67,10 @@ interface Props {
   onDownloadDesign: (id: string) => void;
   onRenameMine: (id: string, name: string) => void;
   onDeleteMine: (id: string) => void;
+  onOpenGuide: () => void;
+  /** the plot's zone has researched rules (or there is no zone check yet) */
+  zoneCovered: boolean;
+  zoneName: string | null;
   onOpenGallery: () => void;
   dp: DesignParams;
   onDp: (d: DesignParams) => void;
@@ -103,7 +109,7 @@ export function Panel(p: Props) {
       <header>
         <h1>What can I build here?</h1>
         {p.helpSlot}
-        <div className="sub">Zone {PROFILE.zone} · {PROFILE.planName} · v0.1 learning tool</div>
+        <JurisdictionBadge covered={p.zoneCovered} zone={p.zoneName} onGuide={p.onOpenGuide} />
         <div className="row small usepick">
           <label data-guide="type">Building type{' '}
             <select value={o.use} onChange={(e) => { const use = e.target.value as BuildingUse; set({ use }); const u = USES[use].unit; if (u) p.onDp({ ...p.dp, unitSize: u.defaultSize }); }}>
@@ -210,28 +216,28 @@ export function Panel(p: Props) {
       </Section>
 
       <Section title="5 · Assumptions (open questions)" guide="assumptions">
-        <label className="chk"><input type="checkbox" checked={o.openSpaceBase === 'plot'} onChange={(e) => set({ openSpaceBase: e.target.checked ? 'plot' : 'largestFloor' })} /> R1: 30% open space is of the <b>plot</b> (off = of the largest floor)</label>
-        <label className="chk"><input type="checkbox" checked={o.parkingCountsTowardFAR} onChange={(e) => set({ parkingCountsTowardFAR: e.target.checked })} /> R2: parking floor area counts toward FAR</label>
-        <label className="chk"><input type="checkbox" checked={o.farBonus > 0} onChange={(e) => set({ farBonus: e.target.checked ? 0.2 : 0 })} /> Z2: FAR bonus +20% (8 → 9.6)</label>
-        <label className="field">B6 condo spaces (N_condo)
+        <label className="chk"><input type="checkbox" checked={o.openSpaceBase === 'plot'} onChange={(e) => set({ openSpaceBase: e.target.checked ? 'plot' : 'largestFloor' })} /> <RuleChip code="OQ R1" /> 30% open space is of the <b>plot</b> (off = of the largest floor)</label>
+        <label className="chk"><input type="checkbox" checked={o.parkingCountsTowardFAR} onChange={(e) => set({ parkingCountsTowardFAR: e.target.checked })} /> <RuleChip code="OQ R2" /> parking floor area counts toward FAR</label>
+        <label className="chk"><input type="checkbox" checked={o.farBonus > 0} onChange={(e) => set({ farBonus: e.target.checked ? 0.2 : 0 })} /> <RuleChip code="Z2" /> FAR bonus +20% (8 → 9.6)</label>
+        <label className="field"><span><RuleChip code="B6" /> condo spaces (N_condo)</span>
           <select value={o.condoUnitInterpretation} onChange={(e) => set({ condoUnitInterpretation: e.target.value as EngineOptions['condoUnitInterpretation'] })}>
             <option value="units_ge_60">1 per unit ≥ 60 m² (default)</option>
             <option value="all_units">1 per unit, all sizes (literal ข้อ 84(3))</option>
           </select>
         </label>
-        <label className="field">B6 area basis for 1 per 120 m²
+        <label className="field"><span><RuleChip code="B6" /> area basis for 1 per 120 m²</span>
           <select value={o.areaBasis} onChange={(e) => set({ areaBasis: e.target.value as EngineOptions['areaBasis'] })}>
             <option value="total_gfa">total floor area incl. parking (default, circular: N = A/(120 − 30))</option>
             <option value="gfa_excluding_parking">GFA excluding parking</option>
           </select>
         </label>
-        <label className="field">Z4 planted-area base (R18)
+        <label className="field"><span><RuleChip code="Z4" /> planted-area base <RuleChip code="OQ R18" /></span>
           <select value={o.plantedBase} onChange={(e) => set({ plantedBase: e.target.value as EngineOptions['plantedBase'] })}>
             <option value="provided">50% of the open space provided (default)</option>
             <option value="required">50% of the required open space</option>
           </select>
         </label>
-        <div className="hint">30 m² of floor per car is a planning estimate, not a legal test. LOW neighbour offsets are a uniform 3 m (L1, R19).</div>
+        <div className="hint">30 m² of floor per car is a planning estimate, not a legal test. LOW neighbour offsets are a uniform 3 m (<RuleChip code="L1" /> <RuleChip code="OQ R19" />).</div>
       </Section>
 
       {s && (
@@ -320,6 +326,8 @@ function FragmentKV({ k, v }: { k: string; v: string }) {
   return (<><span>{k}</span><b>{v}</b></>);
 }
 
+const CONF_OF = { T: 'text', S: 'secondary', A: 'assumption' } as const;
+
 function RulesTable({ computed }: { computed: Record<string, string> }) {
   const groups: [string, RuleDef[]][] = [
     ['Classification', RULES.filter((r) => r.scope === 'class')],
@@ -337,8 +345,8 @@ function RulesTable({ computed }: { computed: Record<string, string> }) {
           <tr key={g} className="grp"><td colSpan={3}>{g}</td></tr>,
           ...rs.map((r) => (
             <tr key={r.id}>
-              <td className="id">{r.id}<span className={`conf c${r.conf}`} title="T = legal text, S = secondary, A = assumption">{r.conf}</span></td>
-              <td><b>{r.title}</b><div>{r.value}</div><div className="src">{r.source}{r.oq ? ` · OQ ${r.oq}` : ''}</div></td>
+              <td className="id"><RuleChip code={r.id} /></td>
+              <td><b>{r.title}</b><span className={`conf-w ${CONF_OF[r.conf]}`}>{CONFIDENCE_WORDS[CONF_OF[r.conf]]}</span><div>{r.value}</div><div className="src">{r.source}{r.oq ? <> · {r.oq.split(/,\s*/).map((q) => /^R/.test(q) ? <RuleChip key={q} code={`OQ ${q}`} /> : <span key={q}> {q}</span>)}</> : ''}</div></td>
               <td className="calc">{computed[r.id] ?? '—'}</td>
             </tr>
           )),
@@ -401,11 +409,11 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
       </button>
       {entry?.intent && <div className="intent">{entry.intent}</div>}
       {note && <div className="hint">{note}</div>}
-      <div className={`verdict-line ${v.status}`}>{v.headline}</div>
+      <div className={`verdict-line ${v.status}`}><WithChips text={v.headline} /></div>
       {entry?.notes && <div className="hint">{entry.notes}</div>}
       {v.failing.length > 0 && (
         <ul className="failing">
-          {v.failing.map((r, i) => <li key={i}><b>{r.id}</b> {r.label}: {r.actual} (limit {r.limit})</li>)}
+          {v.failing.map((r, i) => <li key={i}><RuleChip code={r.id} /> {r.label}: {r.actual} (limit {r.limit})</li>)}
         </ul>
       )}
       {v.generated && (
@@ -421,7 +429,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
             <FragmentKV k="FAR" v={`${st.far.toFixed(2)} (GFA limit ${d.checklist.find((r) => r.label.startsWith('FAR'))?.limit.replace('≤ ', '') ?? '—'})`} />
             <FragmentKV k="Parking" v={`required ${st.parkingRequired} · provided ${st.parkingProvided} (${st.parkingNote})`} />
             {USES[useId].unit && <FragmentKV k={USES[useId].unit!.plural.replace(/^./, (c) => c.toUpperCase())} v={`~${st.units} @ ${unitSize} m² (uniform size)`} />}
-            <FragmentKV k="Binding" v={`${d.bindingRule}: ${d.bindingNote}`} />
+            <span>Binding</span><b>{d.bindingRule && d.bindingRule !== '—' ? <RuleChip code={d.bindingRule} /> : '—'} {d.bindingNote}</b>
           </>}
         </div>
       )}
@@ -436,7 +444,8 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
                 return (
                   <tr key={i} className={`${vacuous ? 'na' : r.status}${r.binding ? ' binding' : ''}`}>
                     <td className="st">{vacuous ? '–' : stIcon(r.status)}</td>
-                    <td>{r.label}{r.binding ? <span className="tag bind">binding</span> : null}</td>
+                    <td className="ccode"><RuleChip code={r.id} /></td>
+                    <td>{r.label}{r.binding ? <span className="tag bind" title="This rule sets the size of the design">binding</span> : null}</td>
                     <td>{vacuous ? 'not evaluated: no building generated' : r.actual}</td>
                     <td className="lim">{r.limit}</td>
                   </tr>
@@ -455,19 +464,19 @@ function OpenSpacePanel({ o, base: sel, onBase }: { o: OpenSpaceBreakdown; base:
   const base = o.plantedBase === 'provided' ? 'open space provided' : 'required open space';
   return (
     <div className={`z4 ${o.passes ? 'ok' : 'bad'}`}>
-      <h3>Open space & planting (Z4) {o.passes ? <span className="verdict pass">PASS</span> : <span className="verdict fail">FAIL · short {m2(o.shortfall)}</span>}</h3>
+      <h3>Open space & planting <RuleChip code="Z4" /> {o.passes ? <span className="verdict pass">PASS</span> : <span className="verdict fail">FAIL · short {m2(o.shortfall)}</span>}</h3>
       <div className="z4base" role="radiogroup" aria-label="Z4 planted-area base (R18)">
         <span>50% of the…</span>
         <button role="radio" aria-checked={sel === 'required'} className={sel === 'required' ? 'on' : ''} onClick={() => onBase('required')}>required open space</button>
         <button role="radio" aria-checked={sel === 'provided'} className={sel === 'provided' ? 'on' : ''} onClick={() => onBase('provided')}>open space provided (literal)</button>
-        <span className="tag">R18: the text says "ของพื้นที่ว่าง"; which base is meant is ambiguous</span>
+        <span className="tag"><RuleChip code="OQ R18" /> the text says "ของพื้นที่ว่าง"; which base is meant is ambiguous</span>
       </div>
       <table className="z4t">
         <tbody>
-          <tr><td>Required open space</td><td>{m2(o.openRequired)}</td><td className="lim">max(Z3 4% of GFA = {m2(o.openReqZ3)}, B3 30% = {m2(o.openReqB3)}) → {o.openBinding} binds</td></tr>
+          <tr><td>Required open space</td><td>{m2(o.openRequired)}</td><td className="lim">max(<RuleChip code="Z3" /> 4% of GFA = {m2(o.openReqZ3)}, <RuleChip code="B3" /> 30% = {m2(o.openReqB3)}) → <RuleChip code={o.openBinding} /> binds</td></tr>
           <tr><td>Open space provided</td><td>{m2(o.openProvided)}</td><td className="lim">plot {m2(o.plotArea)} − footprint {m2(o.footprint)}</td></tr>
           {o.paved > 0 && <tr><td>…of which paved fire road</td><td>{m2(o.paved)}</td><td className="lim">6 m traffic surface round the building (MR 33 ข้อ 3), not permeable</td></tr>}
-          <tr><td>Required planted / permeable</td><td>{m2(o.plantedRequired)}</td><td className="lim">50% of the {base} (R18 base)</td></tr>
+          <tr><td>Required planted / permeable</td><td>{m2(o.plantedRequired)}</td><td className="lim">50% of the {base} (<RuleChip code="OQ R18" /> base)</td></tr>
           <tr><td>Planted / permeable provided</td><td>{m2(o.permeable)}</td><td className="lim">open space − paved</td></tr>
           <tr className={o.passes ? 'pass' : 'fail'}><td><b>Shortfall</b></td><td><b>{o.passes ? '0 m²' : m2(o.shortfall)}</b></td><td className="lim">{o.passes ? 'requirement met' : 'planted area needed beyond what this layout allows'}</td></tr>
         </tbody>
@@ -483,20 +492,33 @@ function OpenSpacePanel({ o, base: sel, onBase }: { o: OpenSpaceBreakdown; base:
 }
 
 function Legend() {
-  const items: [string, string][] = [
-    [RULE_COLORS.B1, 'B1 road setback line'],
-    [RULE_COLORS.L1, 'L1/L3 neighbour 3 m (LOW)'],
-    [RULE_COLORS.H3, 'H3 6 m from every boundary'],
-    [RULE_COLORS.H2, 'H2 12 m access corridor'],
-    ['#1d3557', 'far road boundary (sky plane origin)'],
+  const items: [string, string[], string][] = [
+    [RULE_COLORS.B1, ['B1'], 'road setback line'],
+    [RULE_COLORS.L1, ['L1', 'L3'], 'neighbour 3 m (LOW)'],
+    [RULE_COLORS.H3, ['H3'], '6 m from every boundary'],
+    [RULE_COLORS.H2, ['H2'], '12 m access corridor'],
+    ['#1d3557', ['B2'], 'far road boundary (sky plane origin)'],
   ];
   return (
     <div className="legend">
-      {items.map(([c, t]) => (<div key={t}><i style={{ background: c }} />{t}</div>))}
+      {items.map(([c, codes, t]) => (<div key={t}><i style={{ background: c }} />{codes.map((k) => <RuleChip key={k} code={k} />)} {t}</div>))}
       <div><i style={{ background: SCENE_COLORS.low, opacity: 0.6 }} />LOW envelope</div>
       <div><i style={{ background: SCENE_COLORS.high, opacity: 0.6 }} />HIGH envelope</div>
       <div><i style={{ background: SCENE_COLORS.sky, opacity: 0.5 }} />sky plane 2:1</div>
       <div><i style={{ background: '#e11d48' }} />frontage (governing road edge)</div>
+    </div>
+  );
+}
+
+function JurisdictionBadge({ covered, zone, onGuide }: { covered: boolean; zone: string | null; onGuide: () => void }) {
+  const g = useGuide();
+  const reg = g?.ix.reg;
+  return (
+    <div className="sub jur-row">
+      {reg && (covered
+        ? <span className="jur-badge" title={`Rules for ${reg.name}, ${reg.planName}, zone ${reg.zone}, ${reg.coverageNote}. Other zones are not covered.`}>{reg.name} · {reg.planName} · {reg.zone} · <b>{reg.coverageNote}</b></span>
+        : <span className="jur-badge nc">Zone {zone ?? '(none)'}: <b>not covered</b>: rules for illustration only</span>)}
+      {' '}<button className="guide-btn" onClick={onGuide} data-guide="rule-guide">§ Rule guide</button>
     </div>
   );
 }

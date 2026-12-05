@@ -26,7 +26,7 @@ export function explainRules(site: SiteResult, designs: { A?: DesignResult; B?: 
   out.B5 = 'no canal edges tagged';
   const req = requiredStalls(low.limits.gfaCap * 0.8, Math.floor((low.limits.gfaCap * 0.8) / Y10.defaultUnitSize), Y10.defaultUnitSize, o);
   out.B6 = `${o.areaBasis === 'total_gfa' ? 'total GFA' : 'GFA excl. parking'} / 120; per use: ${req.perUseNote}${o.use === 'condo' || o.use === 'apartment' || o.use === 'mixed' ? ` (units counted: ${o.condoUnitInterpretation === 'all_units' ? 'all' : '≥ 60 m²'})` : ''} · e.g. ${fmt(low.limits.gfaCap * 0.8)} m² residential → ${req.stalls} stalls ≈ ${m2(req.stalls * 30)} (30 m²/car estimate). Parking ${o.parkingCountsTowardFAR ? 'counts' : 'does not count'} toward FAR (R2)`;
-  out.B7 = designs.A || designs.B ? [designs.A, designs.B].filter(Boolean).map((d) => `${d!.id}: ${d!.checklist.find((r) => r.id === 'B7')?.status === 'flag' ? 'EIA likely' : 'below'}`).join(' · ') : '—';
+  out.B7 = designs.A || designs.B ? [designs.A, designs.B].filter(Boolean).map((d) => `${d!.name}: ${d!.checklist.find((r) => r.id === 'B7')?.status === 'flag' ? 'EIA likely' : 'below'}`).join(' · ') : '—';
   out.L1 = `neighbour edges ${Y10.lowNeighbour} m at every level (9 < H < 23 m)`;
   out.L2 = 'covered by L1/L3 (≥ 2 m)';
   out.L3 = `LOW footprint ${m2(low.bands[0].area)}`;
@@ -40,7 +40,7 @@ export function explainRules(site: SiteResult, designs: { A?: DesignResult; B?: 
   out.H5 = `10 × ${m2(A)} = ${m2(10 * A)} (not binding)`;
   out.H6 = `≥ ${m2(openShare(o) * A)}; coverage ≤ ${m2(high.limits.coverageMax)} (${high.limits.openBinding} binds)`;
   out.H7 = 'basements: parking/plant only';
-  out.B8 = [designs.A, designs.B].filter(Boolean).map((d) => `${d!.id}: ${d!.checklist.find((r) => r.id === 'B8')?.status === 'flag' ? 'needs 12 m space' : 'ok'}`).join(' · ') || 'evaluated per design';
+  out.B8 = [designs.A, designs.B].filter(Boolean).map((d) => `${d!.name}: ${d!.checklist.find((r) => r.id === 'B8')?.status === 'flag' ? 'needs 12 m space' : 'ok'}`).join(' · ') || 'evaluated per design';
   out.B9 = 'not checked (single governing road in v1)';
   out.O1 = 'no overlay found';
   out.O2 = 'unchecked (test plots on sois)';

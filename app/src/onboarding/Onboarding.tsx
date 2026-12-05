@@ -159,7 +159,7 @@ export function Onboarding({ ob, c, watch }: { ob: OnboardingState; c: Controls;
 }
 
 /** The "?" in the panel header (and, for 30 s after "Explore on my own", a "New here?" nudge). */
-export function HelpMenu({ ob }: { ob: OnboardingState }) {
+export function HelpMenu({ ob, onGuide }: { ob: OnboardingState; onGuide?: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -177,7 +177,8 @@ export function HelpMenu({ ob }: { ob: OnboardingState }) {
       {open && (
         <div className="help-menu" role="menu">
           <button role="menuitem" onClick={() => { setOpen(false); ob.tour(); }}>▶ Replay the tour <small>40 s</small></button>
-          <button role="menuitem" onClick={() => { setOpen(false); ob.guide(0); }}>☰ Show the guide <small>6 steps</small></button>
+          <button role="menuitem" onClick={() => { setOpen(false); ob.guide(0); }}>☰ Show the guide <small>7 steps</small></button>
+          {onGuide && <button role="menuitem" onClick={() => { setOpen(false); onGuide(); }}>§ Rule guide <small>what every code means</small></button>}
         </div>
       )}
     </div>

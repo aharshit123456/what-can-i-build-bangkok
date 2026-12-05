@@ -7,6 +7,8 @@ import { DEFAULT_OPTIONS, type EngineOptions } from './engine/types';
 import { DEFAULT_DESIGN_PARAMS, type DesignParams } from './engine/designs';
 import { USE_ORDER, type BuildingUse } from './rules/uses';
 
+import { canonicalId } from './design/ids';
+
 export type ViewMode = 'LOW' | 'HIGH' | 'both';
 export type Cam = 'top' | 'iso' | 'street' | 'fit';
 
@@ -67,7 +69,7 @@ export function decodeShare(search: string): ShareState {
     edge: edge !== null && Number.isInteger(edge) && edge >= 0 && plot && edge < plot.length ? edge : null,
     w: w !== null && w > 0 ? Math.min(w, 100) : null,
     options, dp,
-    sel: sel && /^[A-Za-z0-9][A-Za-z0-9-]{0,47}$/.test(sel) ? sel : null,
+    sel: sel && /^[A-Za-z0-9][A-Za-z0-9-]{0,47}$/.test(sel) ? canonicalId(sel) : null,
     view: view === 'LOW' || view === 'HIGH' ? view : 'both',
     cam: cam === 'top' || cam === 'iso' || cam === 'street' || cam === 'fit' ? cam : null,
     designs: q.get('designs') !== '0',

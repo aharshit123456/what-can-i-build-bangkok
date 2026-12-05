@@ -1,5 +1,6 @@
 // Starter library (spec §3): 20 deterministic preset designs, built for whatever plot is loaded and each
 // checked with evaluateDesign. Same plot, same output. Presets only place floors; they never decide a verdict.
+import { canonicalId } from './ids';
 import type { CrossSection } from 'manifold-3d';
 import { Scope, area, cs, emptyCS, halfPlane, insetPerEdge, toPolys, unionCS, type Polys } from '../engine/geometry';
 import { evaluateDesign, type DesignResult, type Floor } from '../engine/check';
@@ -251,14 +252,15 @@ const lowStack = (c: Ctx, base: CrossSection, extra: Partial<StackOpts> = {}) =>
 const highTower = (c: Ctx, plate: CrossSection, extra: Partial<StackOpts> = {}, minFrac = 0.4) =>
   stack(c, { regime: 'HIGH', ftf: c.dp.ftfTower, basement: 'auto', plate: (_k, z) => skyPlate(c, plate, z), minArea: Math.max(MIN_PLATE, minFrac * area(plate)), name: () => 'Tower', ...extra });
 
+export { LEGACY_IDS, canonicalId } from './ids';
 export const PRESETS: Preset[] = [
   {
-    id: 'A', alias: 'L-slab', name: 'A: low-rise block', family: 'low',
+    id: 'A', alias: 'low-slab', name: 'Low-rise block', family: 'low',
     intent: 'The largest low-rise block under 23 m and 10,000 m² (today’s design A).',
     build: (c) => ({ result: designA(c.site, c.dp, c.withMesh) }),
   },
   {
-    id: 'L-terraced', name: 'Terraced low-rise', family: 'low',
+    id: 'low-terraced', name: 'Terraced low-rise', family: 'low',
     intent: 'Steps back 3 m every two storeys to follow the sky plane, with roof terraces facing the road.',
     build: (c) => {
       const lowWhy = lowUnavailable(c);
@@ -272,7 +274,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'L-courtyard', name: 'Courtyard block', family: 'low',
+    id: 'low-courtyard', name: 'Courtyard block', family: 'low',
     intent: 'A perimeter block around a planted courtyard (plates ≥ 9 m deep): more planted ground for Z4.',
     build: (c) => {
       const lowWhy = lowUnavailable(c);
@@ -286,7 +288,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'L-twin-bars', name: 'Twin bars', family: 'low',
+    id: 'low-twin-bars', name: 'Twin bars', family: 'low',
     intent: 'Two bars parallel to the frontage with a planted gap between them.',
     build: (c) => {
       const lowWhy = lowUnavailable(c);
@@ -302,7 +304,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'L-shape', name: 'L-shaped block', family: 'low',
+    id: 'low-l-shape', name: 'L-shaped block', family: 'low',
     intent: 'An L hugging the rear and one side, leaving an open corner at the front.',
     build: (c) => {
       const lowWhy = lowUnavailable(c);
@@ -320,7 +322,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'L-retail-base', name: 'Low-rise over shops', family: 'low',
+    id: 'low-retail-base', name: 'Low-rise over shops', family: 'low',
     intent: 'Ground-floor retail with the main use above (Z6 decides whether the shops are allowed).',
     build: (c) => {
       const lowWhy = lowUnavailable(c);
@@ -330,7 +332,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'B', alias: 'H-podium-tower', name: 'B: tower on podium', family: 'high',
+    id: 'B', alias: 'tower-podium', name: 'Tower on podium', family: 'high',
     intent: 'Today’s design B: a parking podium filling inset(P, 6) and a tower at the rear. It shows the Z4 problem.',
     build: (c) => ({ result: designB(c.site, c.dp, c.withMesh) }),
   },
@@ -351,7 +353,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-point-tower', name: 'Point tower', family: 'high',
+    id: 'tower-point', name: 'Point tower', family: 'high',
     intent: 'A slim tower with no podium and all parking in a basement: the most planted ground.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -362,7 +364,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-slab-tower', name: 'Slab tower', family: 'high',
+    id: 'tower-slab', name: 'Slab tower', family: 'high',
     intent: 'A long, thin tower (≤ 15 m deep) parallel to the frontage, at the rear, with basement parking.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -376,7 +378,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-terraced-tower', name: 'Terraced tower', family: 'high',
+    id: 'tower-terraced', name: 'Terraced tower', family: 'high',
     intent: 'A tower in three steps that follow the sky plane, for a road-facing plot.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -393,7 +395,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-max-height', name: 'Tallest tower', family: 'high',
+    id: 'tower-max-height', name: 'Tallest tower', family: 'high',
     intent: 'The tallest tower the GFA cap allows, on the smallest viable plate (400 m²).',
     build: (c) => {
       const why = highUnavailable(c);
@@ -404,7 +406,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-max-gfa', name: 'Most floor area that passes', family: 'high',
+    id: 'tower-max-gfa', name: 'Most floor area that passes', family: 'high',
     intent: 'The largest GFA that passes: plate size swept and every candidate re-checked with the full checklist.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -423,7 +425,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-midrise', name: 'Mid-rise, just over 23 m', family: 'high',
+    id: 'tower-midrise', name: 'Mid-rise, just over 23 m', family: 'high',
     intent: 'About 8–10 storeys, just past the 23 m line: the cheapest structure in the HIGH regime.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -436,7 +438,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-front-tower', name: 'Tower at the front', family: 'high',
+    id: 'tower-front', name: 'Tower at the front', family: 'high',
     intent: 'The tower at the front of the plot instead of the rear, to show what the sky plane costs.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -447,7 +449,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'H-retail-podium', name: 'Tower on a retail podium', family: 'high',
+    id: 'tower-retail-podium', name: 'Tower on a retail podium', family: 'high',
     intent: 'Shops on the ground floor of a podium sized to pass Z4, parking above, the tower on top.',
     build: (c) => {
       const why = highUnavailable(c);
@@ -466,7 +468,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'X-no-setback', name: 'Mistake: no setbacks', family: 'lesson',
+    id: 'mistake-no-setback', name: 'Mistake: no setbacks', family: 'lesson',
     intent: 'The whole plot extruded to the FAR cap, ignoring setbacks. It shows why the envelope exists.',
     build: (c) => {
       const plot = cs(c.S, c.site.ring);
@@ -475,7 +477,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'X-tower-narrow-soi', name: 'Mistake: tower on a narrow soi', family: 'lesson',
+    id: 'mistake-tower-narrow-soi', name: 'Mistake: tower on a narrow soi', family: 'lesson',
     intent: 'A tower on this road even if it is under 10 m wide. It fails H1 wherever the road is too narrow.',
     build: (c) => {
       if (!c.site.high.designBase.length) return { notApplicable: 'nothing is left after the 6 m high-rise setbacks' };
@@ -486,7 +488,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'X-podium-over-fire-lane', name: 'Mistake: podium over the fire lane', family: 'lesson',
+    id: 'mistake-podium-over-fire-lane', name: 'Mistake: podium over the fire lane', family: 'lesson',
     intent: 'The podium built out to the 3 m side line for more parking. It roofs the 6 m fire road (H4).',
     build: (c) => {
       const plotCS = cs(c.S, c.site.ring);
@@ -502,7 +504,7 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'X-over-far', name: 'Mistake: over the FAR cap', family: 'lesson',
+    id: 'mistake-over-far', name: 'Mistake: over the FAR cap', family: 'lesson',
     intent: 'Design A with floors added until it exceeds the FAR cap (Z1).',
     build: (c) => {
       const a = designA(c.site, c.dp, false);
@@ -554,7 +556,8 @@ export function runPresets(site: SiteResult, dp: DesignParams, withMesh: (id: st
 
 export const PRESET_IDS = PRESETS.map((p) => p.id);
 export function presetById(id: string): Preset | undefined {
-  return PRESETS.find((p) => p.id === id || p.alias === id);
+  const c = canonicalId(id);
+  return PRESETS.find((p) => p.id === c || p.alias === c);
 }
 
 void emptyCS; void unionCS;

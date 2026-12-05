@@ -5,6 +5,7 @@ import { fmt } from '../engine/limits';
 import { USES } from '../rules/uses';
 import { firstFail, statusOf, type LibEntry, type Pinned } from '../design/library';
 import { DesignThumb, thumbProjection } from './Thumb';
+import { RuleChip } from './RuleGuide';
 
 type Tab = 'all' | 'pass' | 'low' | 'high' | 'lesson' | 'mine';
 const VERDICT = { pass: 'PASS', conditional: 'CONDITIONAL', fail: 'FAIL', na: 'NOT POSSIBLE HERE' } as const;
@@ -98,7 +99,7 @@ export function Gallery({ entries, site, pinned, selected, compare, onPick, onCo
                   )}
                   {ff && d && d.floors.length > 0 && (() => {
                     const ids = e.view!.d.checklist.filter((r) => r.status === 'fail').map((r) => r.id);
-                    return <div className="g-why" title={e.view!.d.checklist.filter((r) => r.status === 'fail').map((r) => `${r.id} ${r.label}: ${r.actual}`).join('\n')}>fails {ids.slice(0, 5).join(' · ')}{ids.length > 5 ? ` +${ids.length - 5}` : ''}</div>;
+                    return <div className="g-why" title={e.view!.d.checklist.filter((r) => r.status === 'fail').map((r) => `${r.id} ${r.label}: ${r.actual}`).join('\n')}>fails {ids.slice(0, 5).map((id) => <RuleChip key={id} code={id} />)}{ids.length > 5 ? ` +${ids.length - 5}` : ''}</div>;
                   })()}
                   {e.view && selected && selected !== e.id && (
                     <button className={`g-cmp${isCmp ? ' on' : ''}`} onClick={() => { onCompare(e.id); onClose(); }}>{isCmp ? 'comparing' : '⇄ compare with selected'}</button>

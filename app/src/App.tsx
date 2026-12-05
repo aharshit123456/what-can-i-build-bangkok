@@ -5,6 +5,7 @@ import { Panel } from './ui/Panel';
 import { LocalFrame, type LngLat } from './geo/projection';
 import { isSelfIntersecting, pointInRing } from './geo/polygon';
 import { computeSite } from './engine/envelope';
+import { timed } from './perf';
 import { designA, designB, type DesignParams } from './engine/designs';
 import { runPresets, bandsFromFloors, type PresetResult } from './design/presets';
 import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
@@ -14,7 +15,6 @@ import { toBandSpecs } from './design/bands';
 import { presetEntries, pinnedPair, rankEntries, type LibEntry } from './design/library';
 import { explainRules } from './engine/explain';
 import { designVerdict, type SiteContext } from './engine/verdict';
-import { PROFILE } from './rules/y10';
 import type { EngineOptions, SiteResult } from './engine/types';
 import {
   buildingHeight, checkZone, estimateRoadWidth, projectRoads, rankFrontage,
@@ -25,6 +25,13 @@ import { DEFAULT_PLOT } from './defaultPlot';
 import { decodeShare, encodeShare, type ViewMode } from './share';
 import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
 import { Gallery } from './ui/Gallery';
+import { GuideProvider, RuleGuide, type GuideState, type GuideTab } from './ui/RuleGuide';
+import { buildIndex } from './guide/model';
+import { DEFAULT_JURISDICTION } from './jurisdictions';
+import { CONCEPTS } from './regulation/concepts';
+import { OPEN_QUESTIONS } from './regulation/openQuestions';
+
+const GUIDE_INDEX = buildIndex(DEFAULT_JURISDICTION, CONCEPTS, OPEN_QUESTIONS);
 import { PlotImport, ShareExport, importMessage, type ImportMsg, type DesignMsg } from './ui/ImportExport';
 import type { DesignResult } from './engine/check';
 import { exportCSV, exportGLB, download } from './export/exporters';
@@ -73,6 +80,12 @@ export default function App() {
   const [mine, setMine] = useState<MyDesign[]>(() => loadAll());
   const [designMsg, setDesignMsg] = useState<DesignMsg | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [guide, setGuide] = useState<GuideState>({ open: false, entry: null, tab: 'concepts', nonce: 0 });
+  const openGuide = useCallback((entry: string | null = null, tab?: GuideTab) => {
+    setGalleryOpen(false);
+    setGuide((g) => ({ open: true, entry, nonce: g.nonce + 1, tab: tab ?? (entry ? (/^(OQ\s+)?R\d/i.test(entry) ? 'az' : 'concepts') : g.tab) }));
+  }, []);
+  const closeGuide = useCallback(() => setGuide((g) => ({ ...g, open: false })), []);
   const [camera, setCamera] = useState<{ preset: CameraPreset; token: number }>({ preset: URL0.cam ?? 'fit', token: URL0.cam ? 1 : 0 });
   const [dp, setDp] = useState<DesignParams>(URL0.dp);
   const [planView, setPlanView] = useState(false);
@@ -147,7 +160,7 @@ export default function App() {
 
   const site: SiteResult | null = useMemo(() => {
     try {
-      return computeSite({ plot: plotLocal, frontEdge, roadWidth: W, options });
+      return timed('computeSite', () => computeSite({ plot: plotLocal, frontEdge, roadWidth: W, options }));
     } catch (e) {
       console.error(e);
       return null;
@@ -157,15 +170,15 @@ export default function App() {
   // A design that throws must not take the page down: the card shows the error instead.
   const [designError, setDesignError] = useState<string | null>(null);
   const safe = (f: () => ReturnType<typeof designA>) => { try { return f(); } catch (e) { console.error(e); return null; } };
-  const dA = useMemo(() => (site ? safe(() => designA(site, dp)) : null), [site, dp]);
-  const dB = useMemo(() => (site ? safe(() => designB(site, dp)) : null), [site, dp]);
+  const dA = useMemo(() => (site ? safe(() => timed('designA', () => designA(site, dp))) : null), [site, dp]);
+  const dB = useMemo(() => (site ? safe(() => timed('designB', () => designB(site, dp))) : null), [site, dp]);
   useEffect(() => {
-    setDesignError(site && (!dA || !dB) ? `Design ${!dA ? 'A' : 'B'} could not be computed for this plot (engine error). Try simplifying the plot.` : null);
+    setDesignError(site && (!dA || !dB) ? `The ${!dA ? 'low-rise' : 'high-rise'} starter design could not be computed for this plot (engine error). Try simplifying the plot.` : null);
   }, [site, dA, dB]);
   const wEstimated = wOverride === null;
   const zone = useMemo(() => (zoning.length ? checkZone(plot, zoning) : null), [plot, zoning]);
   const ctx: SiteContext | undefined = useMemo(
-    () => (zone ? { zone: zone.zone, supportedZone: PROFILE.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
+    () => (zone ? { zone: zone.zone, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
     [zone, frontCand],
   );
   const viewA: DesignView | null = useMemo(() => (site && dA ? { d: dA, v: designVerdict(dA, site, wEstimated, ctx) } : null), [site, dA, wEstimated, ctx]);
@@ -189,7 +202,7 @@ export default function App() {
   useEffect(() => {
     if (!site) { setPresetRes(null); return; }
     const t = setTimeout(() => {
-      try { setPresetRes({ site, dp, res: runPresets(site, dp) }); } catch (e) { console.error(e); }
+      try { setPresetRes({ site, dp, res: timed('runPresets', () => runPresets(site, dp)) }); } catch (e) { console.error(e); }
     }, 150);
     return () => clearTimeout(t);
   }, [site, dp]);
@@ -384,6 +397,7 @@ export default function App() {
     setPlanView,
     setOptions,
     openGallery: (open) => setGalleryOpen(open),
+    openGuide: (entry) => (entry === false ? closeGuide() : openGuide(entry ?? null)),
     openImport: (open) => { const d = document.querySelector<HTMLDetailsElement>('details.import'); if (d) d.open = open; },
     snapshot: () => {
       const l = live.current;
@@ -416,6 +430,7 @@ export default function App() {
   }, [preset, selectDesign, compareDesign, placeImported, controls, ob]);
 
   return (
+    <GuideProvider value={{ ix: GUIDE_INDEX, computed, open: openGuide }}>
     <div
       className="app"
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
@@ -505,7 +520,10 @@ export default function App() {
         onDp={setDp}
         importSlot={<PlotImport onImport={placeImported} msg={importMsg} setMsg={setImportMsg} onDesignText={importDesignText} designMsg={designMsg} />}
         exportSlot={<ShareExport onCopy={onCopy} onGLB={onGLB} onCSV={onCSV} />}
-        helpSlot={<HelpMenu ob={ob} />}
+        helpSlot={<HelpMenu ob={ob} onGuide={() => openGuide()} />}
+        onOpenGuide={() => openGuide()}
+        zoneCovered={!zone || zone.zone === DEFAULT_JURISDICTION.zone}
+        zoneName={zone?.zone ?? null}
       />
       {site && library.length > 0 && ob.phase !== 'tour' && ob.phase !== 'welcome' && (
         <button className="gallery-fab" onClick={() => setGalleryOpen(true)} data-guide="gallery" title="See every design on this plot as a picture">
@@ -517,7 +535,12 @@ export default function App() {
         <Gallery entries={library} site={site} pinned={pinned} selected={selected} compare={compare}
           onPick={(id) => selectDesign(id)} onCompare={(id) => compareDesign(id)} onClose={() => setGalleryOpen(false)} onDesignText={importDesignText} />
       )}
+      {guide.open && (
+        <RuleGuide state={guide} onClose={closeGuide} onState={(s) => setGuide((g) => ({ ...g, ...s, nonce: g.nonce + 1 }))}
+          header={`${GUIDE_INDEX.reg.name} · ${GUIDE_INDEX.reg.planName} · ${GUIDE_INDEX.reg.zone}: ${GUIDE_INDEX.reg.coverageNote}`} />
+      )}
       <Onboarding ob={ob} c={controls} watch={watch} />
     </div>
+    </GuideProvider>
   );
 }

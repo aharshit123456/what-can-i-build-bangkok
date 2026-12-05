@@ -18,7 +18,7 @@ describe('share link', () => {
     expect(d.options).toEqual(state.options);
     expect(d.dp).toEqual(state.dp);
     expect(d.sel).toBe('B');
-    expect(decodeShare(encodeShare({ ...state, sel: 'H-point-tower' })).sel).toBe('H-point-tower');
+    expect(decodeShare(encodeShare({ ...state, sel: 'tower-point' })).sel).toBe('tower-point');
     expect(d.view).toBe('HIGH');
   });
   it('defaults are not written; junk is ignored', () => {
@@ -33,5 +33,13 @@ describe('share link', () => {
     expect(d.dp).toEqual(DEFAULT_DESIGN_PARAMS);
     expect(d.sel).toBeNull();
     expect(d.view).toBe('both');
+  });
+
+  it('old preset ids in links still select the same design (spec §7)', () => {
+    expect(decodeShare('?sel=L-courtyard').sel).toBe('low-courtyard');
+    expect(decodeShare('?sel=H-point-tower').sel).toBe('tower-point');
+    expect(decodeShare('?sel=X-over-far').sel).toBe('mistake-over-far');
+    expect(decodeShare('?sel=A').sel).toBe('A');
+    expect(decodeShare('?sel=B').sel).toBe('B');
   });
 });

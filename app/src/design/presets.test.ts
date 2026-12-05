@@ -35,15 +35,15 @@ describe('presets on the default plot', () => {
       const rs = runPresets(s, DEFAULT_DESIGN_PARAMS);
       for (const r of rs) {
         expect(r.error, `${r.id}: ${r.error}`).toBeUndefined();
-        if (r.design && r.design.floors.length && r.id !== 'X-no-setback') expect(row(r, 'G1')?.status, r.id).toBe('pass');
+        if (r.design && r.design.floors.length && r.id !== 'mistake-no-setback') expect(row(r, 'G1')?.status, r.id).toBe('pass');
       }
       const by = (id: string) => rs.find((r) => r.id === id)!;
       const fails = (r: PresetResult, ids: string[]) => r.design!.checklist.some((x) => ids.includes(x.id) && x.status === 'fail');
-      expect(fails(by('X-no-setback'), ['B1', 'H3', 'L1–L3', 'H4']), 'no-setback').toBe(true);
-      if (W < 10) expect(fails(by('X-tower-narrow-soi'), ['H1'])).toBe(true);
-      else expect(by('X-tower-narrow-soi').notes).toMatch(/doesn’t apply/);
-      expect(fails(by('X-podium-over-fire-lane'), ['H4']), 'fire lane').toBe(true);
-      expect(fails(by('X-over-far'), ['Z1', 'Z2']), 'over FAR').toBe(true);
+      expect(fails(by('mistake-no-setback'), ['B1', 'H3', 'L1–L3', 'H4']), 'no-setback').toBe(true);
+      if (W < 10) expect(fails(by('mistake-tower-narrow-soi'), ['H1'])).toBe(true);
+      else expect(by('mistake-tower-narrow-soi').notes).toMatch(/doesn’t apply/);
+      expect(fails(by('mistake-podium-over-fire-lane'), ['H4']), 'fire lane').toBe(true);
+      expect(fails(by('mistake-over-far'), ['Z1', 'Z2']), 'over FAR').toBe(true);
     });
   }
 
