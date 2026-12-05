@@ -291,6 +291,7 @@ Time at writing: 2026-12-05 about 12:00 UTC. All items are P0. (By 12:30 UTC ite
 | 4 | §10.1 local-design link warning; §10.3 road-width prompt | ~45 min | straight after item 3 |
 | 5 | §10.5 outside ย.10: zone named, "Move to a ย.10 plot nearby", ย.10 areas layer | ~1 h | after item 4 |
 | 6 | §10.4 no-WebGL message; §10.2 designs for an earlier plot shape | ~1.5 h | after item 5; everything by 2026-12-06 12:00 |
+| 7 *(optional)* | §10.6 reality check against real towers: notes only, no app change | 1.5–2 h (or ~45 min for two towers) | only if time is left before 2026-12-06 12:00; never ahead of items 1–6 |
 
 - **Cut line:** if item 3 runs late, ship the ±90° buttons and the typed angle (both through the same `rotateBands`), and drop the R-and-mouse mode.
 - The gap fixes are small and independent. If time is short, do them in the order 10.1, 10.3, 10.5, 10.4, 10.2; each is worth more to a reviewer than the R-and-mouse part of rotate.
@@ -466,6 +467,37 @@ Facts this rests on (checked on 2026-12-05 against `public/data`):
 - No zone labels on the map: the basemap's fonts may not include Thai glyphs.
 
 **Not in scope:** rules for any other zone. Those stay "not covered", by the brief's "one zone, done properly".
+
+### 10.6 Optional: a reality check against real towers (notes only)
+
+**Purpose:** test our reading of the law against what was actually built around the default plot. This is evidence for the write-up, not a product feature.
+
+**Rules for this item:**
+- Nothing ships in the app. No preset, no label, no verdict on a named building anywhere in the UI, the exports or the screenshots.
+- The result is one section in `app/NOTES.md`, "Reality check (2026-12-0x)".
+- It needs no tests, and it uses the existing engine as it is.
+
+**Method:**
+1. Pick 3–5 towers in the mapped ย.10 area with a height tag or a known floor count. Suggested:
+   - The Marque Sukhumvit (52 floors, tagged 222 m);
+   - Hyde Heritage Thonglor (45 floors);
+   - Waterford Diamond Tower (46 floors);
+   - The Madison (tagged 140 m);
+   - Fullerton (tagged 163 m).
+2. For each, sketch a **likely plot** on the map: the parcel the building visibly sits on, between neighbours and the road. Record that it is a guess, and its area.
+3. Run the plot through the app (or `computeSite` in a scratch script), with the road width estimated or measured from imagery, and note:
+   - **H1:** does the road allow a high-rise at all?
+   - **B2:** is the real height under the sky plane at the building's front?
+   - **Z1:** is the footprint × floors (or the height ÷ 3.2 m × footprint) under 8 × the guessed plot?
+   - **H3 / H4:** is there visibly about 6 m between the building and its boundaries?
+4. For each disagreement, write the most likely reason. Mark it as a likely reason, not a finding:
+   - permitted under the 1999 or 2006 plan;
+   - a FAR bonus;
+   - the plot is bigger than guessed (amalgamated parcels);
+   - the height or floor count in OpenStreetMap is wrong;
+   - or our reading of a rule, in which case link the open question (R-number).
+
+**Wording:** the notes use the building names, because they are research notes. They never say a building is illegal. The conclusion is about the engine: "consistent", or "inconsistent; likely reason X".
 
 ## 11. Documentation to update
 
