@@ -67,6 +67,9 @@ function snapshot(): Record<string, { A: Summary | string; B: Summary | string }
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function expectedChange(path: string, before: unknown, after: unknown, was: any): string | null {
+  const which = path[0] as 'A' | 'B';
+  if (was[which]?.areas?.aboveGround === 0)
+    return 'shrinkTo used to stop at a 40 m inset, so on large plots the design came out empty (0 m², once as 150 empty floors marked feasible); it now widens the search';
   if (/^[AB]\.rows\.P1$/.test(path) && before === undefined) return 'new row P1: every floor inside the plot (spec §2.3)';
   if (path === 'B.rows.H1.actual' && was.B?.areas?.retail > 0) return 'H1 total floor area now includes ground-floor retail (it was left out for mixed use)';
   if (path.startsWith('B.') && was.B?.rows?.C1?.status === 'flag') return 'a B design below 23 m and 10,000 m² is now checked as LOW: the regime follows from the design (spec §2.2)';

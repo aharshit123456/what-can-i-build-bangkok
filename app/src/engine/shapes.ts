@@ -22,6 +22,8 @@ export function dForHeight(sky: SkyPlane, z: number): number {
 export function shrinkTo(S: Scope, c: CrossSection, target: number): CrossSection {
   if (area(c) <= target) return c;
   let lo = 0, hi = 40;
+  // very large plots need more than 40 m of inset: widen the bracket (unchanged result whenever 40 m suffices)
+  while (hi < 5000 && area(S.t(c.offset(-hi, 'Miter', 2))) > target) { lo = hi; hi *= 2; }
   let best = emptyCS(S);
   for (let i = 0; i < 30; i++) {
     const mid = (lo + hi) / 2;

@@ -190,13 +190,23 @@ function roadFacingLength(sky: SkyPlane, polys: Polys): number {
   return s;
 }
 
+/** Distinct plates (floors of a band share one polys array): geometry is computed once per plate. */
+function plates(floors: Floor[]): Polys[] {
+  return [...new Set(floors.map((f) => f.polys))];
+}
+/** memoised per-plate value */
+function perPlate<T>(f: (p: Polys) => T): (p: Polys) => T {
+  const m = new Map<Polys, T>();
+  return (p) => { if (!m.has(p)) m.set(p, f(p)); return m.get(p)!; };
+}
+
 /** B8 (spec rev. 2, both regimes): test the whole building's plan outline (union of all floors). */
 function b8Row(S: Scope, site: SiteResult, floors: Floor[]): CheckRow {
   const label = 'Front open space (B8, R14)';
   if (!floors.length) return { id: 'B8', label, actual: '—', limit: '—', status: 'info' };
   const height = floors[floors.length - 1].z0 + floors[floors.length - 1].h;
   if (floors.length <= 2 && height <= 8) return { id: 'B8', label, actual: `${floors.length} storeys, ${height.toFixed(1)} m`, limit: 'applies only > 2 storeys or > 8 m', status: 'pass' };
-  const outline = toPolys(unionCS(S, floors.map((f) => cs(S, f.polys))));
+  const outline = toPolys(unionCS(S, plates(floors).map((p) => cs(S, p))));
   const outers = outline.filter((r) => signedRingArea(r) > 0);
   const per = perimeterOf(outers);
   const facing = roadFacingLength(site.sky, outers);
@@ -263,9 +273,10 @@ function commonRows(site: SiteResult, d: { counted: number; total: number; cover
 function skyRows(site: SiteResult, floors: Floor[], minRoad: number, minRoadRule: string, minSide: number, sideRule: string, sideLimit: number): CheckRow[] {
   const sky = site.sky;
   let worst = Infinity;
+  const dOfPlate = perPlate((p) => minD(sky, p));
   for (const f of floors) {
     const top = f.z0 + f.h + Y10.parapet;
-    const dm = minD(sky, f.polys);
+    const dm = dOfPlate(f.polys);
     worst = Math.min(worst, sky.k * (sky.W + dm) - top);
   }
   return [
@@ -356,10 +367,10 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     const high = regime === 'HIGH';
 
     // ---- geometry: footprint = union of every floor projected to the ground (spec §2.3, R25)
-    const footprintCS = floors.length ? unionCS(S, floors.map((f) => cs(S, f.polys))) : null;
+    const footprintCS = floors.length ? unionCS(S, plates(floors).map((p) => cs(S, p))) : null;
     const coverage = footprintCS ? area(footprintCS) : 0;
     const plotCS = cs(S, site.ring);
-    const allPolys = floors.flatMap((f) => f.polys);
+    const allPolys = plates(floors).flat();
     const minRoad = allPolys.length ? minD(sky, allPolys) : 0;
     const minSide = allPolys.length ? minBoundaryDistance(site, allPolys, high) : Infinity;
     let paved = 0;
@@ -367,8 +378,9 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
 
     // P1: every floor inside the plot
     const outside: string[] = [];
+    const outOfPlot = perPlate((p) => area(S.t(cs(S, p).subtract(plotCS))));
     floors.forEach((f, i) => {
-      const out = area(S.t(cs(S, f.polys).subtract(plotCS)));
+      const out = outOfPlot(f.polys);
       if (out > 0.01) outside.push(`${floorLabel(f, i)}: ${m2(out)} outside`);
     });
     const p1: CheckRow = {
@@ -398,8 +410,9 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
       const lim = site.high.limits;
       const insetCS = insetPerEdge(S, plotCS, site.ring, site.ring.map(() => Y10.h3Boundary));
       const inRing: string[] = [];
+      const inRingOf = perPlate((p) => area(S.t(cs(S, p).subtract(insetCS))));
       floors.forEach((f, i) => {
-        const out = area(S.t(cs(S, f.polys).subtract(insetCS)));
+        const out = inRingOf(f.polys);
         if (out > 0.01) inRing.push(`${floorLabel(f, i)}: ${m2(out)} in the ring`);
       });
       rows.push(

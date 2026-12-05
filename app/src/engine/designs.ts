@@ -24,7 +24,7 @@ export const DEFAULT_DESIGN_PARAMS: DesignParams = { ftfLow: 2.9, podiumFloors: 
 
 const m2 = (x: number) => `${fmt(x)} m²`;
 
-export function designA(site: SiteResult, p: DesignParams): DesignResult {
+export function designA(site: SiteResult, p: DesignParams, withMesh = true): DesignResult {
   const S = new Scope();
   try {
     const sky = site.sky, low = site.low, lim = low.limits;
@@ -79,14 +79,14 @@ export function designA(site: SiteResult, p: DesignParams): DesignResult {
     const { floors, binding, note } = res;
     return evaluateDesign(site, {
       id: 'A', name: 'A: low-rise block', floors, unitSize: p.unitSize, basementParking: 'auto',
-      binding: { rule: binding, note }, regimeHint: 'LOW',
+      binding: { rule: binding, note }, regimeHint: 'LOW', withMesh,
     });
   } finally {
     S.free();
   }
 }
 
-export function designB(site: SiteResult, p: DesignParams): DesignResult {
+export function designB(site: SiteResult, p: DesignParams, withMesh = true): DesignResult {
   const S = new Scope();
   try {
     const sky = site.sky, high = site.high, lim = high.limits;
@@ -136,7 +136,7 @@ export function designB(site: SiteResult, p: DesignParams): DesignResult {
     }
     return evaluateDesign(site, {
       id: 'B', name: 'B: tower on podium', floors, unitSize: p.unitSize, basementParking: 0,
-      binding: { rule: binding, note }, regimeHint: 'HIGH', towerPlate: p.towerPlate,
+      binding: { rule: binding, note }, regimeHint: 'HIGH', towerPlate: p.towerPlate, withMesh,
     });
   } finally {
     S.free();
