@@ -1,12 +1,13 @@
 // The performance pass (NOTES "Performance pass (2026-12-05)") must not change any result. These tests compare the
 // fast paths with the paths they replace, on the default plot and on seeded fuzz plots:
 //  - designs A and B are memoised per (site, params): a cached or mesh-stripped result equals a fresh build;
-//  - the Z4 "smaller footprint" fix is computed lazily from a copy of the footprint outline: it equals the eager one.
+//  - the Z4 "smaller footprint" fix is computed lazily from a copy of the footprint outline, and the per-plate checks
+//    (G1, H4) are memoised by plate value: the results equal the eager, per-array path.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initGeometry } from './geometry';
 import { computeSite } from './envelope';
 import { designA, designB, DEFAULT_DESIGN_PARAMS, type DesignParams } from './designs';
-import { EAGER_Z4_FIX, type DesignResult } from './check';
+import { EAGER_Z4_FIX, PLATE_VALUE_MEMO, type DesignResult } from './check';
 import { DEFAULT_OPTIONS, type EngineOptions } from './types';
 import { USE_ORDER } from '../rules/uses';
 import { LocalFrame, type Vec2 } from '../geo/projection';
@@ -43,18 +44,19 @@ const tryDump = (f: () => DesignResult) => { try { return dump(f()); } catch (e)
 beforeAll(async () => { await initGeometry(); });
 
 describe('performance pass: identical results', () => {
-  it('the lazy Z4 footprint fix equals the eager one (A, B and every preset)', () => {
+  it('the lazy Z4 fix and the by-value plate memo give the old results (A, B and every preset)', () => {
     let lazyFixes = 0;
     for (const c of cases(34)) {
-      const run = (eager: boolean) => {
-        EAGER_Z4_FIX.on = eager;
+      const run = (old: boolean) => {
+        EAGER_Z4_FIX.on = old;
+        PLATE_VALUE_MEMO.on = !old;
         try {
           const site = siteOf(c); // a fresh site: the design memo must not answer
           if (!site) return null;
           const a = tryDump(() => designA(site, c.dp, false)), b = tryDump(() => designB(site, c.dp, false));
           const p = runPresets(site, c.dp).map((r) => `${r.id}: ${r.error ?? r.notApplicable ?? dump(r.design)}`);
           return { a, b, p };
-        } finally { EAGER_Z4_FIX.on = false; }
+        } finally { EAGER_Z4_FIX.on = false; PLATE_VALUE_MEMO.on = true; }
       };
       const eager = run(true), lazy = run(false);
       expect(lazy, c.name).toEqual(eager);

@@ -222,9 +222,12 @@ export default function App() {
   const wEstimated = wOverride === null;
   wShown.current = W;
   const zone = useMemo(() => (zoning.length ? checkZone(plot, zoning) : null), [plot, zoning]);
+  // a new object only when a value changes: a dragged corner gives a new zone check on every move, almost always
+  // with the same answer, and a new ctx would re-judge both designs and rebuild their 3D massing
+  const ctxKey = zone ? JSON.stringify([zone.zone, zone.category, zone.crossesBoundary, zone.otherZones, !!frontCand]) : '';
   const ctx: SiteContext | undefined = useMemo(
     () => (zone ? { zone: zone.zone, category: zone.category, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
-    [zone, frontCand],
+    [ctxKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const viewA: DesignView | null = useMemo(() => (site && dA ? { d: dA, v: designVerdict(dA, site, wEstimated, ctx) } : null), [site, dA, wEstimated, ctx]);
   const viewB: DesignView | null = useMemo(() => (site && dB ? { d: dB, v: designVerdict(dB, site, wEstimated, ctx) } : null), [site, dB, wEstimated, ctx]);

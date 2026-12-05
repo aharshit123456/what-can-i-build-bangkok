@@ -172,6 +172,8 @@ function openSpaceBreakdown(
 
 /** Tests only: compute the Z4 footprint fix eagerly, from the footprint section itself (the pre-lazy path). */
 export const EAGER_Z4_FIX = { on: false };
+/** Tests only: off = memoise per plate array only (the path before the performance pass). */
+export const PLATE_VALUE_MEMO = { on: true };
 
 function minBoundaryDistance(site: SiteResult, polys: Polys, includeFront: boolean): number {
   const ring = site.ring, n = ring.length;
@@ -221,6 +223,20 @@ function plates(floors: Floor[]): Polys[] {
 function perPlate<T>(f: (p: Polys) => T): (p: Polys) => T {
   const m = new Map<Polys, T>();
   return (p) => { if (!m.has(p)) m.set(p, f(p)); return m.get(p)!; };
+}
+/**
+ * memoised per plate *value*: a generator that builds every storey's plate anew (design B's tower: one boolean per
+ * storey) gives equal plates as separate arrays. `f` is a pure function of the coordinates, so equal plates share
+ * one evaluation and the value is the same as computing it again.
+ */
+function perPlateValue<T>(f: (p: Polys) => T): (p: Polys) => T {
+  if (!PLATE_VALUE_MEMO.on) return perPlate(f);
+  const byValue = new Map<string, T>();
+  return perPlate((p) => {
+    const k = JSON.stringify(p);
+    if (!byValue.has(k)) byValue.set(k, f(p));
+    return byValue.get(k)!;
+  });
 }
 
 /** B8 (spec rev. 2, both regimes): test the whole building's plan outline (union of all floors). */
@@ -428,7 +444,7 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     if (high && footprintCS) paved = area(S.t(S.t(S.t(footprintCS.offset(Y10.h4FireRoad, 'Round')).intersect(plotCS)).subtract(footprintCS)));
 
     // G1: every floor inside the plot (geometry check, not a law)
-    const outOfPlot = perPlate((p) => area(S.t(cs(S, p).subtract(plotCS))));
+    const outOfPlot = perPlateValue((p) => area(S.t(cs(S, p).subtract(plotCS))));
     const outside = offenders(floors, (f) => outOfPlot(f.polys), 'outside');
     const p1: CheckRow = {
       id: 'G1', label: 'Building inside the plot (G1)',
@@ -456,7 +472,7 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     if (high) {
       const lim = site.high.limits;
       const insetCS = insetPerEdge(S, plotCS, site.ring, site.ring.map(() => Y10.h3Boundary));
-      const inRingOf = perPlate((p) => area(S.t(cs(S, p).subtract(insetCS))));
+      const inRingOf = perPlateValue((p) => area(S.t(cs(S, p).subtract(insetCS))));
       const inRing = offenders(floors, (f) => inRingOf(f.polys), 'in the ring');
       rows.push(
         { id: 'H1', label: 'Access gate (H1)', actual: `frontage ${site.frontageLength.toFixed(1)} m, road ${site.W.toFixed(1)} m, total floor area ${m2(total)}`, limit: `≥ 12 m on a road ≥ 10 m (≥ 18 m if total > 30,000 m²)`, status: !site.high.allowed || (site.W < Y10.h1MinRoadLarge && total > Y10.h1LargeGfa + 1e-6) ? 'fail' : 'pass' },
