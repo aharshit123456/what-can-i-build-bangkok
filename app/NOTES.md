@@ -336,6 +336,15 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - the band ring given to the map was memoised on its reload token only, so after Esc the map got the stale rotated ring back and its echo moved the band. The ring now always follows the band; the token only says when to reload.
 - **Browser check** (`scripts/library.mjs` M): R 90 Enter turns the tower band +90° about its centroid as one labelled step; Cmd+Z puts it back; R with the mouse turns it live and Esc restores it with no step; ↺ 90° on the whole building keeps every band's offset.
 
+## Corner plots and dual carriageways (2026-12-05, from the reality check)
+
+The reality check (below) found two engine errors that a judge drawing a plot on Sukhumvit would hit:
+- **Sukhumvit was 14 m.** OSM maps it as two one-way ways of 3 lanes; the estimate took one carriageway (3 × 3.25 + 4). `estimateFrontWidth` (`data/site.ts`) now looks for the other carriageway: a one-way way with the same name, parallel, 5–60 m across, measured square to the road at the frontage. W = centreline spacing + half of each carriageway + 4 m footpaths: Sukhumvit at Soi 59 is 26 m (spacing 11 m). That is below the ~30 m the reality check read from OSM, but above 18 m, so the 30,000 m² cap (H1) no longer applies wrongly. A tagged `width` still wins.
+- **Corner plots picked the soi.** `autoFrontage` keeps the nearest road (ข้อ 49) unless the plot is on a corner: two frontages on different roads, not parallel, the other road wider. Then the wider road governs (MR 55 ข้อ 46), **only if** the plot's side on the narrower road is ≤ 60 m. The relief limits the *building's* length along the narrower road to 60 m; the plot side is an upper bound for it, so the check is conservative (a 70 m-deep corner plot keeps the soi even if the building would fit). The panel says why: "auto: corner plot, the wider road governs (MR 55 ข้อ 46). Soi Sukhumvit 59: 6 m, plot side along it 55 m ≤ 60 m". The frontage can still be overridden.
+- A frontage is a plot edge whose road runs along it (≤ 25°) within W/2 + 15 m of its midpoint.
+- **R6** reading updated (it was "corner relief is a flag only"). Parallel-road relief (ข้อ 45) stays a flag. No rule values changed; golden tests unchanged.
+- **Tests:** `site.test.ts` (Soi 59 corner: 26 m, corner pick, > 60 m keeps the soi, default plot unchanged); `library.mjs` R (in the app: Sukhumvit governs, 24–32 m, a tower passes). The 60 m limit is strict: a plot side of exactly 60 m can tip over after coordinate rounding.
+
 ## Left out of the undo/bin/rotate spec (2026-12-05)
 
 - **Design versions** (every Save kept as v1, v2, v3 with compare and restore) and **editor drafts that survive a reload** were left out to fit the deadline. Saving a design replaces it; the bin and toast Undo cover the riskiest loss (a delete), and the browser's leave-page warning covers an unsaved editor.

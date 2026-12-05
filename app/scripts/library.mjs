@@ -479,6 +479,19 @@ try {
   check('P after it the plot is inside the mapped area and in ย.10', await until(`!document.querySelector('.zone-move-btn') && window.__gm.work().undoLabel === 'Move plot into the mapped area'`, 5000)
     && (await evaluate(zoneOf)).zone === 'ย.10' && await evaluate(`(async () => { const bb = (await (await fetch('/data/osm-meta.json')).json()).bbox; return window.__gm.work().plot.every(([x, y]) => x >= bb.w && x <= bb.e && y >= bb.s && y <= bb.n); })()`));
 
+  // ---- R. corner plots and dual carriageways (reality check, NOTES 2026-12-05): a 45 × 55 m plot on the corner of
+  // Sukhumvit Road (two one-way carriageways) and Soi Sukhumvit 59 (6 m): the wider road governs (MR 55 ข้อ 46), ~26 m wide
+  await go('?onboarding=0');
+  await libReady();
+  await evaluate(`window.__gm.placeImported([[100.5812769, 13.7224475], [100.5816135, 13.7222091], [100.5816771, 13.7226999], [100.5813405, 13.7229383]])`);
+  check('R a corner plot on Sukhumvit and a 6 m soi: Sukhumvit governs, with the reason shown', await until(`window.__gm.controls.read().roadName === 'Sukhumvit Road' && /corner plot, the wider road governs \\(MR 55 ข้อ 46\\)/.test(document.querySelector('[data-guide="road"]')?.textContent ?? '')`, 8000),
+    await evaluate(`window.__gm.controls.read().roadName`));
+  check('R Sukhumvit is estimated across both carriageways (24–32 m), not one (14 m)', await until(`/dual carriageway/.test(document.querySelector('[data-guide="road"]')?.textContent ?? '') && (() => { const w = window.__gm.controls.read().site?.W ?? Number((document.querySelector('[data-guide="road"] .field b')?.textContent ?? '').replace(/[^0-9.]/g, '')); return w >= 24 && w <= 32; })()`, 4000),
+    await evaluate(`document.querySelector('[data-guide="road"] .field b')?.textContent`));
+  check('R a tower passes on it', await until(`[...document.querySelectorAll('.design-strip .ds')].some(x => /storeys/.test(x.textContent) && Number(x.textContent.match(/(\\d+) storeys/)[1]) >= 15 && x.classList.contains('pass'))`, 4000),
+    await evaluate(`[...document.querySelectorAll('.design-strip .ds')].map(x => x.textContent).join(' | ')`));
+  await shot('13-corner-plot');
+
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));

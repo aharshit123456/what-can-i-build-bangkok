@@ -9,7 +9,7 @@ import { Y10 } from '../rules/y10';
 import { fmt } from '../engine/limits';
 import { RULES, RULE_COLORS, PROFILE, type RuleDef } from '../rules/y10';
 import { USES, USE_ORDER, type BuildingUse } from '../rules/uses';
-import type { FrontageCandidate, WidthEstimate, ZoneCheck } from '../data/site';
+import type { AutoFrontage, FrontageCandidate, WidthEstimate, ZoneCheck } from '../data/site';
 import { roadName } from '../data/site';
 import { zoneLabel } from '../data/zoneLabel';
 import type { ViewMode } from '../App';
@@ -24,6 +24,8 @@ interface Props {
   plotError: string | null;
   loadError: string | null;
   candidates: FrontageCandidate[];
+  /** why the automatic frontage is what it is (nearest road, or the wider road of a corner plot) */
+  autoFront?: AutoFrontage | null;
   frontEdge: number;
   edgeIsAuto: boolean;
   onEdge: (e: number) => void;
@@ -212,7 +214,11 @@ export function Panel(p: Props) {
           </select>
         </label>
         <div className="row small">
-          {p.edgeIsAuto ? <span className="tag">auto: nearest & most parallel road</span> : <button className="link" onClick={p.onEdgeAuto}>back to auto-select</button>}
+          {p.edgeIsAuto
+            ? (p.autoFront?.reason === 'corner' && p.autoFront.narrow
+              ? <span className="tag corner-tag" title="MR 55 ข้อ 46: on a corner of two unequal roads the wider road governs, if the building is at most 60 m long along the narrower road. The plot's side on it is that long at most, so any building on it qualifies.">auto: corner plot, the wider road governs (MR 55 ข้อ 46). {p.autoFront.narrow.name}: {Math.round(p.autoFront.narrow.W)} m, plot side along it {Math.round(p.autoFront.narrow.along)} m ≤ 60 m</span>
+              : <span className="tag">auto: nearest & most parallel road</span>)
+            : <button className="link" onClick={p.onEdgeAuto}>back to auto-select</button>}
         </div>
         <div className="kv">
           <span>Governing road</span><b>{p.roadName ?? 'none found within 80 m'}{p.roadClass ? ` · ${p.roadClass}` : ''}</b>
@@ -230,7 +236,7 @@ export function Panel(p: Props) {
         </label>
         <div className={`tier ${tier.cls}`}>{tier.text}</div>
         {p.wIsUser && <button className="link" onClick={p.onWReset}>use the OSM estimate</button>}
-        <div className="hint">One governing road for the whole building (B2, bylaw ข้อ 49). Corner / parallel-road relief (MR 55 ข้อ 45–46) is not applied in v1.</div>
+        <div className="hint">One governing road for the whole building (B2, bylaw ข้อ 49): the nearest public road. On a corner of two roads the wider one governs when the plot's side on the narrower road is ≤ 60 m (MR 55 ข้อ 46). Parallel-road relief (ข้อ 45) is not applied.</div>
       </Section>
 
       <Section title="4 · View">

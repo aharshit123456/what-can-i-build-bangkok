@@ -27,7 +27,7 @@ import { explainRules } from './engine/explain';
 import { designVerdict, type SiteContext } from './engine/verdict';
 import type { EngineOptions, SiteResult } from './engine/types';
 import {
-  buildingHeight, checkZone, estimateRoadWidth, projectRoads, rankFrontage,
+  autoFrontage, buildingHeight, checkZone, estimateFrontWidth, projectRoads, rankFrontage,
   type RoadFeature, type ZoneFeature,
 } from './data/site';
 import { placeInZone } from './data/placeInZone';
@@ -161,16 +161,22 @@ export default function App() {
 
   const plotLocal = useMemo(() => plot.map((p) => frame.toLocal(p)), [plot, frame]);
   const candidates = useMemo(() => rankFrontage(plotLocal, roadsLocal), [plotLocal, roadsLocal]);
-  const frontEdge = edgeOverride !== null && edgeOverride < plot.length ? edgeOverride : candidates[0]?.edge ?? 0;
+  // automatic frontage: the nearest road, or on a corner plot the wider road (MR 55 ข้อ 46)
+  const autoFront = useMemo(() => autoFrontage(plotLocal, candidates, roadsLocal), [plotLocal, candidates, roadsLocal]);
+  const frontEdge = edgeOverride !== null && edgeOverride < plot.length ? edgeOverride : autoFront?.edge ?? 0;
   const frontCand = candidates.find((c) => c.edge === frontEdge) ?? null;
-  const estimate = frontCand ? estimateRoadWidth(frontCand.road.props) : null;
+  const estimate = useMemo(() => {
+    if (!frontCand) return null;
+    const a = plotLocal[frontCand.edge], b = plotLocal[(frontCand.edge + 1) % plotLocal.length];
+    return estimateFrontWidth(frontCand.road, roadsLocal, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); // a dual carriageway counts whole
+  }, [frontCand, plotLocal, roadsLocal]);
   const W = wOverride ?? estimate?.W ?? 6;
 
   // A typed W is cleared when the governing road changes. That happens inside the plot / frontage action
   // (history/useWorkHistory.ts settle), not in an effect, so an undo restores the width it recorded.
   roadOfRef.current = (pl, e) => {
-    const c = rankFrontage(pl.map((q) => frame.toLocal(q)), roadsLocal);
-    const edge = e !== null && e < pl.length ? e : c[0]?.edge ?? 0;
+    const loc = pl.map((q) => frame.toLocal(q)), c = rankFrontage(loc, roadsLocal);
+    const edge = e !== null && e < pl.length ? e : autoFrontage(loc, c, roadsLocal)?.edge ?? 0;
     return c.find((x) => x.edge === edge)?.road.props.id ?? null;
   };
 
@@ -799,6 +805,7 @@ export default function App() {
         loadError={loadError}
         candidates={candidates}
         frontEdge={frontEdge}
+        autoFront={autoFront}
         edgeIsAuto={edgeOverride === null}
         onEdge={(e) => setEdgeOverride(e)}
         onEdgeAuto={() => setEdgeOverride(null)}

@@ -42,7 +42,7 @@ export const instances: RuleInstance[] = [
     plain: 'At any point, your building may be at most twice as tall as its horizontal distance to the far side of the nearest public road. In effect a plane rises at 2:1 from the far road edge, and your building must fit under it. On a narrow soi this pushes the tall part of a tower to the back of the plot.',
     how: 'The app uses one governing road, the frontage edge, for the whole building. For each floor it adds the 1.2 m parapet (M1) to the floor’s top and checks it against 2 × (W + d), where d is the floor’s closest distance to the road.',
     confidence: 'text', openQuestions: ['R5', 'R6'], coverage: 'modelled',
-    note: 'Parallel-road / corner relief (MR 55 ข้อ 45–46) and the 80 m road rule (ข้อ 49 ¶2) are flags only in v1.',
+    note: 'Corner relief (MR 55 ข้อ 46) picks the wider road automatically when the plot side on the narrower road is ≤ 60 m. Parallel-road relief (ข้อ 45) and the 80 m road rule (ข้อ 49 ¶2) are flags only.',
   },
   {
     id: 'th.bkk.bylaw2544/open_space', code: 'B3', aliases: ['H6'], concept: 'open_space.share_of_plot', kind: 'law',

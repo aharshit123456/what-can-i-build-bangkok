@@ -38,7 +38,7 @@ export const OPEN_QUESTIONS: OpenQuestion[] = [
   {
     id: 'R6', title: 'Sky plane: which road governs?',
     question: 'For deep plots, plots with two frontages or access by a private road, which road sets the sky plane?',
-    ourReading: 'One road for the whole building: the public road nearest the building (ข้อ 49). The app picks it automatically and you can override it; corner and parallel-road reliefs are flags only.',
+    ourReading: 'One road for the whole building: the public road nearest the building (ข้อ 49). On a corner of two unequal roads the wider road governs (MR 55 ข้อ 46) when the plot side on the narrower road is ≤ 60 m, a conservative stand-in for the building-length limit. The app picks it automatically and you can override it; parallel-road relief is a flag only.',
     status: 'resolved', where: WHERE,
   },
   {

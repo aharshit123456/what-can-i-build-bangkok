@@ -92,7 +92,8 @@ Today the registries drive the guide and every code shown in the UI; the engine 
 - **One zone:** the rules are encoded for ย.10 only. A plot in another zone is named in words, marked *not assessed*, and offered a move into a ย.10 area.
 - **One simple plot:** plots with holes, and several parcels combined, aren't supported.
 - **Mapped area:** 3D buildings and roads cover Thong Lo and Ekkamai only.
-- **Road widths are estimates** from OpenStreetMap unless you type a measured right-of-way. On corner plots the automatic road pick can choose the narrower road; pick the frontage yourself.
+- **Road widths are estimates** from OpenStreetMap unless you type a measured right-of-way. A dual carriageway (two one-way ways, like Sukhumvit) counts as one road across both; the median width comes from the centreline spacing.
+- **Corner plots:** the wider road governs automatically only when the plot's side on the narrower road is ≤ 60 m (MR 55 ข้อ 46 limits the building's length along it); otherwise the nearest road. Parallel-road relief (ข้อ 45) is not applied.
 - **Your own designs live in your browser:** share links carry the plot and settings, not your designs (send the design file).
 
 ## Run locally
