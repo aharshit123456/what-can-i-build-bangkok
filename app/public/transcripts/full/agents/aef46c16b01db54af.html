@@ -1,0 +1,734 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Subagent aef46c16b01db54af</title><style>
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:980px;margin:0 auto;padding:24px;color:#1d1d1f;background:#fafaf8}
+h1{font-size:22px;margin:0 0 4px} .meta{color:#666;font-size:13px;margin-bottom:20px}
+.note{background:#fff8e1;border:1px solid #f0d98a;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:20px}
+.msg{margin:14px 0;padding:10px 14px;border-radius:10px;background:#fff;border:1px solid #e6e6e3}
+.user{background:#eef4ff;border-color:#cfdcf7} .who{font-size:12px;color:#666;margin-bottom:4px;font-weight:600}
+.txt{white-space:pre-wrap;word-wrap:break-word}
+details{margin:6px 0;font-size:13px} summary{cursor:pointer;color:#444}
+pre{white-space:pre-wrap;word-wrap:break-word;background:#f4f4f2;padding:8px;border-radius:6px;font:12px/1.45 ui-monospace,Menlo,monospace;max-height:none}
+.hidden{color:#888;font-size:12.5px;font-style:italic;margin:4px 0}
+.sys{color:#777;font-size:12.5px} img{max-width:100%;border:1px solid #ddd;border-radius:6px}
+.compact{background:#f3efe6;border-color:#e0d6bf} a{color:#0a58ca}
+</style></head><body><h1>Subagent aef46c16b01db54af</h1><div class="meta">2026-12-05 09:02 → 2026-12-05 09:07 UTC · started from the first session · <a href="../main.html">back to the session</a><br>You are implementing one self-contained piece of a TypeScript app (Vite + React + Vitest) at /Users/abcom/Desk…</div><div class="note">Raw, unedited Claude Code session, rendered from its log file in order. The only changes: the assignment access key and personal details (name, email, other employers and projects, file paths outside this project) are replaced by a [… redacted] marker. Screenshots are linked as image files. Tool calls, their results and Claude's thinking are folded; click to open.</div><div class="msg user"><div class="who">User · 12-05 09:02 UTC</div><div class="txt">You are implementing one self-contained piece of a TypeScript app (Vite + React + Vitest) at /Users/abcom/Desktop/studies/hiring/general_machines/app. Git branch `design-library` is checked out. Do NOT commit, push, or touch any file outside the ones listed below — another engineer is concurrently refactoring `src/engine/*` and the UI in the same working tree.
+
+Read §1 of the spec first: /Users/abcom/Desktop/studies/hiring/general_machines/docs/superpowers/specs/2026-12-05-design-library-editor-import-agent-design.md (section &quot;1. The design file: bkk-design v1&quot;). Implement exactly that.
+
+Files to create (only these):
+- `app/src/design/format.ts` — types and a hand-written validator (no new npm dependency).
+  - Export `interface BandSpec { name: string; outline: [number, number][]; holes?: [number, number][][]; z0: number; floors: number; floorHeight: number; use: &#x27;residential&#x27; | &#x27;parking&#x27; | &#x27;retail&#x27; }`
+  - Export `interface DesignFile { format: &#x27;bkk-design&#x27;; version: 1; name: string; source: string; crs: &#x27;EPSG:4326&#x27; | &#x27;EPSG:32647&#x27; | &#x27;EPSG:24047&#x27; | &#x27;local&#x27;; anchor: { lng: number; lat: number; rotationDeg: number } | null; plot: [number, number][] | null; use?: BuildingUse; unitSize?: number; basementParking: &#x27;auto&#x27; | number; bands: BandSpec[]; notes?: string }` (BuildingUse from `../rules/uses`).
+  - Export `function validateDesignFile(json: unknown): { ok: true; file: DesignFile } | { ok: false; errors: string[] }`. Readable errors that name the band (by name and index) and point index. Rules from the spec: format/version match; ≥1 band; every outline (and hole) a simple ring with ≥3 distinct points, no self-intersection, ≤120 vertices; drop a duplicated closing point; z0 ≥ 0; integer 1 ≤ floors ≤ 150; 2.4 ≤ floorHeight ≤ 8; total floors ≤ 200; anchor required iff crs = local; basementParking &#x27;auto&#x27; or integer ≥ 0; use (if given) one of the BuildingUse ids (see `USE_ORDER` in src/rules/uses.ts); unitSize if given 10..1000. Bands may not overlap in 3D: two bands whose z ranges [z0, z0+floors*floorHeight) overlap AND whose outlines intersect with positive area → error naming both bands. Gaps are allowed. For polygon tests reuse what exists: look at `src/geo/importPlot.ts` (validatePlot), `src/geo/polygon.ts` (isSelfIntersecting, pointInRing etc.). For the positive-area overlap test you may write a small pure-TS polygon-intersection-area check (e.g., Sutherland–Hodgman is NOT valid for concave polygons — instead use a robust approach: test segment intersections between the two rings (proper crossings) OR any vertex of one strictly inside the other; treat touching-only edges as non-overlapping). Keep it dependency-free and synchronous (do not use manifold-3d here).
+  - Also export `const DESIGN_FORMAT = &#x27;bkk-design&#x27;` and a helper `designFileName(name: string): string` → slugified `&lt;name&gt;.bkk-design.json`.
+- `app/src/design/convert.ts`:
+  - `toLocalBands(file: DesignFile, frame: LocalFrame): { bands: BandSpec[] (outlines in local metres); plot: Vec2[] | null }` converting any crs into the app&#x27;s local metre frame. `LocalFrame` is in `src/geo/projection.ts` (constructed with origin [lng,lat]; has toLocal([lng,lat]) and toLngLat([x,y])). The app&#x27;s frame origin is [100.5785, 13.7242] (see ORIGIN in src/App.tsx). UTM conversion: `src/geo/utm.ts` has `utm47ToLngLat(E, N, datum)` and `toUtm` — read it to see datums (WGS84 for EPSG:32647, Indian 1975/Everest for EPSG:24047). For `local`: drawing coordinates in metres, +x rotated `rotationDeg` counter-clockwise from east, origin placed at anchor lng/lat (convert anchor to local, rotate, translate).
+  - `fromLocalBands(bands, plot, frame, meta): DesignFile` writing EPSG:4326 (lng,lat with 7 decimals), crs &#x27;EPSG:4326&#x27;, anchor null.
+  - Keep ring orientation as given; strip closing duplicate points.
+- `app/src/design/format.test.ts` and `app/src/design/convert.test.ts` (Vitest): validator rejects each invalid case with an expected message substring, accepts a valid two-band podium+tower file; 3D overlap detection (same z overlapping outlines → error naming both; stacked bands with overlapping outlines but disjoint z → ok; touching edges → ok); round-trip local ↔ EPSG:4326 ↔ UTM 47N (both datums) within 1 cm; local crs with rotation 90° places +x north.
+
+Conventions: look at `src/geo/importPlot.ts` and `src/share.ts` for the code style (concise, comments only where non-obvious, no new dependencies). Vec2 type is in src/geo/projection.ts or src/geo/polygon.ts (check). Run `npx vitest run src/design` and `npx tsc -b` from `app/` until both are clean (if tsc shows errors in files you didn&#x27;t touch, that&#x27;s the other engineer&#x27;s in-progress work — ignore those, but your files must have none). Report back: the exported API signatures, the test count, and anything in the spec you had to interpret.</div></div><details class="sys"><summary>12-05 09:02 UTC · system-reminder (not typed by the user)</summary><pre>&lt;system-reminder&gt;
+Your final report is delivered through SubagentHandback: when your work is complete, call SubagentHandback({message: &lt;your full report&gt;}). The call ends your run, so make it your last step. Only a SubagentHandback call reaches your caller as your result; plain text you write at the end is not delivered. Do not also send the report with SendMessage: your caller would get it twice.
+&lt;/system-reminder&gt;</pre></details><details><summary>12-05 09:02 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines; grep -n \&quot;^#\&quot; docs/superpowers/specs/2026-12-05-design-library-editor-import-agent-design.md | head -40; ls app/src app/src/geo app/src/rules; ls app/src/design 2&gt;/dev/null&quot;,
+ &quot;description&quot;: &quot;List spec headings and source dirs&quot;
+}</pre></details><details><summary>12-05 09:02 UTC · result of Bash</summary><pre>Exit code 1
+1:# Design library, guided editor, design import and agent workflow: design
+6:## Goal
+19:## Non-goals
+26:## Before you start
+34:## 1. The design file: `bkk-design` v1
+66:## 2. One checker for any design: `checkDesign`
+68:### 2.1 Refactor (the step everything else depends on)
+79:### 2.2 Regime
+83:### 2.3 Rows `evaluateDesign` must compute from geometry
+106:### 2.4 Performance
+110:## 3. Starter library: 20 presets
+146:## 4. UI: library panel, compare, my designs
+159:## 5. Guided editor
+190:## 6. Import previous work
+194:### 6.1 JSON
+197:### 6.2 DXF (lazy-loaded `dxf-parser`, MIT; only LWPOLYLINE and POLYLINE entities are read)
+211:## 7. Agent workflow: the client&#x27;s agent plus our tool
+215:### 7.1 CLI: `app/cli/bkk.ts` (run with `npx tsx cli/bkk.ts …` or `npm run bkk -- …`)
+231:### 7.2 Skill: `agent/SKILL.md` (+ `agent/README.md`)
+253:### 7.3 MCP server: optional, P2
+256:## 8. Error handling, edge cases and tests
+270:## 9. Priorities and cut lines
+289:## 10. Documentation to update
+app/src:
+App.css
+App.tsx
+data
+defaultPlot.ts
+engine
+ErrorBoundary.tsx
+export
+geo
+index.css
+main.tsx
+map
+onboarding
+rules
+share.test.ts
+share.ts
+ui
+
+app/src/geo:
+importPlot.test.ts
+importPlot.ts
+polygon.ts
+projection.ts
+utm.ts
+
+app/src/rules:
+uses.test.ts
+uses.ts
+y10.ts</pre></details><details><summary>12-05 09:02 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines; sed -n 26,66p docs/superpowers/specs/2026-12-05-design-library-editor-import-agent-design.md; grep -n -i \&quot;design file\\|bkk-design\\|DesignFile\\|BandSpec\&quot; docs/superpowers/specs/2026-12-05-design-library-editor-import-agent-design.md | sed -n 1,60p&quot;,
+ &quot;description&quot;: &quot;Read spec section 1&quot;
+}</pre></details><details><summary>12-05 09:02 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app/src; cat geo/importPlot.ts geo/polygon.ts geo/projection.ts geo/utm.ts; grep -n \&quot;USE_ORDER\\|export type BuildingUse\\|export\&quot; rules/uses.ts | head -20; grep -n ORIGIN App.tsx | head&quot;,
+ &quot;description&quot;: &quot;Read geo helpers and uses&quot;
+}</pre></details><details><summary>12-05 09:02 UTC · result of Bash</summary><pre>## Before you start
+
+- The working tree has **uncommitted onboarding work** (`src/onboarding/`, plus edits to `App.tsx`, `MapView.tsx`, `ThreeLayer.ts`, `Panel.tsx` and `ImportExport.tsx`; spec in `docs/superpowers/specs/2026-12-05-onboarding-design.md`). Don&#x27;t discard it. Finish or stabilise it, commit it, and only then start this work.
+- **Every push to `main` deploys.** Work on a branch and merge to `main` only when tests pass and the work has had a real-browser check.
+- Read `app/NOTES.md` (deviations, the Z4 inspector, break-it), `research/OPEN-QUESTIONS.md` (rule readings) and `src/engine/designs.ts` before changing the engine.
+
+---
+
+## 1. The design file: `bkk-design` v1
+
+This is the single interchange format used by presets, the editor, imports, the agent and exports. It is JSON, validated with a hand-written validator (no new dependency) that returns readable errors.
+
+```jsonc
+{
+  &quot;format&quot;: &quot;bkk-design&quot;,
+  &quot;version&quot;: 1,
+  &quot;name&quot;: &quot;Twin bars, 7 storeys&quot;,
+  &quot;source&quot;: &quot;preset:L-twin-bars&quot;,        // preset:&lt;id&gt; | editor | import:json | import:dxf | agent:&lt;free text&gt;
+  &quot;crs&quot;: &quot;EPSG:4326&quot;,                     // EPSG:4326 (lng,lat) | EPSG:32647 (UTM 47N WGS 84) | EPSG:24047 (UTM 47N Indian 1975) | local
+  &quot;anchor&quot;: null,                         // required iff crs = local: { &quot;lng&quot;: 100.58, &quot;lat&quot;: 13.73, &quot;rotationDeg&quot;: 0 }  (+x of the drawing → rotated ccw from east)
+  &quot;plot&quot;: null,                           // optional ring in the same crs; if present, the import offers to load it as the plot
+  &quot;use&quot;: &quot;condo&quot;,                         // optional BuildingUse; default = the app&#x27;s current building type
+  &quot;unitSize&quot;: 45,                         // optional, m² gross per unit/room; default = current slider value
+  &quot;basementParking&quot;: &quot;auto&quot;,              // &quot;auto&quot; (sized to the requirement, as design A does today) | number of stalls | 0
+  &quot;bands&quot;: [
+    { &quot;name&quot;: &quot;Podium&quot;, &quot;outline&quot;: [[x, y], ...], &quot;holes&quot;: [], &quot;z0&quot;: 0, &quot;floors&quot;: 4, &quot;floorHeight&quot;: 3.0, &quot;use&quot;: &quot;parking&quot; },
+    { &quot;name&quot;: &quot;Tower&quot;,  &quot;outline&quot;: [[x, y], ...], &quot;holes&quot;: [], &quot;z0&quot;: 12, &quot;floors&quot;: 18, &quot;floorHeight&quot;: 3.1, &quot;use&quot;: &quot;residential&quot; }
+  ],
+  &quot;notes&quot;: &quot;free text, shown in the card&quot;
+}
+```
+
+- A **band** is a stack of identical floors: one outline (plus optional holes for courtyards), extruded `floors × floorHeight` from `z0`. Floor plans can vary by band: a stepped building is several bands.
+- `use` is `residential | parking | retail`, the same as `Floor.use`. Here &quot;residential&quot; means the building&#x27;s main use (office floor area for an office, rooms for a hotel), as in the engine today.
+- **Validation:** `format` and `version` must match; at least one band; every outline must be a simple ring with ≥ 3 distinct points and no self-intersection (reuse the `validatePlot` logic from `geo/importPlot.ts`); `z0 ≥ 0`; `1 ≤ floors ≤ 150`; `2.4 ≤ floorHeight ≤ 8`; at most 200 floors in total; at most 120 vertices per outline. Bands may not overlap in 3D: the same z range with intersecting outlines is an error that names both bands. A gap between bands (a void or stilts) is allowed.
+- **Conversion:** `design/convert.ts` turns any `crs` into the app&#x27;s local metre frame (`LocalFrame`, origin 13.7242, 100.5785), using `geo/utm.ts` for UTM. Inverse functions write files back out in EPSG:4326, which is the default for export.
+- **Export:** the app writes a `.bkk-design.json` for the selected design, in EPSG:4326 with the plot included.
+
+Files: `app/src/design/format.ts` (types and validator), `app/src/design/convert.ts`, and tests for both.
+
+## 2. One checker for any design: `checkDesign`
+14:3. **Import previous work:** a design file (JSON), or a DXF that follows a simple layer convention.
+15:4. **The client&#x27;s own agent with our tool:** the client&#x27;s AI agent (Claude Code or similar) reads their DWG, DXF or PDF drawings and writes design files. It checks them with our engine in Node, makes variants, and hands the best ones to the app.
+17:All four produce the same **design file** and go through the same **checker**. Everything still runs in the browser; the agent part is a CLI and skill in the repo, and the app has no backend.
+34:## 1. The design file: `bkk-design` v1
+40:  &quot;format&quot;: &quot;bkk-design&quot;,
+62:- **Export:** the app writes a `.bkk-design.json` for the selected design, in EPSG:4326 with the plot included.
+154:- **&quot;My designs&quot;:** edited and imported designs appear in their own group at the top of the list, are ranked with everything else, and persist in `localStorage` (key `bkk-designs-v1`, scoped by a rounded plot hash so they don&#x27;t attach to a different plot). Each one can be renamed, deleted, or downloaded as `.bkk-design.json`.
+155:- **Share URL:** `sel=` accepts any preset id (A and B keep working). A user design goes in the link as `design=` (deflate + base64url, via `CompressionStream`, which needs no dependency) only if it encodes to ≤ 1,500 chars; otherwise the link carries the plot only, and a note says &quot;download the design file to share it&quot;.
+195:Drop or pick a `.bkk-design.json` (or `.json` with `&quot;format&quot;: &quot;bkk-design&quot;`) → validate (§1) → convert → if it has a `plot`, offer &quot;Also load this plot&quot; (on by default; this replaces the current plot) → add to My designs → select it. Errors list each problem with its band name and point index.
+222:            → writes 20 .bkk-design.json files + summary.json (id, verdict, GFA, FAR, storeys, failing rules)
+240:  2. Translate the client&#x27;s scheme into `bkk-design` (one band per distinct floor plate).
+268:- `scripts/breakit.mjs` gets new scenarios: library list visible; select a lesson preset; compare two designs; import a broken design file; editor drag a band outside the plot → P0 fail → apply the fix → pass; a share link with `design=`.</pre></details><details><summary>12-05 09:02 UTC · result of Bash</summary><pre>// Bring a real plot boundary in: pasted corner coordinates (lat/lng or UTM 47N), GeoJSON, or KML.
+// Every source goes through the same validation, so an import can never hand the engine a plot the
+// map editor would have refused.
+import type { LngLat } from &#x27;./projection&#x27;;
+import { LocalFrame } from &#x27;./projection&#x27;;
+import { isSelfIntersecting, signedArea } from &#x27;./polygon&#x27;;
+import { utm47ToLngLat, type UtmDatum } from &#x27;./utm&#x27;;
+
+export const MAX_VERTICES = 120;
+/** Generous Bangkok-metropolitan box: catches swapped axes, wrong zone or a wrong datum guess early. */
+export const BKK_BOUNDS = { w: 100.3, e: 100.95, s: 13.45, n: 14.0 };
+
+export interface ImportResult {
+  ring: LngLat[] | null;
+  /** what was detected and any cleaning applied */
+  notes: string[];
+  error: string | null;
+}
+
+const ok = (ring: LngLat[], notes: string[]): ImportResult =&gt; {
+  const v = validatePlot(ring);
+  return v.error ? { ring: null, notes: [...notes, ...v.notes], error: v.error } : { ring: v.ring, notes: [...notes, ...v.notes], error: null };
+};
+const fail = (error: string, notes: string[] = []): ImportResult =&gt; ({ ring: null, notes, error });
+
+/** Clean and check a lng/lat ring. Drops a closing duplicate and repeated points; rejects bad shapes. */
+export function validatePlot(input: LngLat[]): ImportResult {
+  const notes: string[] = [];
+  let ring = input.filter((p) =&gt; p.length &gt;= 2 &amp;&amp; Number.isFinite(p[0]) &amp;&amp; Number.isFinite(p[1])).map((p) =&gt; [p[0], p[1]] as LngLat);
+  if (ring.length &gt; 1 &amp;&amp; ring[0][0] === ring[ring.length - 1][0] &amp;&amp; ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
+  const dedup: LngLat[] = [];
+  for (const p of ring) { const q = dedup[dedup.length - 1]; if (!q || Math.abs(q[0] - p[0]) &gt; 1e-9 || Math.abs(q[1] - p[1]) &gt; 1e-9) dedup.push(p); }
+  if (dedup.length &gt; 1 &amp;&amp; Math.abs(dedup[0][0] - dedup[dedup.length - 1][0]) &lt; 1e-9 &amp;&amp; Math.abs(dedup[0][1] - dedup[dedup.length - 1][1]) &lt; 1e-9) dedup.pop();
+  if (dedup.length !== ring.length) notes.push(`removed ${ring.length - dedup.length} repeated point(s)`);
+  ring = dedup;
+  if (ring.length &lt; 3) return fail(`need at least 3 distinct corners, got ${ring.length}`, notes);
+  if (ring.length &gt; MAX_VERTICES) return fail(`${ring.length} corners; the limit is ${MAX_VERTICES}`, notes);
+  const out = ring.filter(([x, y]) =&gt; x &lt; BKK_BOUNDS.w || x &gt; BKK_BOUNDS.e || y &lt; BKK_BOUNDS.s || y &gt; BKK_BOUNDS.n);
+  if (out.length) return fail(`${out.length} point(s) fall outside Bangkok (first: ${out[0][1].toFixed(5)}, ${out[0][0].toFixed(5)}). Check the coordinate order, the UTM zone (47N) or the datum.`, notes);
+  if (isSelfIntersecting(ring)) return fail(&#x27;the edges cross each other. List the corners in order around the plot.&#x27;, notes);
+  const c: LngLat = [ring.reduce((s, p) =&gt; s + p[0], 0) / ring.length, ring.reduce((s, p) =&gt; s + p[1], 0) / ring.length];
+  const f = new LocalFrame(c);
+  const A = Math.abs(signedArea(ring.map((p) =&gt; f.toLocal(p))));
+  if (A &lt; 20) return fail(`the plot is only ${A.toFixed(1)} m²`, notes);
+  if (A &gt; 1_000_000) return fail(`the plot is ${(A / 1e6).toFixed(2)} km²; that is not a single building plot`, notes);
+  notes.push(`${ring.length} corners, ${Math.round(A).toLocaleString(&#x27;en-US&#x27;)} m²`);
+  return { ring, notes, error: null };
+}
+
+type Kind = &#x27;latlng&#x27; | &#x27;utm&#x27;;
+/** Recognise a number pair by magnitude (Bangkok only): lat ≈ 13.x, lng ≈ 100.x; UTM 47N N ≈ 1.5 M, E ≈ 0.6–0.7 M. */
+function classify(a: number, b: number): { kind: Kind; x: number; y: number } | null {
+  const isLat = (v: number) =&gt; v &gt; 12 &amp;&amp; v &lt; 15.5, isLng = (v: number) =&gt; v &gt; 99 &amp;&amp; v &lt; 102;
+  const isN = (v: number) =&gt; v &gt; 1_350_000 &amp;&amp; v &lt; 1_750_000, isE = (v: number) =&gt; v &gt; 450_000 &amp;&amp; v &lt; 850_000;
+  if (isLat(a) &amp;&amp; isLng(b)) return { kind: &#x27;latlng&#x27;, x: b, y: a };
+  if (isLng(a) &amp;&amp; isLat(b)) return { kind: &#x27;latlng&#x27;, x: a, y: b };
+  if (isE(a) &amp;&amp; isN(b)) return { kind: &#x27;utm&#x27;, x: a, y: b };
+  if (isN(a) &amp;&amp; isE(b)) return { kind: &#x27;utm&#x27;, x: b, y: a };
+  return null;
+}
+
+/**
+ * Pasted corners, one per line (or separated by &quot;;&quot;). Separators: comma, space, tab. Extra columns such as a
+ * point number or an elevation are ignored: each line uses the first adjacent pair that looks like Bangkok
+ * lat/lng (either order) or UTM 47N (E/N either order). All lines must use the same system.
+ */
+export function parseCoordinates(text: string, datum: UtmDatum = &#x27;WGS84&#x27;): ImportResult {
+  const lines = text.split(/\r?\n|;/).map((l) =&gt; l.trim()).filter(Boolean);
+  if (!lines.length) return fail(&#x27;paste at least 3 corner points&#x27;);
+  const pts: { kind: Kind; x: number; y: number }[] = [];
+  const skipped: string[] = [];
+  for (const line of lines) {
+    if (/°/.test(line)) return fail(`degrees-minutes-seconds are not supported yet (&quot;${line.slice(0, 30)}&quot;). Use decimal degrees or UTM.`);
+    const nums = (line.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    let hit: { kind: Kind; x: number; y: number } | null = null;
+    for (let i = 0; i + 1 &lt; nums.length &amp;&amp; !hit; i++) hit = classify(nums[i], nums[i + 1]);
+    if (hit) pts.push(hit); else skipped.push(line);
+  }
+  const notes: string[] = [];
+  if (skipped.length) notes.push(`ignored ${skipped.length} line(s) without a Bangkok coordinate pair (e.g. &quot;${skipped[0].slice(0, 40)}&quot;)`);
+  if (pts.length &lt; 3) return fail(`found ${pts.length} usable point(s); need at least 3. Expected decimal lat/lng (13.7…, 100.5…) or UTM 47N (E 6xx xxx, N 15xx xxx).`, notes);
+  const kinds = new Set(pts.map((p) =&gt; p.kind));
+  if (kinds.size &gt; 1) return fail(&#x27;mixed lat/lng and UTM lines; use one system&#x27;, notes);
+  const kind = pts[0].kind;
+  const ring: LngLat[] = kind === &#x27;latlng&#x27; ? pts.map((p) =&gt; [p.x, p.y]) : pts.map((p) =&gt; utm47ToLngLat(p.x, p.y, datum));
+  notes.unshift(kind === &#x27;latlng&#x27; ? &#x27;read as decimal lat/lng (WGS 84)&#x27; : `read as UTM zone 47N, ${datum === &#x27;WGS84&#x27; ? &#x27;WGS 84&#x27; : &#x27;Indian 1975 (shifted to WGS 84, ≈ 3 m)&#x27;}`);
+  return ok(ring, notes);
+}
+
+interface Geom { type: string; coordinates?: unknown; geometries?: Geom[] }
+/** GeoJSON (FeatureCollection, Feature or bare geometry). Uses the largest polygon&#x27;s outer ring. */
+export function parseGeoJSON(text: string): ImportResult {
+  let j: { type?: string; features?: { geometry: Geom }[]; geometry?: Geom; crs?: { properties?: { name?: string } } } &amp; Geom;
+  try { j = JSON.parse(text); } catch { return fail(&#x27;not valid JSON&#x27;); }
+  const rings: number[][][] = [];
+  let holes = 0;
+  const visit = (g: Geom | null | undefined) =&gt; {
+    if (!g) return;
+    if (g.type === &#x27;Polygon&#x27;) { const c = g.coordinates as number[][][]; if (c?.[0]) rings.push(c[0]); holes += Math.max(0, (c?.length ?? 1) - 1); }
+    else if (g.type === &#x27;MultiPolygon&#x27;) for (const p of g.coordinates as number[][][][]) { rings.push(p[0]); holes += p.length - 1; }
+    else if (g.type === &#x27;GeometryCollection&#x27;) g.geometries?.forEach(visit);
+  };
+  if (j.type === &#x27;FeatureCollection&#x27;) j.features?.forEach((f) =&gt; visit(f.geometry));
+  else if (j.type === &#x27;Feature&#x27;) visit(j.geometry);
+  else visit(j);
+  if (!rings.length) return fail(&#x27;no Polygon or MultiPolygon in the file (lines and points can\&#x27;t be a plot)&#x27;);
+  const notes: string[] = [&#x27;read as GeoJSON&#x27;];
+  const crs = j.crs?.properties?.name ?? &#x27;&#x27;;
+  const looksProjected = Math.abs(rings[0][0][0]) &gt; 1000;
+  let toLL = (p: number[]): LngLat =&gt; [p[0], p[1]];
+  if (/24047/.test(crs)) { toLL = (p) =&gt; utm47ToLngLat(p[0], p[1], &#x27;Indian1975&#x27;); notes.push(&#x27;CRS EPSG:24047 (Indian 1975 / UTM 47N)&#x27;); }
+  else if (/32647/.test(crs) || looksProjected) { toLL = (p) =&gt; utm47ToLngLat(p[0], p[1], &#x27;WGS84&#x27;); notes.push(/32647/.test(crs) ? &#x27;CRS EPSG:32647 (WGS 84 / UTM 47N)&#x27; : &#x27;coordinates look projected; assumed WGS 84 / UTM 47N&#x27;); }
+  const cands = rings.map((r) =&gt; r.map(toLL));
+  let best = cands[0];
+  if (cands.length &gt; 1) {
+    const area = (r: LngLat[]) =&gt; { const f = new LocalFrame(r[0]); return Math.abs(signedArea(r.map((p) =&gt; f.toLocal(p)))); };
+    best = cands.reduce((a, b) =&gt; (area(b) &gt; area(a) ? b : a));
+    notes.push(`${cands.length} polygons in the file; using the largest`);
+  }
+  if (holes) notes.push(`${holes} hole(s) ignored`);
+  return ok(best, notes);
+}
+
+/** KML (e.g. a polygon drawn in Google Earth): the first Polygon&#x27;s outer boundary. KMZ (zipped) is not read. */
+export function parseKML(text: string): ImportResult {
+  const polys = [...text.matchAll(/&lt;Polygon\b[\s\S]*?&lt;\/Polygon&gt;/gi)].map((m) =&gt; m[0]);
+  if (!polys.length) return fail(&#x27;no &lt;Polygon&gt; in the KML (a path or placemark pin can\&#x27;t be a plot)&#x27;);
+  const outer = polys[0].match(/&lt;outerBoundaryIs&gt;[\s\S]*?&lt;coordinates&gt;([\s\S]*?)&lt;\/coordinates&gt;/i) ?? polys[0].match(/&lt;coordinates&gt;([\s\S]*?)&lt;\/coordinates&gt;/i);
+  if (!outer) return fail(&#x27;the Polygon has no &lt;coordinates&gt;&#x27;);
+  const ring = outer[1].trim().split(/\s+/).map((t) =&gt; t.split(&#x27;,&#x27;).map(Number)).filter((p) =&gt; p.length &gt;= 2).map((p) =&gt; [p[0], p[1]] as LngLat);
+  const notes = [&#x27;read as KML (lng,lat, WGS 84)&#x27;];
+  if (polys.length &gt; 1) notes.push(`${polys.length} polygons in the file; using the first`);
+  return ok(ring, notes);
+}
+
+/** Dispatch on file name / content. */
+export function parsePlotFile(name: string, text: string): ImportResult {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(&#x27;.kmz&#x27;)) return fail(&#x27;KMZ is a zipped KML; unzip it (or &quot;Save Place As… → KML&quot; in Google Earth) and drop the .kml&#x27;);
+  if (lower.endsWith(&#x27;.kml&#x27;) || /^\s*&lt;\?xml|&lt;kml\b/i.test(text)) return parseKML(text);
+  if (lower.endsWith(&#x27;.geojson&#x27;) || lower.endsWith(&#x27;.json&#x27;) || /^\s*\{/.test(text)) return parseGeoJSON(text);
+  if (lower.endsWith(&#x27;.csv&#x27;) || lower.endsWith(&#x27;.txt&#x27;)) return parseCoordinates(text);
+  return fail(`unsupported file type &quot;${name}&quot;. Use .geojson, .json, .kml, .csv or .txt`);
+}
+// Small pure 2D polygon helpers (metres or degrees; no projection assumptions).
+import type { Vec2 } from &#x27;./projection&#x27;;
+
+export function signedArea(ring: Vec2[]): number {
+  let a = 0;
+  for (let i = 0, n = ring.length; i &lt; n; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % n];
+    a += x1 * y2 - x2 * y1;
+  }
+  return a / 2;
+}
+
+/** Drop a duplicated closing vertex if present. */
+export function openRing&lt;T extends number[]&gt;(ring: T[]): T[] {
+  if (ring.length &gt; 1) {
+    const a = ring[0];
+    const b = ring[ring.length - 1];
+    if (a[0] === b[0] &amp;&amp; a[1] === b[1]) return ring.slice(0, -1);
+  }
+  return ring.slice();
+}
+
+export function centroid(ring: Vec2[]): Vec2 {
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0, n = ring.length; i &lt; n; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % n];
+    const f = x1 * y2 - x2 * y1;
+    a += f;
+    cx += (x1 + x2) * f;
+    cy += (y1 + y2) * f;
+  }
+  if (Math.abs(a) &lt; 1e-12) {
+    const s = ring.reduce((acc, p) =&gt; [acc[0] + p[0], acc[1] + p[1]] as Vec2, [0, 0] as Vec2);
+    return [s[0] / ring.length, s[1] / ring.length];
+  }
+  return [cx / (3 * a), cy / (3 * a)];
+}
+
+/** Ray-casting point-in-ring (ring open or closed). */
+export function pointInRing(p: Vec2, ring: Vec2[]): boolean {
+  let inside = false;
+  const [x, y] = p;
+  for (let i = 0, j = ring.length - 1; i &lt; ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi &gt; y !== yj &gt; y &amp;&amp; x &lt; ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Polygon = [outer, ...holes]. */
+export function pointInPolygon(p: Vec2, poly: Vec2[][]): boolean {
+  if (!poly.length || !pointInRing(p, poly[0])) return false;
+  for (let k = 1; k &lt; poly.length; k++) if (pointInRing(p, poly[k])) return false;
+  return true;
+}
+
+function orient(a: Vec2, b: Vec2, c: Vec2): number {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+export function segmentsIntersect(p1: Vec2, p2: Vec2, p3: Vec2, p4: Vec2): boolean {
+  const d1 = orient(p3, p4, p1);
+  const d2 = orient(p3, p4, p2);
+  const d3 = orient(p1, p2, p3);
+  const d4 = orient(p1, p2, p4);
+  return ((d1 &gt; 0 &amp;&amp; d2 &lt; 0) || (d1 &lt; 0 &amp;&amp; d2 &gt; 0)) &amp;&amp; ((d3 &gt; 0 &amp;&amp; d4 &lt; 0) || (d3 &lt; 0 &amp;&amp; d4 &gt; 0));
+}
+
+/** True if any two non-adjacent edges of the (open) ring properly cross. */
+export function isSelfIntersecting(ring: Vec2[]): boolean {
+  const n = ring.length;
+  if (n &lt; 4) return false;
+  for (let i = 0; i &lt; n; i++) {
+    const a1 = ring[i], a2 = ring[(i + 1) % n];
+    for (let j = i + 1; j &lt; n; j++) {
+      if (j === i || (j + 1) % n === i || (i + 1) % n === j) continue;
+      if (segmentsIntersect(a1, a2, ring[j], ring[(j + 1) % n])) return true;
+    }
+  }
+  return false;
+}
+
+export function dist(a: Vec2, b: Vec2): number {
+  return Math.hypot(b[0] - a[0], b[1] - a[1]);
+}
+
+export function distPointSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy;
+  let t = L2 &gt; 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+export function perimeter(ring: Vec2[]): number {
+  let s = 0;
+  for (let i = 0; i &lt; ring.length; i++) s += dist(ring[i], ring[(i + 1) % ring.length]);
+  return s;
+}
+// Local metric frame (east, north, up) around a fixed origin, built on Web Mercator so that it
+// matches MapLibre&#x27;s own coordinate system exactly (the three.js layer uses the same maths).
+// Pure: no MapLibre import, so it runs in Vitest.
+
+export type LngLat = [number, number];
+export type Vec2 = [number, number];
+
+const EARTH_RADIUS = 6371008.8; // MapLibre&#x27;s value
+const EARTH_CIRCUMFERENCE = 2 * Math.PI * EARTH_RADIUS;
+
+export function mercX(lng: number): number {
+  return (180 + lng) / 360;
+}
+export function mercY(lat: number): number {
+  return (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
+}
+export function lngFromMercX(x: number): number {
+  return x * 360 - 180;
+}
+export function latFromMercY(y: number): number {
+  const y2 = 180 - y * 360;
+  return (360 / Math.PI) * Math.atan(Math.exp((y2 * Math.PI) / 180)) - 90;
+}
+/** Mercator units per metre at latitude (MapLibre&#x27;s meterInMercatorCoordinateUnits). */
+export function mercUnitsPerMetre(lat: number): number {
+  return 1 / EARTH_CIRCUMFERENCE / Math.cos((lat * Math.PI) / 180);
+}
+
+export class LocalFrame {
+  readonly origin: LngLat;
+  readonly ox: number;
+  readonly oy: number;
+  readonly s: number; // mercator units per metre
+
+  constructor(origin: LngLat) {
+    this.origin = origin;
+    this.ox = mercX(origin[0]);
+    this.oy = mercY(origin[1]);
+    this.s = mercUnitsPerMetre(origin[1]);
+  }
+  toLocal([lng, lat]: LngLat): Vec2 {
+    return [(mercX(lng) - this.ox) / this.s, (this.oy - mercY(lat)) / this.s];
+  }
+  toLngLat([x, y]: Vec2): LngLat {
+    return [lngFromMercX(this.ox + x * this.s), latFromMercY(this.oy - y * this.s)];
+  }
+}
+// UTM ↔ geographic (Krüger series, as in Karney 2011, to order n⁴: well under 1 mm inside a UTM zone).
+// Thai surveys and title deeds use UTM zone 47N (Bangkok sits just east of its 99°E central meridian).
+// Older deeds use the Indian 1975 datum (Everest 1830 ellipsoid) rather than WGS 84; the two differ by
+// roughly 300–400 m on the ground in Bangkok, so the datum must be chosen explicitly.
+
+export interface Ellipsoid { a: number; f: number }
+export const WGS84: Ellipsoid = { a: 6378137, f: 1 / 298.257223563 };
+/** Everest 1830 (1937 adjustment), the ellipsoid of Indian 1975. */
+export const EVEREST_1830: Ellipsoid = { a: 6377276.345, f: 1 / 300.8017 };
+
+const K0 = 0.9996, FE = 500000;
+const rad = Math.PI / 180;
+
+function series(e: Ellipsoid) {
+  const n = e.f / (2 - e.f);
+  const n2 = n * n, n3 = n2 * n, n4 = n3 * n;
+  const A = (e.a / (1 + n)) * (1 + n2 / 4 + n4 / 64);
+  const alpha = [n / 2 - (2 / 3) * n2 + (5 / 16) * n3 + (41 / 180) * n4, (13 / 48) * n2 - (3 / 5) * n3 + (557 / 1440) * n4, (61 / 240) * n3 - (103 / 140) * n4, (49561 / 161280) * n4];
+  const beta = [n / 2 - (2 / 3) * n2 + (37 / 96) * n3 - (1 / 360) * n4, (1 / 48) * n2 + (1 / 15) * n3 - (437 / 1440) * n4, (17 / 480) * n3 - (37 / 840) * n4, (4397 / 161280) * n4];
+  const delta = [2 * n - (2 / 3) * n2 - 2 * n3 + (116 / 45) * n4, (7 / 3) * n2 - (8 / 5) * n3 - (227 / 45) * n4, (56 / 15) * n3 - (136 / 35) * n4, (4279 / 630) * n4];
+  return { n, A, alpha, beta, delta, e: Math.sqrt(e.f * (2 - e.f)) };
+}
+
+/** Geographic (degrees) → UTM easting/northing (metres) in `zone`, northern hemisphere. */
+export function toUtm(lat: number, lng: number, zone = 47, ell: Ellipsoid = WGS84): [number, number] {
+  const { A, alpha, e } = series(ell);
+  const lam0 = ((zone - 1) * 6 - 180 + 3) * rad;
+  const phi = lat * rad, lam = lng * rad - lam0;
+  const t = Math.sinh(Math.atanh(Math.sin(phi)) - e * Math.atanh(e * Math.sin(phi)));
+  const xi1 = Math.atan2(t, Math.cos(lam)), eta1 = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+  let xi = xi1, eta = eta1;
+  for (let j = 1; j &lt;= 4; j++) { xi += alpha[j - 1] * Math.sin(2 * j * xi1) * Math.cosh(2 * j * eta1); eta += alpha[j - 1] * Math.cos(2 * j * xi1) * Math.sinh(2 * j * eta1); }
+  return [FE + K0 * A * eta, K0 * A * xi];
+}
+
+/** UTM easting/northing (metres), northern hemisphere → geographic [lat, lng] in degrees on the same ellipsoid. */
+export function fromUtm(E: number, N: number, zone = 47, ell: Ellipsoid = WGS84): [number, number] {
+  const { A, beta, delta } = series(ell);
+  const lam0 = ((zone - 1) * 6 - 180 + 3) * rad;
+  const xi1 = N / (K0 * A), eta1 = (E - FE) / (K0 * A);
+  let xi = xi1, eta = eta1;
+  for (let j = 1; j &lt;= 4; j++) { xi -= beta[j - 1] * Math.sin(2 * j * xi1) * Math.cosh(2 * j * eta1); eta -= beta[j - 1] * Math.cos(2 * j * xi1) * Math.sinh(2 * j * eta1); }
+  const chi = Math.asin(Math.sin(xi) / Math.cosh(eta));
+  let phi = chi;
+  for (let j = 1; j &lt;= 4; j++) phi += delta[j - 1] * Math.sin(2 * j * chi);
+  const lam = lam0 + Math.atan2(Math.sinh(eta), Math.cos(xi));
+  return [phi / rad, lam / rad];
+}
+
+/**
+ * Indian 1975 → WGS 84, 3-parameter geocentric shift (EPSG:1304, &quot;Indian 1975 to WGS 84 (1)&quot;,
+ * Thailand, published accuracy ≈ 3 m): ΔX = +210, ΔY = +814, ΔZ = +289 m.
+ * Good enough to place a plot on a basemap; not a survey-grade transformation.
+ */
+const SHIFT_INDIAN1975: [number, number, number] = [210, 814, 289];
+
+function toEcef(lat: number, lng: number, ell: Ellipsoid): [number, number, number] {
+  const e2 = ell.f * (2 - ell.f), p = lat * rad, l = lng * rad;
+  const Nn = ell.a / Math.sqrt(1 - e2 * Math.sin(p) ** 2);
+  return [Nn * Math.cos(p) * Math.cos(l), Nn * Math.cos(p) * Math.sin(l), Nn * (1 - e2) * Math.sin(p)];
+}
+function fromEcef(x: number, y: number, z: number, ell: Ellipsoid): [number, number] {
+  const e2 = ell.f * (2 - ell.f), lng = Math.atan2(y, x), pp = Math.hypot(x, y);
+  let lat = Math.atan2(z, pp * (1 - e2));
+  for (let i = 0; i &lt; 6; i++) { const Nn = ell.a / Math.sqrt(1 - e2 * Math.sin(lat) ** 2); lat = Math.atan2(z + e2 * Nn * Math.sin(lat), pp); }
+  return [lat / rad, lng / rad];
+}
+
+export type UtmDatum = &#x27;WGS84&#x27; | &#x27;Indian1975&#x27;;
+
+/** UTM 47N on the chosen datum → WGS 84 [lng, lat] (the map&#x27;s order). */
+export function utm47ToLngLat(E: number, N: number, datum: UtmDatum = &#x27;WGS84&#x27;): [number, number] {
+  if (datum === &#x27;WGS84&#x27;) { const [lat, lng] = fromUtm(E, N, 47, WGS84); return [lng, lat]; }
+  const [lat0, lng0] = fromUtm(E, N, 47, EVEREST_1830);
+  const [x, y, z] = toEcef(lat0, lng0, EVEREST_1830);
+  const [lat, lng] = fromEcef(x + SHIFT_INDIAN1975[0], y + SHIFT_INDIAN1975[1], z + SHIFT_INDIAN1975[2], WGS84);
+  return [lng, lat];
+}
+5:export type BuildingUse = &#x27;condo&#x27; | &#x27;apartment&#x27; | &#x27;mixed&#x27; | &#x27;office&#x27; | &#x27;retail&#x27; | &#x27;hotel&#x27;;
+7:export interface UseProfile {
+22:export const USES: Record&lt;BuildingUse, UseProfile&gt; = {
+54:export const USE_ORDER: BuildingUse[] = [&#x27;condo&#x27;, &#x27;apartment&#x27;, &#x27;mixed&#x27;, &#x27;hotel&#x27;, &#x27;office&#x27;, &#x27;retail&#x27;];
+57:export function perUseStalls(use: BuildingUse, useArea: number, units: number, condoUnitsCounted: number, retailArea: number): { stalls: number; note: string } {
+84:export function useGate(use: BuildingUse, W: number, nearStation: boolean, unitSize: number): { cap: number; limitText: string; note: string } {
+105:export function eiaCheck(use: BuildingUse, useArea: number, units: number, slabHeight: number, totalFloorArea: number, retailArea: number): { flag: boolean; actual: string; limit: string } {
+30:const ORIGIN: LngLat = [100.5785, 13.7242];
+39:  const frame = useMemo(() =&gt; new LocalFrame(ORIGIN), []);</pre></details><details><summary>12-05 09:02 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; head -30 src/share.ts; head -15 src/geo/importPlot.test.ts; cat tsconfig.app.json 2&gt;/dev/null | head -30; git status --short | head -30&quot;,
+ &quot;description&quot;: &quot;Check style, test conventions and status&quot;
+}</pre></details><details><summary>12-05 09:02 UTC · result of Bash</summary><pre>// The whole working state in the URL, so &quot;send this to my architect&quot; is a link.
+// ?plot=lng,lat;…&amp;edge=2&amp;w=12&amp;opt=fb20,r2off,pbreq&amp;dp=2.9,4,3,3.1,750,45&amp;sel=B&amp;view=both&amp;cam=iso
+// Only values that differ from the defaults are written. Unknown or invalid values are ignored, never fatal.
+import type { LngLat } from &#x27;./geo/projection&#x27;;
+import { validatePlot } from &#x27;./geo/importPlot&#x27;;
+import { DEFAULT_OPTIONS, type EngineOptions } from &#x27;./engine/types&#x27;;
+import { DEFAULT_DESIGN_PARAMS, type DesignParams } from &#x27;./engine/designs&#x27;;
+import { USE_ORDER, type BuildingUse } from &#x27;./rules/uses&#x27;;
+
+export type ViewMode = &#x27;LOW&#x27; | &#x27;HIGH&#x27; | &#x27;both&#x27;;
+export type Cam = &#x27;top&#x27; | &#x27;iso&#x27; | &#x27;street&#x27; | &#x27;fit&#x27;;
+
+export interface ShareState {
+  plot: LngLat[] | null;
+  plotError: string | null;
+  edge: number | null;
+  w: number | null;
+  options: EngineOptions;
+  dp: DesignParams;
+  sel: &#x27;A&#x27; | &#x27;B&#x27; | null;
+  view: ViewMode;
+  cam: Cam | null;
+  designs: boolean;
+}
+
+/** Short tokens for the option toggles (only non-defaults are written). */
+const OPT_TOKENS: [string, Partial&lt;EngineOptions&gt;][] = [
+  [&#x27;fb20&#x27;, { farBonus: 0.2 }],
+  [&#x27;r2off&#x27;, { parkingCountsTowardFAR: false }],
+  [&#x27;pbreq&#x27;, { plantedBase: &#x27;required&#x27; }],
+import { describe, expect, it } from &#x27;vitest&#x27;;
+import { fromUtm, toUtm, utm47ToLngLat, WGS84 } from &#x27;./utm&#x27;;
+import { parseCoordinates, parseGeoJSON, parseKML, parsePlotFile } from &#x27;./importPlot&#x27;;
+import { DEFAULT_PLOT } from &#x27;../defaultPlot&#x27;;
+
+const ll = DEFAULT_PLOT; // [lng, lat], ≈ 40 × 50 m on Soi Thong Lo 5
+const close = (a: number[], b: number[], tol: number) =&gt; a.every((v, i) =&gt; Math.abs(v - b[i]) &lt; tol);
+
+describe(&#x27;UTM 47N&#x27;, () =&gt; {
+  it(&#x27;central meridian on the equator is (500000, 0)&#x27;, () =&gt; {
+    const [E, N] = toUtm(0, 99);
+    expect(E).toBeCloseTo(500000, 3);
+    expect(N).toBeCloseTo(0, 3);
+  });
+  it(&#x27;round-trips a Bangkok point to &lt; 1 mm&#x27;, () =&gt; {
+{
+  &quot;compilerOptions&quot;: {
+    &quot;tsBuildInfoFile&quot;: &quot;./node_modules/.tmp/tsconfig.app.tsbuildinfo&quot;,
+    &quot;target&quot;: &quot;es2023&quot;,
+    &quot;lib&quot;: [&quot;ES2023&quot;, &quot;DOM&quot;],
+    &quot;module&quot;: &quot;esnext&quot;,
+    &quot;types&quot;: [&quot;vite/client&quot;],
+    &quot;allowArbitraryExtensions&quot;: true,
+    &quot;skipLibCheck&quot;: true,
+
+    /* Bundler mode */
+    &quot;moduleResolution&quot;: &quot;bundler&quot;,
+    &quot;allowImportingTsExtensions&quot;: true,
+    &quot;verbatimModuleSyntax&quot;: true,
+    &quot;moduleDetection&quot;: &quot;force&quot;,
+    &quot;noEmit&quot;: true,
+    &quot;jsx&quot;: &quot;react-jsx&quot;,
+
+    /* Linting */
+    &quot;noUnusedLocals&quot;: true,
+    &quot;noUnusedParameters&quot;: true,
+    &quot;erasableSyntaxOnly&quot;: true,
+    &quot;noFallthroughCasesInSwitch&quot;: true
+  },
+  &quot;include&quot;: [&quot;src&quot;],
+  &quot;exclude&quot;: [&quot;src/**/*.test.ts&quot;]
+}
+ M ../research/05-siliconbricks-comparison.md</pre></details><details><summary>12-05 09:04 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; sed -n 1,25p src/rules/uses.ts; cat src/defaultPlot.ts | head -20; ls src/design 2&gt;&amp;1&quot;,
+ &quot;description&quot;: &quot;Check uses and default plot&quot;
+}</pre></details><details><summary>12-05 09:04 UTC · result of Bash</summary><pre>Exit code 1
+// Building types: what changes with the use (research/05-building-types.md; Z6 from 04-y10-deep-dive.md).
+// Everything else (FAR, plan open space and planting, setbacks, sky plane, LOW/HIGH regimes) is the same
+// for every use in ย.10. Confidence: T = read in the primary text, ? = a reading we chose (see notes).
+
+export type BuildingUse = &#x27;condo&#x27; | &#x27;apartment&#x27; | &#x27;mixed&#x27; | &#x27;office&#x27; | &#x27;retail&#x27; | &#x27;hotel&#x27;;
+
+export interface UseProfile {
+  id: BuildingUse;
+  label: string;
+  thai: string;
+  /** B3: building-control open space as a share of the plot. Residential 30%, other buildings 10% (bylaw ข้อ 52(1)/(2), MR 33 ข้อ 6). */
+  openSpaceShare: number;
+  openSpaceNote: string;
+  /** what a &quot;unit&quot; is for this use (units, rooms) or null if the use is measured only by area */
+  unit: { singular: string; plural: string; defaultSize: number; sizeLabel: string } | null;
+  /** mixed: the first storey (A) / first podium storey (B) is retail */
+  groundRetail: boolean;
+  /** short sentence for the panel */
+  summary: string;
+}
+
+export const USES: Record&lt;BuildingUse, UseProfile&gt; = {
+  condo: {
+    id: &#x27;condo&#x27;, label: &#x27;Condominium&#x27;, thai: &#x27;อาคารชุด&#x27;, openSpaceShare: 0.3, openSpaceNote: &#x27;residential: 30% of the plot (bylaw ข้อ 52(1))&#x27;,
+    unit: { singular: &#x27;unit&#x27;, plural: &#x27;units&#x27;, defaultSize: 45, sizeLabel: &#x27;Unit size (all units)&#x27; }, groundRetail: false,
+import type { LngLat } from &#x27;./geo/projection&#x27;;
+
+// Default plot: ~40 × 50 m on the south side of Soi Thong Lo 5 (Sukhumvit 55), zone ย.10.
+// Generated once from the pre-baked OSM centreline (frontage 3.5 m from the centreline).
+export const DEFAULT_PLOT: LngLat[] = [
+  [100.579314, 13.7285495],
+  [100.5796841, 13.7285373],
+  [100.5796684, 13.7280879],
+  [100.5792983, 13.7281001],
+];
+ls: src/design: No such file or directory</pre></details><details><summary>12-05 09:05 UTC · tool call: <b>Write</b></summary><pre>{
+ &quot;file_path&quot;: &quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.ts&quot;,
+ &quot;content&quot;: &quot;// bkk-design v1: the one interchange format for presets, the editor, imports, the agent and exports.\n// A design is a list of bands; a band is a stack of identical floors (outline + optional holes) from z0.\n// The validator is hand-written so its errors can name the band and the point the user has to fix.\nimport type { Vec2 } from &#x27;../geo/projection&#x27;;\nimport { distPointSegment, pointInPolygon, pointInRing, segmentsIntersect, signedArea } from &#x27;../geo/polygon&#x27;;\nimport { MAX_VERTICES } from &#x27;../geo/importPlot&#x27;;\nimport { USE_ORDER, type BuildingUse } from &#x27;../rules/uses&#x27;;\n\nexport const DESIGN_FORMAT = &#x27;bkk-design&#x27;;\nexport const DESIGN_CRS = [&#x27;EPSG:4326&#x27;, &#x27;EPSG:32647&#x27;, &#x27;EPSG:24047&#x27;, &#x27;local&#x27;] as const;\nexport type DesignCrs = (typeof DESIGN_CRS)[number];\nexport const BAND_USES = [&#x27;residential&#x27;, &#x27;parking&#x27;, &#x27;retail&#x27;] as const;\nexport type BandUse = (typeof BAND_USES)[number];\n\nexport const LIMITS = { maxVertices: MAX_VERTICES, maxFloors: 150, maxTotalFloors: 200, minFloorHeight: 2.4, maxFloorHeight: 8, minUnitSize: 10, maxUnitSize: 1000 };\n\nexport interface BandSpec {\n  name: string;\n  outline: [number, number][];\n  holes?: [number, number][][];\n  z0: number;\n  floors: number;\n  floorHeight: number;\n  use: BandUse;\n}\n\nexport interface DesignFile {\n  format: &#x27;bkk-design&#x27;;\n  version: 1;\n  name: string;\n  source: string;\n  crs: DesignCrs;\n  /** required iff crs = local: the drawing origin on the map; +x of the drawing is rotated ccw from east */\n  anchor: { lng: number; lat: number; rotationDeg: number } | null;\n  plot: [number, number][] | null;\n  use?: BuildingUse;\n  unitSize?: number;\n  basementParking: &#x27;auto&#x27; | number;\n  bands: BandSpec[];\n  notes?: string;\n}\n\nexport type ValidateResult = { ok: true; file: DesignFile } | { ok: false; errors: string[] };\n\n/** `Twin bars, 7 storeys` → `twin-bars-7-storeys.bkk-design.json` (keeps Thai and other letters). */\nexport function designFileName(name: string): string {\n  const slug = name.toLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}]+/gu, &#x27;-&#x27;).replace(/^-+|-+$/g, &#x27;&#x27;).slice(0, 60).replace(/-+$/, &#x27;&#x27;);\n  return `${slug || &#x27;design&#x27;}.${DESIGN_FORMAT}.json`;\n}\n\nconst isObj = (v: unknown): v is Record&lt;string, unknown&gt; =&gt; typeof v === &#x27;object&#x27; &amp;&amp; v !== null &amp;&amp; !Array.isArray(v);\nconst isNum = (v: unknown): v is number =&gt; typeof v === &#x27;number&#x27; &amp;&amp; Number.isFinite(v);\nconst fmt = (v: unknown) =&gt; (v === undefined ? &#x27;missing&#x27; : JSON.stringify(v)?.slice(0, 40) ?? String(v));\n\n/** Approximate metres per coordinate unit, so geometry tolerances mean the same thing in every crs (an affine map keeps crossings and overlaps). */\nfunction metricMap(crs: DesignCrs | null, ref: Vec2): (p: Vec2) =&gt; Vec2 {\n  if (crs === &#x27;EPSG:4326&#x27;) {\n    const kx = 111320 * Math.cos((ref[1] * Math.PI) / 180), ky = 110574;\n    return (p) =&gt; [(p[0] - ref[0]) * kx, (p[1] - ref[1]) * ky];\n  }\n  return (p) =&gt; [p[0] - ref[0], p[1] - ref[1]];\n}\n\n/** Read an array of [x, y] pairs; drop a closing duplicate and repeated points. `idx` maps back to the input index. */\nfunction readRing(v: unknown, label: string, errors: string[]): { pts: Vec2[]; idx: number[] } | null {\n  if (!Array.isArray(v)) { errors.push(`${label}: expected an array of [x, y] points, got ${fmt(v)}`); return null; }\n  const bad: number[] = [];\n  v.forEach((p, i) =&gt; { if (!Array.isArray(p) || p.length !== 2 || !isNum(p[0]) || !isNum(p[1])) bad.push(i); });\n  if (bad.length) {\n    errors.push(`${label}[${bad[0]}]: expected [x, y] with two finite numbers, got ${fmt(v[bad[0]])}` + (bad.length &gt; 1 ? ` (and ${bad.length - 1} more bad point(s))` : &#x27;&#x27;));\n    return null;\n  }\n  const same = (a: Vec2, b: Vec2) =&gt; Math.abs(a[0] - b[0]) &lt;= 1e-9 &amp;&amp; Math.abs(a[1] - b[1]) &lt;= 1e-9;\n  const pts: Vec2[] = [], idx: number[] = [];\n  (v as Vec2[]).forEach((p, i) =&gt; { if (!pts.length || !same(pts[pts.length - 1], p)) { pts.push([p[0], p[1]]); idx.push(i); } });\n  while (pts.length &gt; 1 &amp;&amp; same(pts[0], pts[pts.length - 1])) { pts.pop(); idx.pop(); }\n  return { pts, idx };\n}\n\n/** Shape checks on a cleaned ring; `toM` maps to approximate metres. */\nfunction checkRing(r: { pts: Vec2[]; idx: number[] }, label: string, toM: (p: Vec2) =&gt; Vec2, errors: string[]): boolean {\n  const n = r.pts.length;\n  if (n &lt; 3) { errors.push(`${label}: needs at least 3 distinct points, got ${n}`); return false; }\n  if (n &gt; LIMITS.maxVertices) { errors.push(`${label}: ${n} points; the limit is ${LIMITS.maxVertices}`); return false; }\n  const m = r.pts.map(toM);\n  for (let i = 0; i &lt; n; i++) {\n    for (let j = i + 2; j &lt; n; j++) {\n      if ((j + 1) % n === i) continue;\n      if (segmentsIntersect(m[i], m[(i + 1) % n], m[j], m[(j + 1) % n])) {\n        const e = (k: number) =&gt; `${r.idx[k]}→${r.idx[(k + 1) % n]}`;\n        errors.push(`${label}: edges ${e(i)} and ${e(j)} cross each other; list the points in order around the shape`);\n        return false;\n      }\n    }\n  }\n  if (Math.abs(signedArea(m)) &lt; 0.01) { errors.push(`${label}: encloses no area (the points are in a line)`); return false; }\n  return true;\n}\n\n/**\n * True if some region of positive area satisfies `inside`. Works for any simple rings, concave or with holes:\n * every face of the arrangement formed by the rings is bounded by pieces of their edges, so testing a point just\n * either side of the middle of every piece (edges split where other rings cross or touch them) visits every face.\n * Points exactly on an edge are never tested, so rings that only touch along an edge or at a point don&#x27;t count.\n */\nexport function someFace(rings: Vec2[][], inside: (p: Vec2) =&gt; boolean): boolean {\n  const EPS = 1e-5, TOL = 1e-7;\n  for (let a = 0; a &lt; rings.length; a++) {\n    const R = rings[a];\n    for (let i = 0; i &lt; R.length; i++) {\n      const p = R[i], q = R[(i + 1) % R.length];\n      const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy;\n      if (L2 &lt; 1e-18) continue;\n      const ts = [0, 1];\n      for (let b = 0; b &lt; rings.length; b++) {\n        if (b === a) continue;\n        const S = rings[b];\n        for (let j = 0; j &lt; S.length; j++) {\n          const c = S[j], d = S[(j + 1) % S.length];\n          if (distPointSegment(c, p, q) &lt; TOL) ts.push(((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L2);\n          const ex = d[0] - c[0], ey = d[1] - c[1], den = dx * ey - dy * ex;\n          if (Math.abs(den) &lt; 1e-12) continue;\n          const t = ((c[0] - p[0]) * ey - (c[1] - p[1]) * ex) / den, u = ((c[0] - p[0]) * dy - (c[1] - p[1]) * dx) / den;\n          if (t &gt; 0 &amp;&amp; t &lt; 1 &amp;&amp; u &gt;= 0 &amp;&amp; u &lt;= 1) ts.push(t);\n        }\n      }\n      ts.sort((x, y) =&gt; x - y);\n      const L = Math.sqrt(L2), nx = -dy / L, ny = dx / L;\n      for (let k = 0; k + 1 &lt; ts.length; k++) {\n        if ((ts[k + 1] - ts[k]) * L &lt; 1e-6) continue;\n        const t = (ts[k] + ts[k + 1]) / 2, mx = p[0] + t * dx, my = p[1] + t * dy;\n        if (inside([mx + EPS * nx, my + EPS * ny]) || inside([mx - EPS * nx, my - EPS * ny])) return true;\n      }\n    }\n  }\n  return false;\n}\n\n/** Do two polygons ([outer, ...holes]) overlap with positive area? Touching edges or corners don&#x27;t count. */\nexport function polygonsOverlap(a: Vec2[][], b: Vec2[][]): boolean {\n  return someFace([...a, ...b], (p) =&gt; pointInPolygon(p, a) &amp;&amp; pointInPolygon(p, b));\n}\n\nexport function validateDesignFile(json: unknown): ValidateResult {\n  const errors: string[] = [];\n  if (!isObj(json)) return { ok: false, errors: [&#x27;not a JSON object&#x27;] };\n  const j = json;\n  if (j.format !== DESIGN_FORMAT) errors.push(`format: expected \&quot;${DESIGN_FORMAT}\&quot;, got ${fmt(j.format)}`);\n  if (j.version !== 1) errors.push(`version: expected 1, got ${fmt(j.version)}`);\n  if (errors.length) return { ok: false, errors };\n\n  if (typeof j.name !== &#x27;string&#x27; || !j.name.trim()) errors.push(`name: expected a non-empty string, got ${fmt(j.name)}`);\n  if (typeof j.source !== &#x27;string&#x27;) errors.push(`source: expected a string (e.g. \&quot;editor\&quot;, \&quot;import:json\&quot;, \&quot;agent:…\&quot;), got ${fmt(j.source)}`);\n  if (j.notes !== undefined &amp;&amp; typeof j.notes !== &#x27;string&#x27;) errors.push(`notes: expected a string, got ${fmt(j.notes)}`);\n\n  const crs = (DESIGN_CRS as readonly unknown[]).includes(j.crs) ? (j.crs as DesignCrs) : null;\n  if (!crs) errors.push(`crs: expected one of ${DESIGN_CRS.join(&#x27;, &#x27;)}, got ${fmt(j.crs)}`);\n\n  let anchor: DesignFile[&#x27;anchor&#x27;] = null;\n  if (crs === &#x27;local&#x27;) {\n    const a = j.anchor;\n    if (!isObj(a)) errors.push(&#x27;anchor: required when crs is \&quot;local\&quot;: { \&quot;lng\&quot;: …, \&quot;lat\&quot;: …, \&quot;rotationDeg\&quot;: … }&#x27;);\n    else if (!isNum(a.lng) || !isNum(a.lat) || Math.abs(a.lng) &gt; 180 || Math.abs(a.lat) &gt; 90) errors.push(`anchor: lng and lat must be decimal degrees, got ${fmt(a)}`);\n    else if (a.rotationDeg !== undefined &amp;&amp; !isNum(a.rotationDeg)) errors.push(`anchor.rotationDeg: expected a number, got ${fmt(a.rotationDeg)}`);\n    else anchor = { lng: a.lng, lat: a.lat, rotationDeg: (a.rotationDeg as number | undefined) ?? 0 };\n  } else if (crs &amp;&amp; j.anchor !== undefined &amp;&amp; j.anchor !== null) {\n    errors.push(`anchor: must be null unless crs is \&quot;local\&quot; (crs is \&quot;${crs}\&quot;)`);\n  }\n\n  let use: BuildingUse | undefined;\n  if (j.use !== undefined) {\n    if ((USE_ORDER as unknown[]).includes(j.use)) use = j.use as BuildingUse;\n    else errors.push(`use: expected one of ${USE_ORDER.join(&#x27;, &#x27;)}, got ${fmt(j.use)}`);\n  }\n  if (j.unitSize !== undefined &amp;&amp; (!isNum(j.unitSize) || j.unitSize &lt; LIMITS.minUnitSize || j.unitSize &gt; LIMITS.maxUnitSize))\n    errors.push(`unitSize: expected ${LIMITS.minUnitSize}–${LIMITS.maxUnitSize} m², got ${fmt(j.unitSize)}`);\n  const bp = j.basementParking ?? &#x27;auto&#x27;;\n  if (bp !== &#x27;auto&#x27; &amp;&amp; !(isNum(bp) &amp;&amp; Number.isInteger(bp) &amp;&amp; bp &gt;= 0)) errors.push(`basementParking: expected \&quot;auto\&quot; or a whole number of stalls ≥ 0, got ${fmt(bp)}`);\n\n  // Geometry tolerances are in metres; pick a reference point near the drawing for the metric map.\n  const firstPt = (v: unknown): Vec2 | null =&gt; (Array.isArray(v) &amp;&amp; Array.isArray(v[0]) &amp;&amp; isNum(v[0][0]) &amp;&amp; isNum(v[0][1]) ? [v[0][0], v[0][1]] : null);\n  const bandsIn = Array.isArray(j.bands) ? j.bands : null;\n  const ref = (bandsIn &amp;&amp; isObj(bandsIn[0]) &amp;&amp; firstPt(bandsIn[0].outline)) || firstPt(j.plot) || [0, 0];\n  const toM = metricMap(crs, ref);\n  if (crs === &#x27;EPSG:4326&#x27;) {\n    const r = [bandsIn?.[0] &amp;&amp; isObj(bandsIn[0]) ? firstPt(bandsIn[0].outline) : null, firstPt(j.plot)].find((p) =&gt; p &amp;&amp; (Math.abs(p[0]) &gt; 180 || Math.abs(p[1]) &gt; 90));\n    if (r) errors.push(`crs is EPSG:4326 but ${fmt(r)} is not [lng, lat] in degrees; set crs to EPSG:32647, EPSG:24047 or local`);\n  } else if (crs === &#x27;EPSG:32647&#x27; || crs === &#x27;EPSG:24047&#x27;) {\n    const r = [bandsIn?.[0] &amp;&amp; isObj(bandsIn[0]) ? firstPt(bandsIn[0].outline) : null, firstPt(j.plot)].find((p) =&gt; p &amp;&amp; (p[0] &lt; 100_000 || p[0] &gt; 900_000 || p[1] &lt; 0 || p[1] &gt; 10_000_000));\n    if (r) errors.push(`crs is ${crs} but ${fmt(r)} is not a UTM 47N [easting, northing]; use \&quot;local\&quot; with an anchor for drawing coordinates`);\n  }\n  if (errors.some((e) =&gt; e.startsWith(&#x27;crs is&#x27;))) return { ok: false, errors };\n\n  let plot: DesignFile[&#x27;plot&#x27;] = null;\n  if (j.plot !== undefined &amp;&amp; j.plot !== null) {\n    const r = readRing(j.plot, &#x27;plot&#x27;, errors);\n    if (r &amp;&amp; checkRing(r, &#x27;plot&#x27;, toM, errors)) plot = r.pts;\n  }\n\n  const bands: BandSpec[] = [];\n  const geom: (Vec2[][] | null)[] = [];\n  if (!bandsIn || !bandsIn.length) errors.push(&#x27;bands: need at least one band&#x27;);\n  else bandsIn.forEach((b, i) =&gt; {\n    if (!isObj(b)) { errors.push(`bands[${i}]: expected an object, got ${fmt(b)}`); geom.push(null); return; }\n    const named = typeof b.name === &#x27;string&#x27; &amp;&amp; b.name.trim() !== &#x27;&#x27;;\n    const L = named ? `bands[${i}] \&quot;${b.name}\&quot;` : `bands[${i}]`;\n    const before = errors.length;\n    if (!named) errors.push(`${L}: name: expected a non-empty string, got ${fmt(b.name)}`);\n    if (!(BAND_USES as readonly unknown[]).includes(b.use)) errors.push(`${L}: use: expected one of ${BAND_USES.join(&#x27;, &#x27;)}, got ${fmt(b.use)}`);\n    if (!isNum(b.z0) || b.z0 &lt; 0) errors.push(`${L}: z0: expected a number ≥ 0 (metres above ground), got ${fmt(b.z0)}`);\n    if (!isNum(b.floors) || !Number.isInteger(b.floors) || b.floors &lt; 1 || b.floors &gt; LIMITS.maxFloors) errors.push(`${L}: floors: expected a whole number 1–${LIMITS.maxFloors}, got ${fmt(b.floors)}`);\n    if (!isNum(b.floorHeight) || b.floorHeight &lt; LIMITS.minFloorHeight || b.floorHeight &gt; LIMITS.maxFloorHeight) errors.push(`${L}: floorHeight: expected ${LIMITS.minFloorHeight}–${LIMITS.maxFloorHeight} m, got ${fmt(b.floorHeight)}`);\n    let poly: Vec2[][] | null = null;\n    const outer = readRing(b.outline, `${L}: outline`, errors);\n    if (outer &amp;&amp; checkRing(outer, `${L}: outline`, toM, errors)) {\n      poly = [outer.pts];\n      const holesIn = b.holes ?? [];\n      if (!Array.isArray(holesIn)) { errors.push(`${L}: holes: expected an array of rings, got ${fmt(holesIn)}`); poly = null; }\n      else holesIn.forEach((h, k) =&gt; {\n        const hl = `${L}: holes[${k}]`;\n        const r = readRing(h, hl, errors);\n        if (!r || !checkRing(r, hl, toM, errors)) { poly = null; return; }\n        const hm = r.pts.map(toM), om = outer.pts.map(toM);\n        if (someFace([om, hm], (p) =&gt; pointInRing(p, hm) &amp;&amp; !pointInRing(p, om))) { errors.push(`${hl}: reaches outside the outline`); poly = null; return; }\n        if (poly) {\n          const clash = poly.slice(1).findIndex((o) =&gt; { const oo = o.map(toM); return someFace([oo, hm], (p) =&gt; pointInRing(p, oo) &amp;&amp; pointInRing(p, hm)); });\n          if (clash &gt;= 0) { errors.push(`${hl}: overlaps holes[${clash}]`); poly = null; return; }\n          poly.push(r.pts);\n        }\n      });\n    }\n    geom.push(poly);\n    if (errors.length &gt; before || !poly) return;\n    const band: BandSpec = { name: b.name as string, outline: poly[0], z0: b.z0 as number, floors: b.floors as number, floorHeight: b.floorHeight as number, use: b.use as BandUse };\n    if (b.holes !== undefined) band.holes = poly.slice(1);\n    bands.push(band);\n  });\n\n  if (bandsIn) {\n    const total = bandsIn.reduce((s: number, b) =&gt; s + (isObj(b) &amp;&amp; isNum(b.floors) ? b.floors : 0), 0);\n    if (total &gt; LIMITS.maxTotalFloors) errors.push(`bands: ${total} floors in total; the limit is ${LIMITS.maxTotalFloors}`);\n  }\n\n  if (!errors.length) {\n    // Bands may not share volume: overlapping z ranges [z0, z0 + floors × floorHeight) and overlapping outlines.\n    const label = (i: number) =&gt; `bands[${i}] \&quot;${bands[i].name}\&quot;`;\n    const polysM = geom.map((g) =&gt; g!.map((r) =&gt; r.map(toM)));\n    for (let a = 0; a &lt; bands.length; a++) {\n      for (let b = a + 1; b &lt; bands.length; b++) {\n        const A = bands[a], B = bands[b];\n        const a1 = A.z0 + A.floors * A.floorHeight, b1 = B.z0 + B.floors * B.floorHeight;\n        if (!(A.z0 &lt; b1 - 1e-6 &amp;&amp; B.z0 &lt; a1 - 1e-6)) continue;\n        if (polygonsOverlap(polysM[a], polysM[b]))\n          errors.push(`${label(a)} and ${label(b)} overlap: both occupy z ${Math.max(A.z0, B.z0).toFixed(2)}–${Math.min(a1, b1).toFixed(2)} m and their outlines intersect. Move one, or start it where the other ends (z0 = ${a1.toFixed(2)})`);\n      }\n    }\n  }\n\n  if (errors.length) return { ok: false, errors };\n  const file: DesignFile = { format: DESIGN_FORMAT, version: 1, name: j.name as string, source: j.source as string, crs: crs!, anchor, plot, basementParking: bp as &#x27;auto&#x27; | number, bands };\n  if (use) file.use = use;\n  if (j.unitSize !== undefined) file.unitSize = j.unitSize as number;\n  if (j.notes !== undefined) file.notes = j.notes as string;\n  return { ok: true, file };\n}\n&quot;
+}</pre></details><details><summary>12-05 09:05 UTC · result of Write</summary><pre>File created successfully at: /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.ts (file state is current in your context — no need to Read it back)</pre></details><details><summary>12-05 09:05 UTC · tool call: <b>Edit</b></summary><pre>{
+ &quot;replace_all&quot;: false,
+ &quot;file_path&quot;: &quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.ts&quot;,
+ &quot;old_string&quot;: &quot;their outlines intersect. Move one, or start it where the other ends (z0 = ${a1.toFixed(2)})`);&quot;,
+ &quot;new_string&quot;: &quot;their outlines intersect. Move one outline, or stack the bands (a band above another starts at its z0 + floors × floorHeight)`);&quot;
+}</pre></details><details><summary>12-05 09:05 UTC · result of Edit</summary><pre>The file /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.ts has been updated successfully. (file state is current in your context — no need to Read it back)</pre></details><details><summary>12-05 09:05 UTC · tool call: <b>Write</b></summary><pre>{
+ &quot;file_path&quot;: &quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.ts&quot;,
+ &quot;content&quot;: &quot;// Design file coordinates ↔ the app&#x27;s local metre frame. Files can arrive in lng/lat, UTM 47N on either Thai\n// datum, or plain drawing metres placed by an anchor; the app always writes EPSG:4326 back out.\nimport type { LngLat, Vec2 } from &#x27;../geo/projection&#x27;;\nimport { LocalFrame } from &#x27;../geo/projection&#x27;;\nimport { openRing } from &#x27;../geo/polygon&#x27;;\nimport { toUtm, utm47ToLngLat, WGS84, type UtmDatum } from &#x27;../geo/utm&#x27;;\nimport type { BuildingUse } from &#x27;../rules/uses&#x27;;\nimport { DESIGN_FORMAT, type BandSpec, type DesignFile } from &#x27;./format&#x27;;\n\n/** Maps a point in the file&#x27;s crs to WGS 84 [lng, lat]. */\nexport function lngLatOf(file: Pick&lt;DesignFile, &#x27;crs&#x27; | &#x27;anchor&#x27;&gt;): (p: Vec2) =&gt; LngLat {\n  switch (file.crs) {\n    case &#x27;EPSG:4326&#x27;: return (p) =&gt; [p[0], p[1]];\n    case &#x27;EPSG:32647&#x27;: return (p) =&gt; utm47ToLngLat(p[0], p[1], &#x27;WGS84&#x27;);\n    case &#x27;EPSG:24047&#x27;: return (p) =&gt; utm47ToLngLat(p[0], p[1], &#x27;Indian1975&#x27;);\n    case &#x27;local&#x27;: {\n      if (!file.anchor) throw new Error(&#x27;crs \&quot;local\&quot; needs an anchor&#x27;);\n      // A frame at the anchor keeps drawing metres true there (the app frame&#x27;s metres are true only at its origin).\n      const af = new LocalFrame([file.anchor.lng, file.anchor.lat]);\n      const t = (file.anchor.rotationDeg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);\n      return ([x, y]) =&gt; af.toLngLat([x * c - y * s, x * s + y * c]);\n    }\n  }\n}\n\n/** WGS 84 [lng, lat] → UTM 47N [E, N] on the chosen datum (inverts utm47ToLngLat, iterating for Indian 1975). */\nexport function lngLatToUtm47([lng, lat]: LngLat, datum: UtmDatum = &#x27;WGS84&#x27;): Vec2 {\n  let [E, N] = toUtm(lat, lng, 47, WGS84);\n  if (datum === &#x27;WGS84&#x27;) return [E, N];\n  // The datum shift is a near-translation, so a fixed-point step in local metres converges in a few rounds.\n  const f = new LocalFrame([lng, lat]);\n  for (let i = 0; i &lt; 8; i++) {\n    const [dx, dy] = f.toLocal(utm47ToLngLat(E, N, &#x27;Indian1975&#x27;));\n    E -= dx; N -= dy;\n    if (Math.hypot(dx, dy) &lt; 1e-6) break;\n  }\n  return [E, N];\n}\n\nconst ring = (r: [number, number][], f: (p: Vec2) =&gt; Vec2): [number, number][] =&gt; openRing(r).map((p) =&gt; f(p));\n\n/** Bands and plot in the app&#x27;s local metres. Ring orientation is kept as given; closing duplicates are dropped. */\nexport function toLocalBands(file: DesignFile, frame: LocalFrame): { bands: BandSpec[]; plot: Vec2[] | null } {\n  const ll = lngLatOf(file);\n  const f = (p: Vec2): Vec2 =&gt; frame.toLocal(ll(p));\n  const bands = file.bands.map((b): BandSpec =&gt; {\n    const out: BandSpec = { ...b, outline: ring(b.outline, f) };\n    if (b.holes) out.holes = b.holes.map((h) =&gt; ring(h, f));\n    return out;\n  });\n  return { bands, plot: file.plot ? ring(file.plot, f) : null };\n}\n\nexport interface DesignMeta {\n  name: string;\n  source: string;\n  use?: BuildingUse;\n  unitSize?: number;\n  basementParking?: &#x27;auto&#x27; | number;\n  notes?: string;\n}\n\n/** Local bands (and plot) → an EPSG:4326 design file, lng/lat to 7 decimals (≈ 1 cm). */\nexport function fromLocalBands(bands: BandSpec[], plot: Vec2[] | null, frame: LocalFrame, meta: DesignMeta): DesignFile {\n  const r7 = (v: number) =&gt; Math.round(v * 1e7) / 1e7;\n  const f = (p: Vec2): Vec2 =&gt; { const [lng, lat] = frame.toLngLat(p); return [r7(lng), r7(lat)]; };\n  const file: DesignFile = {\n    format: DESIGN_FORMAT, version: 1, name: meta.name, source: meta.source, crs: &#x27;EPSG:4326&#x27;, anchor: null,\n    plot: plot ? ring(plot, f) : null,\n    basementParking: meta.basementParking ?? &#x27;auto&#x27;,\n    bands: bands.map((b): BandSpec =&gt; {\n      const out: BandSpec = { name: b.name, outline: ring(b.outline, f), z0: b.z0, floors: b.floors, floorHeight: b.floorHeight, use: b.use };\n      if (b.holes?.length) out.holes = b.holes.map((h) =&gt; ring(h, f));\n      return out;\n    }),\n  };\n  if (meta.use) file.use = meta.use;\n  if (meta.unitSize !== undefined) file.unitSize = meta.unitSize;\n  if (meta.notes) file.notes = meta.notes;\n  return file;\n}\n&quot;
+}</pre></details><details><summary>12-05 09:05 UTC · result of Write</summary><pre>File created successfully at: /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.ts (file state is current in your context — no need to Read it back)</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Write</b></summary><pre>{
+ &quot;file_path&quot;: &quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.test.ts&quot;,
+ &quot;content&quot;: &quot;import { describe, expect, it } from &#x27;vitest&#x27;;\nimport { designFileName, polygonsOverlap, validateDesignFile, type DesignFile } from &#x27;./format&#x27;;\n\ntype P = [number, number];\nconst rect = (x0: number, y0: number, x1: number, y1: number): P[] =&gt; [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];\n\n/** Podium (4 × 3 m parking) with a tower on top, in drawing metres. */\nconst valid = (): Record&lt;string, unknown&gt; &amp; { bands: Record&lt;string, unknown&gt;[] } =&gt; ({\n  format: &#x27;bkk-design&#x27;, version: 1, name: &#x27;Podium and tower&#x27;, source: &#x27;agent:test&#x27;,\n  crs: &#x27;local&#x27;, anchor: { lng: 100.5793, lat: 13.7283, rotationDeg: 0 }, plot: rect(-5, -5, 45, 35),\n  use: &#x27;condo&#x27;, unitSize: 45, basementParking: &#x27;auto&#x27;,\n  bands: [\n    { name: &#x27;Podium&#x27;, outline: rect(0, 0, 40, 30), holes: [], z0: 0, floors: 4, floorHeight: 3, use: &#x27;parking&#x27; },\n    { name: &#x27;Tower&#x27;, outline: rect(5, 5, 25, 25), z0: 12, floors: 18, floorHeight: 3.1, use: &#x27;residential&#x27; },\n  ],\n});\nconst errorsOf = (j: unknown) =&gt; { const r = validateDesignFile(j); return r.ok ? [] : r.errors; };\nconst withBand = (i: number, patch: Record&lt;string, unknown&gt;) =&gt; { const j = valid(); j.bands[i] = { ...j.bands[i], ...patch }; return j; };\nconst bandsOnly = (...bands: Record&lt;string, unknown&gt;[]) =&gt; ({ ...valid(), bands });\nconst band = (name: string, outline: P[], z0 = 0, floors = 4, extra: Record&lt;string, unknown&gt; = {}) =&gt; ({ name, outline, z0, floors, floorHeight: 3, use: &#x27;residential&#x27;, ...extra });\n\ndescribe(&#x27;validateDesignFile&#x27;, () =&gt; {\n  it(&#x27;accepts a two-band podium + tower file&#x27;, () =&gt; {\n    const r = validateDesignFile(valid());\n    expect(r.ok).toBe(true);\n    const f = (r as { file: DesignFile }).file;\n    expect(f.bands.map((b) =&gt; b.name)).toEqual([&#x27;Podium&#x27;, &#x27;Tower&#x27;]);\n    expect(f.anchor).toEqual({ lng: 100.5793, lat: 13.7283, rotationDeg: 0 });\n    expect(f.bands[0].holes).toEqual([]);\n    expect(f.bands[1].holes).toBeUndefined();\n  });\n\n  it(&#x27;drops a duplicated closing point and repeated points&#x27;, () =&gt; {\n    const r = validateDesignFile(withBand(0, { outline: [[0, 0], [40, 0], [40, 0], [40, 30], [0, 30], [0, 0]] }));\n    expect(r.ok &amp;&amp; r.file.bands[0].outline).toEqual(rect(0, 0, 40, 30));\n  });\n\n  it(&#x27;defaults a missing basementParking to \&quot;auto\&quot; and accepts 0&#x27;, () =&gt; {\n    const j = valid(); delete j.basementParking;\n    expect(validateDesignFile(j).ok &amp;&amp; (validateDesignFile(j) as { file: DesignFile }).file.basementParking).toBe(&#x27;auto&#x27;);\n    expect(validateDesignFile({ ...valid(), basementParking: 0 }).ok).toBe(true);\n  });\n\n  const cases: [string, unknown, string][] = [\n    [&#x27;not an object&#x27;, [1, 2], &#x27;not a JSON object&#x27;],\n    [&#x27;wrong format&#x27;, { ...valid(), format: &#x27;geojson&#x27; }, &#x27;format: expected \&quot;bkk-design\&quot;&#x27;],\n    [&#x27;wrong version&#x27;, { ...valid(), version: 2 }, &#x27;version: expected 1&#x27;],\n    [&#x27;no bands&#x27;, { ...valid(), bands: [] }, &#x27;need at least one band&#x27;],\n    [&#x27;missing name&#x27;, { ...valid(), name: &#x27;&#x27; }, &#x27;name: expected a non-empty string&#x27;],\n    [&#x27;unknown crs&#x27;, { ...valid(), crs: &#x27;EPSG:3857&#x27; }, &#x27;crs: expected one of&#x27;],\n    [&#x27;local without anchor&#x27;, { ...valid(), anchor: null }, &#x27;anchor: required when crs is \&quot;local\&quot;&#x27;],\n    [&#x27;anchor with a geographic crs&#x27;, { ...valid(), crs: &#x27;EPSG:4326&#x27;, plot: null, bands: [band(&#x27;A&#x27;, rect(100.579, 13.728, 100.5791, 13.7281))] }, &#x27;anchor: must be null&#x27;],\n    [&#x27;metres labelled EPSG:4326&#x27;, { ...valid(), crs: &#x27;EPSG:4326&#x27;, anchor: null, plot: rect(0, 0, 400, 300) }, &#x27;not [lng, lat] in degrees&#x27;],\n    [&#x27;drawing metres labelled UTM&#x27;, { ...valid(), crs: &#x27;EPSG:32647&#x27;, anchor: null }, &#x27;not a UTM 47N&#x27;],\n    [&#x27;unknown building use&#x27;, { ...valid(), use: &#x27;castle&#x27; }, &#x27;use: expected one of condo&#x27;],\n    [&#x27;unit size too small&#x27;, { ...valid(), unitSize: 5 }, &#x27;unitSize: expected 10–1000&#x27;],\n    [&#x27;unit size too big&#x27;, { ...valid(), unitSize: 1001 }, &#x27;unitSize&#x27;],\n    [&#x27;negative basement stalls&#x27;, { ...valid(), basementParking: -1 }, &#x27;basementParking&#x27;],\n    [&#x27;fractional basement stalls&#x27;, { ...valid(), basementParking: 2.5 }, &#x27;basementParking&#x27;],\n    [&#x27;basementParking text&#x27;, { ...valid(), basementParking: &#x27;lots&#x27; }, &#x27;basementParking&#x27;],\n    [&#x27;unknown band use&#x27;, withBand(1, { use: &#x27;garage&#x27; }), &#x27;bands[1] \&quot;Tower\&quot;: use: expected one of residential, parking, retail&#x27;],\n    [&#x27;band without name&#x27;, withBand(1, { name: undefined }), &#x27;bands[1]: name&#x27;],\n    [&#x27;negative z0&#x27;, withBand(0, { z0: -1 }), &#x27;bands[0] \&quot;Podium\&quot;: z0&#x27;],\n    [&#x27;zero floors&#x27;, withBand(0, { floors: 0 }), &#x27;bands[0] \&quot;Podium\&quot;: floors: expected a whole number 1–150&#x27;],\n    [&#x27;151 floors&#x27;, withBand(1, { floors: 151 }), &#x27;bands[1] \&quot;Tower\&quot;: floors&#x27;],\n    [&#x27;fractional floors&#x27;, withBand(0, { floors: 2.5 }), &#x27;floors: expected a whole number&#x27;],\n    [&#x27;floor height too low&#x27;, withBand(0, { floorHeight: 2.3 }), &#x27;floorHeight: expected 2.4–8 m&#x27;],\n    [&#x27;floor height too high&#x27;, withBand(0, { floorHeight: 8.1 }), &#x27;floorHeight&#x27;],\n    [&#x27;bad point&#x27;, withBand(1, { outline: [[5, 5], [25, &#x27;x&#x27;], [25, 25], [5, 25]] }), &#x27;bands[1] \&quot;Tower\&quot;: outline[1]: expected [x, y]&#x27;],\n    [&#x27;three-number point&#x27;, withBand(1, { outline: [[5, 5, 0], [25, 5], [25, 25]] }), &#x27;outline[0]&#x27;],\n    [&#x27;two points&#x27;, withBand(0, { outline: [[0, 0], [10, 0]] }), &#x27;bands[0] \&quot;Podium\&quot;: outline: needs at least 3 distinct points, got 2&#x27;],\n    [&#x27;only 2 distinct points&#x27;, withBand(0, { outline: [[0, 0], [0, 0], [10, 0], [0, 0]] }), &#x27;needs at least 3 distinct points&#x27;],\n    [&#x27;collinear points&#x27;, withBand(0, { outline: [[0, 0], [10, 0], [20, 0]] }), &#x27;encloses no area&#x27;],\n    [&#x27;bow tie&#x27;, withBand(1, { outline: [[5, 5], [25, 25], [25, 5], [5, 25]] }), &#x27;bands[1] \&quot;Tower\&quot;: outline: edges 0→1 and 2→3 cross each other&#x27;],\n    [&#x27;too many vertices&#x27;, withBand(0, { outline: Array.from({ length: 121 }, (_, i) =&gt; [20 + 10 * Math.cos((i / 121) * 2 * Math.PI), 15 + 10 * Math.sin((i / 121) * 2 * Math.PI)]) }), &#x27;121 points; the limit is 120&#x27;],\n    [&#x27;hole outside the outline&#x27;, withBand(0, { holes: [rect(30, 10, 50, 20)] }), &#x27;bands[0] \&quot;Podium\&quot;: holes[0]: reaches outside the outline&#x27;],\n    [&#x27;overlapping holes&#x27;, withBand(0, { holes: [rect(2, 2, 10, 10), rect(8, 8, 12, 12)] }), &#x27;holes[1]: overlaps holes[0]&#x27;],\n    [&#x27;self-crossing plot&#x27;, { ...valid(), plot: [[0, 0], [10, 10], [10, 0], [0, 10]] }, &#x27;plot: edges&#x27;],\n    [&#x27;too many floors in total&#x27;, bandsOnly(band(&#x27;Low&#x27;, rect(0, 0, 10, 10), 0, 150), band(&#x27;High&#x27;, rect(0, 0, 10, 10), 450, 60)), &#x27;210 floors in total; the limit is 200&#x27;],\n  ];\n  it.each(cases)(&#x27;rejects %s&#x27;, (_, json, msg) =&gt; {\n    const errs = errorsOf(json);\n    expect(errs.length).toBeGreaterThan(0);\n    expect(errs.join(&#x27;\\n&#x27;)).toContain(msg);\n  });\n});\n\ndescribe(&#x27;3D overlap between bands&#x27;, () =&gt; {\n  const sq = rect(0, 0, 20, 20);\n  it(&#x27;rejects overlapping outlines at the same height, naming both bands&#x27;, () =&gt; {\n    const errs = errorsOf(bandsOnly(band(&#x27;A&#x27;, sq), band(&#x27;B&#x27;, rect(10, 10, 30, 30))));\n    expect(errs).toHaveLength(1);\n    expect(errs[0]).toContain(&#x27;bands[0] \&quot;A\&quot;&#x27;);\n    expect(errs[0]).toContain(&#x27;bands[1] \&quot;B\&quot;&#x27;);\n    expect(errs[0]).toContain(&#x27;overlap&#x27;);\n  });\n  it(&#x27;rejects partially overlapping z ranges&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;A&#x27;, sq, 0, 4), band(&#x27;B&#x27;, sq, 10, 4)))[0]).toContain(&#x27;z 10.00–12.00 m&#x27;);\n  });\n  it(&#x27;rejects a band inside another (no edges cross)&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;Big&#x27;, sq), band(&#x27;Small&#x27;, rect(5, 5, 10, 10))))).toHaveLength(1);\n  });\n  it(&#x27;rejects a plus-sign crossing (no vertex inside the other)&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;H&#x27;, rect(0, 8, 20, 12)), band(&#x27;V&#x27;, rect(8, 0, 12, 20))))).toHaveLength(1);\n  });\n  it(&#x27;rejects identical outlines&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;A&#x27;, sq), band(&#x27;B&#x27;, [...sq].reverse())))).toHaveLength(1);\n  });\n  it(&#x27;allows stacked bands with overlapping outlines and touching z ranges&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;Base&#x27;, sq, 0, 3), { ...band(&#x27;Top&#x27;, sq, 9.3, 5), floorHeight: 3.1 }, band(&#x27;Roof&#x27;, sq, 24.8, 1)))).toEqual([]);\n    expect(errorsOf(bandsOnly({ ...band(&#x27;Base&#x27;, sq, 0, 3), floorHeight: 3.1 }, band(&#x27;Top&#x27;, sq, 9.3, 5)))).toEqual([]);\n  });\n  it(&#x27;allows a gap between bands (stilts)&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;Base&#x27;, sq, 0, 1), band(&#x27;Top&#x27;, sq, 10, 5)))).toEqual([]);\n  });\n  it(&#x27;allows outlines that only touch along an edge or at a corner&#x27;, () =&gt; {\n    expect(errorsOf(bandsOnly(band(&#x27;A&#x27;, sq), band(&#x27;B&#x27;, rect(20, 0, 40, 20)), band(&#x27;C&#x27;, rect(20, 20, 30, 30))))).toEqual([]);\n    expect(errorsOf(bandsOnly(band(&#x27;A&#x27;, sq), band(&#x27;B&#x27;, rect(20, 5, 30, 10))))).toEqual([]);\n  });\n  it(&#x27;allows a band in the notch of an L (bounding boxes overlap)&#x27;, () =&gt; {\n    const L: P[] = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]];\n    expect(errorsOf(bandsOnly(band(&#x27;L&#x27;, L), band(&#x27;Notch&#x27;, rect(10, 10, 20, 20))))).toEqual([]);\n    expect(errorsOf(bandsOnly(band(&#x27;L&#x27;, L), band(&#x27;Notch&#x27;, rect(9, 10, 20, 20))))).toHaveLength(1);\n  });\n  it(&#x27;allows a band inside another band\\&#x27;s courtyard&#x27;, () =&gt; {\n    const ring = band(&#x27;Ring&#x27;, rect(0, 0, 30, 30), 0, 4, { holes: [rect(10, 10, 20, 20)] });\n    expect(errorsOf(bandsOnly(ring, band(&#x27;Pavilion&#x27;, rect(12, 12, 18, 18))))).toEqual([]);\n    expect(errorsOf(bandsOnly(ring, band(&#x27;Too big&#x27;, rect(8, 12, 18, 18))))).toHaveLength(1);\n  });\n  it(&#x27;works in lng/lat&#x27;, () =&gt; {\n    const a = rect(100.579, 13.728, 100.5792, 13.7282), b = rect(100.5792, 13.728, 100.5794, 13.7282), c = rect(100.5791, 13.728, 100.5793, 13.7282);\n    const geo = (...bands: Record&lt;string, unknown&gt;[]) =&gt; ({ ...valid(), crs: &#x27;EPSG:4326&#x27;, anchor: null, plot: null, bands });\n    expect(errorsOf(geo(band(&#x27;A&#x27;, a), band(&#x27;B&#x27;, b)))).toEqual([]);\n    expect(errorsOf(geo(band(&#x27;A&#x27;, a), band(&#x27;C&#x27;, c)))).toHaveLength(1);\n  });\n});\n\ndescribe(&#x27;polygonsOverlap&#x27;, () =&gt; {\n  it(&#x27;handles concave shapes&#x27;, () =&gt; {\n    const U: P[] = [[0, 0], [30, 0], [30, 30], [20, 30], [20, 10], [10, 10], [10, 30], [0, 30]];\n    expect(polygonsOverlap([U], [rect(11, 11, 19, 40)])).toBe(false);\n    expect(polygonsOverlap([U], [rect(5, 11, 19, 40)])).toBe(true);\n  });\n});\n\ndescribe(&#x27;designFileName&#x27;, () =&gt; {\n  it(&#x27;slugifies the name&#x27;, () =&gt; {\n    expect(designFileName(&#x27;Twin bars, 7 storeys&#x27;)).toBe(&#x27;twin-bars-7-storeys.bkk-design.json&#x27;);\n    expect(designFileName(&#x27;  ---  &#x27;)).toBe(&#x27;design.bkk-design.json&#x27;);\n    expect(designFileName(&#x27;อาคาร A&#x27;)).toBe(&#x27;อาคาร-a.bkk-design.json&#x27;);\n  });\n});\n&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Write</b></summary><pre>{
+ &quot;file_path&quot;: &quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.test.ts&quot;,
+ &quot;content&quot;: &quot;import { describe, expect, it } from &#x27;vitest&#x27;;\nimport { LocalFrame, type Vec2 } from &#x27;../geo/projection&#x27;;\nimport { signedArea } from &#x27;../geo/polygon&#x27;;\nimport { fromLocalBands, lngLatToUtm47, toLocalBands } from &#x27;./convert&#x27;;\nimport { validateDesignFile, type BandSpec, type DesignFile } from &#x27;./format&#x27;;\n\nconst frame = new LocalFrame([100.5785, 13.7242]); // the app&#x27;s ORIGIN\nconst rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] =&gt; [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];\nconst near = (a: Vec2[], b: Vec2[], tol = 0.01) =&gt; {\n  expect(a).toHaveLength(b.length);\n  a.forEach((p, i) =&gt; expect(Math.hypot(p[0] - b[i][0], p[1] - b[i][1])).toBeLessThan(tol));\n};\n\n// Near the default plot (Soi Thong Lo 5), ≈ 470 m north and 90 m east of the frame origin.\nconst bands: BandSpec[] = [\n  { name: &#x27;Podium&#x27;, outline: rect(80, 440, 120, 480), holes: [rect(95, 455, 105, 465)], z0: 0, floors: 4, floorHeight: 3, use: &#x27;parking&#x27; },\n  { name: &#x27;Tower&#x27;, outline: rect(85, 445, 110, 470), z0: 12, floors: 20, floorHeight: 3.1, use: &#x27;residential&#x27; },\n];\nconst plot = rect(75, 435, 125, 485);\nconst meta = { name: &#x27;Round trip&#x27;, source: &#x27;editor&#x27;, use: &#x27;condo&#x27; as const, unitSize: 45, basementParking: &#x27;auto&#x27; as const };\n\n/** Re-express a 4326 file&#x27;s coordinates in another crs. */\nconst reproject = (f: DesignFile, crs: DesignFile[&#x27;crs&#x27;], map: (p: Vec2) =&gt; Vec2): DesignFile =&gt; ({\n  ...f, crs,\n  plot: f.plot &amp;&amp; f.plot.map(map),\n  bands: f.bands.map((b) =&gt; ({ ...b, outline: b.outline.map(map), holes: b.holes?.map((h) =&gt; h.map(map)) })),\n});\n\ndescribe(&#x27;fromLocalBands&#x27;, () =&gt; {\n  const file = fromLocalBands(bands, plot, frame, meta);\n  it(&#x27;writes a valid EPSG:4326 file with 7-decimal lng/lat and the plot&#x27;, () =&gt; {\n    expect(file.crs).toBe(&#x27;EPSG:4326&#x27;);\n    expect(file.anchor).toBeNull();\n    expect(file.use).toBe(&#x27;condo&#x27;);\n    expect(file.plot).toHaveLength(4);\n    for (const [lng, lat] of file.bands[0].outline) {\n      expect(lng).toBeCloseTo(100.579, 2);\n      expect(lat).toBeCloseTo(13.7285, 2);\n      expect(Math.round(lng * 1e7) / 1e7).toBe(lng);\n    }\n    expect(validateDesignFile(JSON.parse(JSON.stringify(file)))).toMatchObject({ ok: true });\n  });\n  it(&#x27;omits empty holes&#x27;, () =&gt; {\n    expect(file.bands[1].holes).toBeUndefined();\n    expect(file.bands[0].holes).toHaveLength(1);\n  });\n});\n\ndescribe(&#x27;round trips (within 1 cm)&#x27;, () =&gt; {\n  const file = fromLocalBands(bands, plot, frame, meta);\n  const check = (f: DesignFile) =&gt; {\n    const back = toLocalBands(f, frame);\n    near(back.plot!, plot);\n    back.bands.forEach((b, i) =&gt; {\n      near(b.outline, bands[i].outline);\n      (bands[i].holes ?? []).forEach((h, k) =&gt; near(b.holes![k], h));\n      expect(b.z0).toBe(bands[i].z0);\n      expect(b.floors).toBe(bands[i].floors);\n    });\n  };\n  it(&#x27;local → EPSG:4326 → local&#x27;, () =&gt; check(file));\n  it(&#x27;local → EPSG:32647 (UTM 47N, WGS 84) → local&#x27;, () =&gt; {\n    const f = reproject(file, &#x27;EPSG:32647&#x27;, (p) =&gt; lngLatToUtm47(p, &#x27;WGS84&#x27;));\n    expect(f.bands[0].outline[0][0]).toBeGreaterThan(600_000);\n    expect(validateDesignFile(f).ok).toBe(true);\n    check(f);\n  });\n  it(&#x27;local → EPSG:24047 (UTM 47N, Indian 1975) → local&#x27;, () =&gt; {\n    const f = reproject(file, &#x27;EPSG:24047&#x27;, (p) =&gt; lngLatToUtm47(p, &#x27;Indian1975&#x27;));\n    const w = lngLatToUtm47(file.bands[0].outline[0], &#x27;WGS84&#x27;), i = f.bands[0].outline[0];\n    expect(Math.hypot(w[0] - i[0], w[1] - i[1])).toBeGreaterThan(100); // the datums really differ\n    expect(validateDesignFile(f).ok).toBe(true);\n    check(f);\n  });\n});\n\ndescribe(&#x27;local crs&#x27;, () =&gt; {\n  const anchorAt = (x: number, y: number, rotationDeg: number) =&gt; { const [lng, lat] = frame.toLngLat([x, y]); return { lng, lat, rotationDeg }; };\n  const localFile = (rotationDeg: number, outline: Vec2[]): DesignFile =&gt; ({\n    format: &#x27;bkk-design&#x27;, version: 1, name: &#x27;Drawing&#x27;, source: &#x27;import:dxf&#x27;, crs: &#x27;local&#x27;, anchor: anchorAt(50, 60, rotationDeg),\n    plot: null, basementParking: &#x27;auto&#x27;, bands: [{ name: &#x27;A&#x27;, outline, z0: 0, floors: 2, floorHeight: 3, use: &#x27;residential&#x27; }],\n  });\n  it(&#x27;places the drawing origin at the anchor&#x27;, () =&gt; {\n    near(toLocalBands(localFile(0, [[0, 0], [10, 0], [10, 5]]), frame).bands[0].outline, [[50, 60], [60, 60], [60, 65]]);\n  });\n  it(&#x27;rotation 90° turns +x north&#x27;, () =&gt; {\n    near(toLocalBands(localFile(90, [[0, 0], [10, 0], [10, 5]]), frame).bands[0].outline, [[50, 60], [50, 70], [45, 70]]);\n  });\n  it(&#x27;keeps ring orientation and drops a closing duplicate&#x27;, () =&gt; {\n    const cw: Vec2[] = [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]];\n    const out = toLocalBands(localFile(30, cw), frame).bands[0].outline;\n    expect(out).toHaveLength(4);\n    expect(signedArea(out)).toBeLessThan(0);\n    expect(signedArea(out)).toBeCloseTo(-100, 1);\n  });\n});\n&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Write</summary><pre>File created successfully at: /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.test.ts (file state is current in your context — no need to Read it back)</pre></details><details><summary>12-05 09:06 UTC · result of Write</summary><pre>File created successfully at: /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.test.ts (file state is current in your context — no need to Read it back)</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; npx vitest run src/design 2&gt;&amp;1 | tail -60&quot;,
+ &quot;description&quot;: &quot;Run design tests&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Bash</summary><pre> RUN  v5.1.2 /Users/abcom/Desktop/studies/hiring/general_machines/app
+
+ ❯ src/design/format.test.ts (51 tests | 1 failed) 13ms
+   ❯ validateDesignFile (38)
+     × rejects metres labelled EPSG:4326 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/design/format.test.ts &gt; validateDesignFile &gt; rejects metres labelled EPSG:4326
+AssertionError: expected 0 to be greater than 0
+ ❯ src/design/format.test.ts:83:25
+     81|   it.each(cases)(&#x27;rejects %s&#x27;, (_, json, msg) =&gt; {
+     82|     const errs = errorsOf(json);
+     83|     expect(errs.length).toBeGreaterThan(0);
+       |                         ^
+     84|     expect(errs.join(&#x27;\n&#x27;)).toContain(msg);
+     85|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 58 passed (59)
+   Start at  14:36:32
+   Duration  163ms (transform 58%, import 19%, tests 18%, worker 4%)</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; python3 - &lt;&lt;&#x27;EOF&#x27;\np=&#x27;src/design/format.ts&#x27;\ns=open(p).read()\nold_start=s.index(\&quot;  if (crs === &#x27;EPSG:4326&#x27;) {\\n    const r = [\&quot;)\nold_end=s.index(\&quot;  if (errors.some((e) =&gt; e.startsWith(&#x27;crs is&#x27;))) return { ok: false, errors };\&quot;)\nnew=&#x27;&#x27;&#x27;  // Catch a wrong crs label up front: otherwise every geometry error that follows would be misleading.\n  const pairs: Vec2[] = [];\n  const collect = (r: unknown) =&gt; { if (Array.isArray(r)) for (const p of r) if (Array.isArray(p) &amp;&amp; isNum(p[0]) &amp;&amp; isNum(p[1])) pairs.push([p[0], p[1]]); };\n  collect(j.plot);\n  bandsIn?.forEach((b) =&gt; { if (isObj(b)) { collect(b.outline); if (Array.isArray(b.holes)) b.holes.forEach(collect); } });\n  const off = crs === &#x27;EPSG:4326&#x27; ? pairs.find((p) =&gt; Math.abs(p[0]) &gt; 180 || Math.abs(p[1]) &gt; 90)\n    : crs === &#x27;EPSG:32647&#x27; || crs === &#x27;EPSG:24047&#x27; ? pairs.find((p) =&gt; p[0] &lt; 100_000 || p[0] &gt; 900_000 || p[1] &lt; 0 || p[1] &gt; 10_000_000)\n    : undefined;\n  if (off) return { ok: false, errors: [crs === &#x27;EPSG:4326&#x27;\n    ? `crs is EPSG:4326 but ${fmt(off)} is not [lng, lat] in degrees; set crs to EPSG:32647, EPSG:24047 or local`\n    : `crs is ${crs} but ${fmt(off)} is not a UTM 47N [easting, northing]; use \&quot;local\&quot; with an anchor for drawing coordinates`] };\n&#x27;&#x27;&#x27;\ns=s[:old_start]+new+s[old_end+len(\&quot;  if (errors.some((e) =&gt; e.startsWith(&#x27;crs is&#x27;))) return { ok: false, errors };\\n\&quot;):]\nopen(p,&#x27;w&#x27;).write(s)\nEOF\ngrep -n \&quot;crs is\\|const off\&quot; src/design/format.ts; npx vitest run src/design 2&gt;&amp;1 | tail -6; npx tsc -b 2&gt;&amp;1 | head -30&quot;,
+ &quot;description&quot;: &quot;Check all points for crs plausibility; rerun tests and tsc&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Bash</summary><pre>162:    if (!isObj(a)) errors.push(&#x27;anchor: required when crs is &quot;local&quot;: { &quot;lng&quot;: …, &quot;lat&quot;: …, &quot;rotationDeg&quot;: … }&#x27;);
+167:    errors.push(`anchor: must be null unless crs is &quot;local&quot; (crs is &quot;${crs}&quot;)`);
+190:  const off = crs === &#x27;EPSG:4326&#x27; ? pairs.find((p) =&gt; Math.abs(p[0]) &gt; 180 || Math.abs(p[1]) &gt; 90)
+194:    ? `crs is EPSG:4326 but ${fmt(off)} is not [lng, lat] in degrees; set crs to EPSG:32647, EPSG:24047 or local`
+195:    : `crs is ${crs} but ${fmt(off)} is not a UTM 47N [easting, northing]; use &quot;local&quot; with an anchor for drawing coordinates`] };
+
+ Test Files  2 passed (2)
+      Tests  59 passed (59)
+   Start at  14:36:41
+   Duration  141ms (transform 51%, tests 22%, import 22%, worker 5%)</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; S=/private/tmp/claude-501/s/048628921656/scratchpad; mkdir -p $S; cat &gt; $S/tsconfig.json &lt;&lt;EOF\n{ \&quot;extends\&quot;: \&quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/tsconfig.app.json\&quot;,\n  \&quot;compilerOptions\&quot;: { \&quot;noEmit\&quot;: true, \&quot;tsBuildInfoFile\&quot;: null, \&quot;incremental\&quot;: false, \&quot;typeRoots\&quot;: [\&quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/node_modules/@types\&quot;] },\n  \&quot;include\&quot;: [\&quot;/Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/*.ts\&quot;], \&quot;exclude\&quot;: [] }\nEOF\nnpx tsc -p $S/tsconfig.json 2&gt;&amp;1 | head -20; grep -n \&quot;strict\&quot; tsconfig.app.json tsconfig.json&quot;,
+ &quot;description&quot;: &quot;Typecheck design files including tests&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Bash</summary><pre>error TS2688: Cannot find type definition file for &#x27;vite/client&#x27;.
+  The file is in the program because:
+    Entry point of type library &#x27;vite/client&#x27; specified in compilerOptions</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; S=/private/tmp/claude-501/s/048628921656/scratchpad; sed -i &#x27;&#x27; &#x27;s#\&quot;typeRoots\&quot;: \\[[^]]*\\]#\&quot;types\&quot;: []#&#x27; $S/tsconfig.json; npx tsc -p $S/tsconfig.json 2&gt;&amp;1 | head -20; echo done&quot;,
+ &quot;description&quot;: &quot;Typecheck design files with no ambient types&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Bash</summary><pre>done</pre></details><details><summary>12-05 09:06 UTC · tool call: <b>Bash</b></summary><pre>{
+ &quot;command&quot;: &quot;cd /Users/abcom/Desktop/studies/hiring/general_machines/app; sed -n 178,200p src/design/format.ts; git status --short .&quot;,
+ &quot;description&quot;: &quot;Review edited region and status&quot;
+}</pre></details><details><summary>12-05 09:06 UTC · result of Bash</summary><pre>  if (bp !== &#x27;auto&#x27; &amp;&amp; !(isNum(bp) &amp;&amp; Number.isInteger(bp) &amp;&amp; bp &gt;= 0)) errors.push(`basementParking: expected &quot;auto&quot; or a whole number of stalls ≥ 0, got ${fmt(bp)}`);
+
+  // Geometry tolerances are in metres; pick a reference point near the drawing for the metric map.
+  const firstPt = (v: unknown): Vec2 | null =&gt; (Array.isArray(v) &amp;&amp; Array.isArray(v[0]) &amp;&amp; isNum(v[0][0]) &amp;&amp; isNum(v[0][1]) ? [v[0][0], v[0][1]] : null);
+  const bandsIn = Array.isArray(j.bands) ? j.bands : null;
+  const ref = (bandsIn &amp;&amp; isObj(bandsIn[0]) &amp;&amp; firstPt(bandsIn[0].outline)) || firstPt(j.plot) || [0, 0];
+  const toM = metricMap(crs, ref);
+  // Catch a wrong crs label up front: otherwise every geometry error that follows would be misleading.
+  const pairs: Vec2[] = [];
+  const collect = (r: unknown) =&gt; { if (Array.isArray(r)) for (const p of r) if (Array.isArray(p) &amp;&amp; isNum(p[0]) &amp;&amp; isNum(p[1])) pairs.push([p[0], p[1]]); };
+  collect(j.plot);
+  bandsIn?.forEach((b) =&gt; { if (isObj(b)) { collect(b.outline); if (Array.isArray(b.holes)) b.holes.forEach(collect); } });
+  const off = crs === &#x27;EPSG:4326&#x27; ? pairs.find((p) =&gt; Math.abs(p[0]) &gt; 180 || Math.abs(p[1]) &gt; 90)
+    : crs === &#x27;EPSG:32647&#x27; || crs === &#x27;EPSG:24047&#x27; ? pairs.find((p) =&gt; p[0] &lt; 100_000 || p[0] &gt; 900_000 || p[1] &lt; 0 || p[1] &gt; 10_000_000)
+    : undefined;
+  if (off) return { ok: false, errors: [crs === &#x27;EPSG:4326&#x27;
+    ? `crs is EPSG:4326 but ${fmt(off)} is not [lng, lat] in degrees; set crs to EPSG:32647, EPSG:24047 or local`
+    : `crs is ${crs} but ${fmt(off)} is not a UTM 47N [easting, northing]; use &quot;local&quot; with an anchor for drawing coordinates`] };
+
+  let plot: DesignFile[&#x27;plot&#x27;] = null;
+  if (j.plot !== undefined &amp;&amp; j.plot !== null) {
+    const r = readRing(j.plot, &#x27;plot&#x27;, errors);
+    if (r &amp;&amp; checkRing(r, &#x27;plot&#x27;, toM, errors)) plot = r.pts;
+ M src/engine/designs.ts
+ M src/engine/golden.test.ts
+ M src/engine/verdict.ts
+ M src/ui/Panel.tsx
+?? src/design/
+?? src/engine/check.ts
+?? src/engine/shapes.ts</pre></details><details><summary>12-05 09:07 UTC · tool call: <b>SubagentHandback</b></summary><pre>{
+ &quot;message&quot;: &quot;The design file format, its validator and the coordinate conversion are in place, with tests. `npx vitest run src/design` passes all 59 tests (51 in format.test.ts, 8 in convert.test.ts). `npx tsc -b` reports no errors. tsconfig.app.json leaves out the test files, so I also type-checked all four files in a scratch config, and that is clean too. I created only the four files under `app/src/design/`, touched nothing else, and committed nothing.\n\n**Files**\n- /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.ts\n- /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.ts\n- /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/format.test.ts\n- /Users/abcom/Desktop/studies/hiring/general_machines/app/src/design/convert.test.ts\n\n**format.ts**\n- `export const DESIGN_FORMAT = &#x27;bkk-design&#x27;`\n- `export const DESIGN_CRS` (the four values) and `export type DesignCrs`\n- `export const BAND_USES` and `export type BandUse = &#x27;residential&#x27; | &#x27;parking&#x27; | &#x27;retail&#x27;`\n- `export const LIMITS`: max 120 vertices (reuses `MAX_VERTICES` from importPlot), 150 floors per band, 200 floors in total, floor height 2.4–8, unit size 10–1000\n- `export interface BandSpec` and `export interface DesignFile`, exactly as you specified\n- `export type ValidateResult = { ok: true; file: DesignFile } | { ok: false; errors: string[] }`\n- `export function validateDesignFile(json: unknown): ValidateResult`\n- `export function designFileName(name: string): string`, e.g. `&#x27;Twin bars, 7 storeys&#x27;` gives `twin-bars-7-storeys.bkk-design.json`. Thai letters are kept and an empty slug becomes `design`.\n- Two extra exports for the editor and checker to reuse:\n  - `polygonsOverlap(a: Vec2[][], b: Vec2[][]): boolean` takes polygons as `[outer, ...holes]`.\n  - `someFace(rings, inside)` is the general helper behind it.\n\n**convert.ts**\n- `toLocalBands(file: DesignFile, frame: LocalFrame): { bands: BandSpec[]; plot: Vec2[] | null }`\n- `fromLocalBands(bands: BandSpec[], plot: Vec2[] | null, frame: LocalFrame, meta: DesignMeta): DesignFile`\n  - `DesignMeta = { name; source; use?; unitSize?; basementParking?; notes? }`, and `basementParking` defaults to `&#x27;auto&#x27;`.\n  - It writes EPSG:4326 with 7 decimals and `anchor: null`, and drops empty `holes`.\n- Two extra exports:\n  - `lngLatOf(file): (p: Vec2) =&gt; LngLat` turns a point in any of the file&#x27;s coordinate systems into lng/lat. Useful when the plot has to go to `setPlot` as LngLat.\n  - `lngLatToUtm47(lngLat, datum = &#x27;WGS84&#x27;): Vec2` is the inverse of `utm47ToLngLat`. `geo/utm.ts` had no lng/lat to Indian 1975 conversion, so this one iterates to find it. It is needed for the round-trip tests and will be useful for a UTM export or the CLI.\n\n**How errors read**\n- Bands are named as `bands[1] \&quot;Tower\&quot;: …`, and points use 0-based indexes into the original JSON array, e.g. `outline[1]` or `edges 0→1 and 2→3 cross each other`.\n- A 3D overlap gives one error naming both bands and the shared z range, e.g. `bands[0] \&quot;A\&quot; and bands[1] \&quot;B\&quot; overlap: both occupy z 10.00–12.00 m …`.\n\n**Where I interpreted the spec**\n1. **Missing `basementParking` is treated as `\&quot;auto\&quot;`.** Missing `plot` is treated as null, missing `holes` as none, and a missing `anchor.rotationDeg` as 0.\n2. **\&quot;Anchor required iff crs = local\&quot; is enforced both ways.** A non-null anchor with any other crs is an error.\n3. **Points must be exactly `[x, y]`.** A point with a third value such as z is rejected.\n4. **Cleaning goes slightly beyond the brief.** Besides dropping the closing duplicate, the validator drops back-to-back repeated points, as `validatePlot` does. The returned `file` is this cleaned copy.\n5. **Geometry is tested in approximate metres.** Points in lng/lat are scaled to metres around the first point before testing; the scaling doesn&#x27;t change which edges cross or overlap. Self-intersection uses `segmentsIntersect` from `geo/polygon.ts` (the same test `isSelfIntersecting` uses), reimplemented so the error can say which edges cross.\n6. **Checks I added that the spec doesn&#x27;t list:**\n   - A ring with less than 0.01 m² of area (points in a line) is rejected.\n   - A hole must lie inside its outline, and holes may not overlap each other.\n   - Coordinates that don&#x27;t fit the declared crs are rejected up front with a single error. Examples are metres labelled EPSG:4326, or values outside UTM range labelled 32647/24047.\n   - There is no Bangkok-bounds check; that belongs to import.\n7. **How the overlap test works.** It is exact for concave shapes and shapes with holes. Each edge is split where the other rings cross or touch it, and a point just either side of each piece&#x27;s midpoint (1e-5 m off) is tested for being inside both polygons. So a band sitting in another band&#x27;s courtyard, or in the notch of an L, is allowed. Shared edges and corners don&#x27;t count as overlap.\n8. **Z ranges are half-open with a 1e-6 m tolerance.** A band starting at exactly z0 + floors × floorHeight of the band below (e.g. 3 × 3.1 = 9.3) counts as stacked, not overlapping.\n9. **The rotated \&quot;local\&quot; crs uses a frame at the anchor.** Drawing metres are rotated counter-clockwise by `rotationDeg` and placed using a frame centred on the anchor, then converted into the app frame. Drawing metres stay true at the anchor, which can sit away from the app origin.\n10. **`toLocalBands` copies everything except coordinates unchanged.** It does no validation, so callers validate first. It throws if crs is local and there is no anchor.\n\n**What the tests cover**\n- Each invalid case (35 of them) is checked for a specific message substring.\n- The valid two-band podium + tower file is accepted.\n- Overlap:\n  - rejected: same-z overlap, partial z overlap, one band inside another, a plus-shaped crossing, identical outlines;\n  - allowed: stacked bands, gaps, touching edges and corners, the L-notch, a courtyard band.\n- The overlap checks also pass in lng/lat.\n- Round trips local → EPSG:4326, 32647 and 24047 → local stay within 1 cm. The 24047 test also confirms the two datums give positions more than 100 m apart.\n- Local crs: anchor placement, rotation 90° puts +x north, ring orientation is kept, and the closing duplicate is stripped.&quot;
+}</pre></details><details><summary>12-05 09:07 UTC · result of SubagentHandback</summary><pre>{&quot;success&quot;:true,&quot;message&quot;:&quot;Report delivered to your caller.&quot;}</pre></details></body></html>
