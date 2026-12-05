@@ -78,7 +78,7 @@ async function launch(flags) {
 const panelText = `(document.querySelector('.panel')?.textContent ?? '')`;
 const strip = `[...document.querySelectorAll('.design-strip .ds')].map(b => b.className + ' | ' + b.textContent).join(' || ')`;
 // the high-rise starter's card (B): its numbers depend on the road width
-const cardB = `([...document.querySelectorAll('.design-strip .ds')].find(b => b.querySelector('b')?.textContent === 'B')?.textContent ?? '')`;
+const cardB = `([...document.querySelectorAll('.design-strip .ds')].find(b => b.querySelector('b')?.textContent === 'Tower on podium')?.textContent ?? '')`;
 const statusOk = `(() => { const ds = [...document.querySelectorAll('.design-strip .ds')]; return ds.length >= 1 && ds.every(b => /\\b(pass|conditional|fail)\\b/.test(b.className)); })()`;
 
 try {

@@ -175,10 +175,15 @@ aside.panel > header { padding-right: 36px; }
   .tour-end { padding-bottom: 8px; }
   .tour-end-card { background: rgba(255,255,255,.97); }
   .welcome-card h1 { font-size: 25px; }
-  .tour-bar { left: 8px; right: 8px; bottom: 8px; }
-  .tour-main { flex-wrap: wrap; }
-  .tour-caption { font-size: 14px; flex-basis: calc(100% - 40px); }
+  /* compact: the bar sits over the panel, so keep it short and let the panel scroll clear of it */
+  .tour-bar { left: 6px; right: 6px; bottom: 6px; border-radius: 12px; }
+  .tour-main { flex-wrap: wrap; gap: 4px 8px; padding: 8px 10px 2px; min-height: 0; }
+  .tour-caption { font-size: 13px; line-height: 1.3; flex-basis: calc(100% - 36px); }
+  .tour-stat { font-size: 11px; padding: 3px 7px; margin-left: 28px; }
+  .tour-ctl { padding: 2px 8px 6px; gap: 4px; }
+  .tour-dots { margin: 0 4px; gap: 4px; }
   .tour-keys { display: none; }
+  body:has(.tour-bar) .panel { padding-bottom: 130px; }
   .tour-end { inset: 0; }
   .spot-tip { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; transform: none !important; }
   .ob-toast { left: 50%; }

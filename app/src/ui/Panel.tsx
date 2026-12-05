@@ -13,7 +13,7 @@ import type { AutoFrontage, FrontageCandidate, WidthEstimate, ZoneCheck } from '
 import { roadName } from '../data/site';
 import { zoneLabel } from '../data/zoneLabel';
 import type { ViewMode } from '../App';
-import type { LibEntry, Pinned } from '../design/library';
+import { VERDICT_WORDS, type LibEntry, type Pinned } from '../design/library';
 import { LibraryList, CompareDiff } from './Library';
 import { RuleChip, WithChips, useGuide } from './RuleGuide';
 import { CONFIDENCE_WORDS } from '../regulation/types';
@@ -108,10 +108,10 @@ function Section({ title, children, guide }: { title: string; children: ReactNod
 }
 
 function wTier(W: number): { text: string; cls: string } {
-  if (W < 10) return { text: 'W < 10 m: B1 = 6 m from centreline · HIGH-rise not allowed (H1)', cls: 'bad' };
-  if (W < 18) return { text: '10 ≤ W < 18 m: B1 = W/10 · HIGH allowed up to 30,000 m² (H1)', cls: 'ok' };
-  if (W <= 20) return { text: '18 ≤ W ≤ 20 m: B1 = W/10 · HIGH allowed, any GFA', cls: 'good' };
-  return { text: 'W > 20 m: B1 = 2 m · HIGH allowed, any GFA', cls: 'good' };
+  if (W < 10) return { text: 'Road under 10 m: build at least 6 m from the road centreline (B1). No high-rise (H1).', cls: 'bad' };
+  if (W < 18) return { text: 'Road 10–18 m: road setback W/10 (B1). High-rise allowed up to 30,000 m² of floor (H1).', cls: 'ok' };
+  if (W <= 20) return { text: 'Road 18–20 m: road setback W/10 (B1). High-rise allowed at any floor area (H1).', cls: 'good' };
+  return { text: 'Road over 20 m: road setback 2 m (B1). High-rise allowed at any floor area (H1).', cls: 'good' };
 }
 
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -146,7 +146,7 @@ export function Panel(p: Props) {
             </label>
           )}
         </div>
-        <div className="hint">{USES[o.use].summary}</div>
+        <div className="hint">{!p.zone || isY10 ? USES[o.use].summary : `Building-type rules are encoded for ${PROFILE.zone} only; ${p.zone.zone ? `this plot is in ${p.zone.zone}` : 'this plot is outside the zoning data'}.`}</div>
       </header>
       {p.loadError && <div className="warn">Data failed to load: {p.loadError}</div>}
       <DesignStrip a={p.pinned.low?.view ?? p.designA} b={p.pinned.high?.view ?? p.designB} selected={p.selected} onSelect={p.onSelect} />
@@ -179,15 +179,14 @@ export function Panel(p: Props) {
         {p.plotError && <div className="warn">{p.plotError}</div>}
         {p.outsideData && (
           <div className="warn">
-            This plot is outside the area with pre-loaded OSM buildings and roads (Thong Lo to Ekkamai). Nearby buildings, the
-            frontage road and its width will be missing or wrong. Re-run <code>scripts/fetch-osm.mjs</code> with a wider bbox to cover it.
+            This plot is outside the area where 3D buildings and roads are mapped (around Thong Lo and Ekkamai). Nearby buildings,
+            the frontage road and its width are missing here: enter the road width by hand.
           </div>
         )}
         {s && (
           <div className="kv">
             <span>Area</span><b>{m2(s.plotArea)}</b>
             <span>Perimeter</span><b>{s.perimeter.toFixed(1)} m · {s.ring.length} vertices</b>
-            <span>Engine</span><b>{s.ms.toFixed(1)} ms per rebuild</b>
           </div>
         )}
       </Section>
@@ -197,8 +196,8 @@ export function Panel(p: Props) {
           <>
             <div className={`zone ${isY10 ? 'good' : 'bad'}`}>{p.zone.zone ? zoneLabel(p.zone.zone, p.zone.category) : 'outside the zoning data'}</div>
             {!isY10 && <div className="warn">Rules only encoded for ย.10. The numbers below still use ย.10 rules.</div>}
-            {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). Using the zone at the centroid (G4).</div>}
-            <div className="hint">Point-in-polygon of the plot centroid. Zoning polygons: Kanesuan/KNS.MAP (unofficial, S2).</div>
+            {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). The zone at the plot's centre is used <RuleChip code="G4" />.</div>}
+            <div className="hint">Zone read at the plot's centre, from an unofficial digitisation of the 2013 plan (Kanesuan / KNS.MAP).</div>
           </>
         )}
       </Section>
@@ -365,9 +364,9 @@ function RegimeCard({ r, title }: { r: RegimeResult; title: string }) {
           <FragmentKV key={i} k="Footprint" v={m2(b.area)} />
         ))}
         <FragmentKV k="Envelope top" v={r.allowed && r.mesh ? `${r.topHeight.toFixed(1)} m${r.heightCap ? ` (slab cap ${r.heightCap} m)` : ''}` : '—'} />
-        <FragmentKV k="GFA cap" v={`${m2(l.gfaCap)} (${l.gfaCapBy})`} />
-        <FragmentKV k="Open space req." v={`${m2(l.openReq)} — ${l.openBinding} binds (B3 ${fmt(l.openReqB3)} vs Z3 ${fmt(l.openReqZ3)})`} />
-        <FragmentKV k="Coverage max" v={`${m2(l.coverageEffective)} — ${l.coverageBinding === 'geometry' ? 'setbacks bind' : `${l.coverageBinding} binds`}`} />
+        <span>Floor area cap</span><b>{m2(l.gfaCap)}, set by <RuleChip code={l.gfaCapBy} /></b>
+        <span>Open space required</span><b>{m2(l.openReq)}: the larger of the bylaw's {m2(l.openReqB3)} <RuleChip code="B3" /> and the plan's {m2(l.openReqZ3)} <RuleChip code="Z3" /></b>
+        <span>Largest footprint</span><b>{m2(l.coverageEffective)}, {l.coverageBinding === 'geometry' ? 'limited by the setbacks' : <>limited by the open space <RuleChip code={l.coverageBinding} /></>}</b>
       </div>
       <div className="hint">{l.gfaCapNote}</div>
     </div>
@@ -408,7 +407,7 @@ function RulesTable({ computed }: { computed: Record<string, string> }) {
   );
 }
 
-const VERDICT_TEXT = { pass: 'PASS', conditional: 'CONDITIONAL', fail: 'FAIL' } as const;
+const VERDICT_TEXT = VERDICT_WORDS;
 const stIcon = (st: CheckRow['status']) => (st === 'pass' ? '✓' : st === 'fail' ? '✗' : st === 'flag' ? '!' : 'i');
 
 /** Always-visible status of both designs, right under the header. */
@@ -418,8 +417,8 @@ function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: De
     <div className="design-strip" data-guide="designs">
       {[a, b].filter((x): x is DesignView => !!x).map(({ d, v }) => (
         <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : (d.id as DesignId))}>
-          <b>{d.id === 'A' || d.id === 'B' ? d.id : d.name}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
-          {v.generated ? <span>{d.floors.length} storeys · {d.slabHeight.toFixed(1)} m · FAR {d.stats.far.toFixed(2)}</span> : null}
+          <b>{d.name}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
+          {v.generated ? <span>{d.floors.length} storeys · {d.slabHeight.toFixed(1)} m · FAR {d.stats.far.toFixed(1)}</span> : null}
           {v.status !== 'pass' ? <div className="why">{v.headline}</div> : null}
         </button>
       ))}
@@ -459,7 +458,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
       </button>
       {entry?.intent && <div className="intent">{entry.intent}</div>}
       {note && <div className="hint">{note}</div>}
-      <div className={`verdict-line ${v.status}`}><WithChips text={v.headline} /></div>
+      <div className={`verdict-line ${v.status}`}><WithChips text={v.headline.replace(/ · binding (\S+)$/, ' · size set by $1')} /></div>
       {entry?.notes && <div className="hint">{entry.notes}</div>}
       {v.failing.length > 0 && (
         <ul className="failing">
@@ -470,7 +469,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
         <div className="kv">
           <FragmentKV k="Footprint" v={`${m2(d.coverage)} (${((d.coverage / (plotArea || 1)) * 100).toFixed(0)}% of plot)`} />
           <FragmentKV k="Storeys" v={storeys} />
-          <FragmentKV k="Height" v={`H_slab ${d.slabHeight.toFixed(2)} m · H_top ${d.topHeight.toFixed(2)} m (incl. ${Y10.parapet} m parapet)`} />
+          <FragmentKV k="Height" v={`slab ${d.slabHeight.toFixed(1)} m · top ${d.topHeight.toFixed(1)} m (incl. ${Y10.parapet} m parapet)`} />
           {selected && <>
             <FragmentKV k={`GFA ${USES[useId].label.toLowerCase()}`} v={m2(d.residential)} />
             {d.retail > 0 && <FragmentKV k="GFA retail (ground floor)" v={m2(d.retail)} />}
@@ -479,7 +478,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
             <FragmentKV k="FAR" v={`${st.far.toFixed(2)} (GFA limit ${d.checklist.find((r) => r.label.startsWith('FAR'))?.limit.replace('≤ ', '') ?? '—'})`} />
             <FragmentKV k="Parking" v={`required ${st.parkingRequired} · provided ${st.parkingProvided} (${st.parkingNote})`} />
             {USES[useId].unit && <FragmentKV k={USES[useId].unit!.plural.replace(/^./, (c) => c.toUpperCase())} v={`~${st.units} @ ${unitSize} m² (uniform size)`} />}
-            <span>Binding</span><b>{d.bindingRule && d.bindingRule !== '—' ? <RuleChip code={d.bindingRule} /> : '—'} {d.bindingNote}</b>
+            <span>Size set by</span><b>{d.bindingRule && d.bindingRule !== '—' ? <RuleChip code={d.bindingRule} /> : '—'} {d.bindingNote}</b>
           </>}
         </div>
       )}
@@ -495,7 +494,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
                   <tr key={i} className={`${vacuous ? 'na' : r.status}${r.binding ? ' binding' : ''}`}>
                     <td className="st">{vacuous ? '–' : stIcon(r.status)}</td>
                     <td className="ccode"><RuleChip code={r.id} /></td>
-                    <td>{r.label}{r.binding ? <span className="tag bind" title="This rule sets the size of the design">binding</span> : null}</td>
+                    <td>{r.label}{r.binding ? <span className="tag bind" title="This rule sets the size of the design">sets the size</span> : null}</td>
                     <td>{vacuous ? 'not evaluated: no building generated' : r.actual}</td>
                     <td className="lim">{r.limit}</td>
                   </tr>
@@ -503,7 +502,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
               })}
             </tbody>
           </table>
-          {v.generated && <div className="hint">3D: slabs, spandrels and glazing are drawn inside the engine's floor plates. The roof plant box ({PLANT_BOX_HEIGHT} m) is clipped to stay under the sky plane; H_top above is the engine's slab + {Y10.parapet} m parapet.</div>}
+          {v.generated && <div className="hint">3D: slabs, spandrels and glazing are drawn inside the engine's floor plates. The roof plant box ({PLANT_BOX_HEIGHT} m) is clipped to stay under the sky plane; the top height above is the engine's slab + {Y10.parapet} m parapet.</div>}
         </>
       )}
     </div>

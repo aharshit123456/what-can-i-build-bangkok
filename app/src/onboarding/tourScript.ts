@@ -38,7 +38,7 @@ function designSentence(id: 'A' | 'B', view: DesignView | null): string {
   if (!view) return `The ${id === 'A' ? 'low-rise' : 'high-rise'} design could not be computed for this plot.`;
   const { d, v } = view;
   if (!v.generated) return `${d.name}: not allowed here. ${v.headline}`;
-  const what = `${d.name}: ${d.floors.length} storeys, FAR ${d.stats.far.toFixed(2)}.`;
+  const what = `${d.name}: ${d.floors.length} storeys, FAR ${d.stats.far.toFixed(1)}.`;
   if (v.status === 'pass') return `${what} Passes. ${d.bindingNote ? `It stops where ${lowerFirst(d.bindingNote).replace(/\.$/, '')}.` : ''}`.trim();
   return `${what} ${VERDICT[v.status]}: ${v.headline}`;
 }

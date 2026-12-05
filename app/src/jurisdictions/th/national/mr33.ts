@@ -26,7 +26,7 @@ export const instances: RuleInstance[] = [
     title: 'High-rise threshold',
     sources: [{ instrument: 'th.mr33', clause: 'ข้อ 1' }],
     applies: {},
-    value: 'H_slab ≥ 23.00 m (ground → roof slab)',
+    value: 'slab height ≥ 23 m (ground → roof slab)',
     params: { slab: 23 },
     plain: 'Your building is a high-rise once its roof slab is 23 m or more above the site ground. Parapets, lift overruns and rooftop structures above the slab do not count for this test. Crossing the line switches on the high-rise rules: 6 m from every boundary, a fire road and a stricter road test.',
     how: 'The app takes the slab height of your highest floor. At 23 m or more your design is checked under the high-rise rules (H); below, under the low-rise rules (L).',

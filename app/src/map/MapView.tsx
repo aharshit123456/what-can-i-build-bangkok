@@ -140,6 +140,8 @@ export function MapView(p: Props) {
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+    // small maps: MapLibre's compact attribution starts open and wraps over the map; fold it to its (i) button
+    map.once('idle', () => { if (map.getCanvasContainer().offsetWidth <= 640) map.getContainer().querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'); });
     const canvas = map.getCanvas();
     const onLost = () => setLost(true);
     canvas.addEventListener('webglcontextlost', onLost);

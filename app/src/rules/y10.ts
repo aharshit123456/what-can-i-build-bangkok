@@ -70,7 +70,7 @@ export const Y10 = {
 
 export const RULES: RuleDef[] = [
   // Classification
-  { id: 'C1', title: 'High-rise threshold', value: 'H_slab ≥ 23.00 m (ground → roof slab)', source: 'MR 33 ข้อ 1', conf: 'T', scope: 'class', oq: 'R5' },
+  { id: 'C1', title: 'High-rise threshold', value: 'slab height ≥ 23 m (ground → roof slab)', source: 'MR 33 ข้อ 1', conf: 'T', scope: 'class', oq: 'R5' },
   { id: 'C2', title: 'Extra-large building', value: 'GFA ≥ 10,000 m² in one building', source: 'MR 33 ข้อ 1', conf: 'T', scope: 'class' },
   { id: 'C3', title: 'Large building', value: 'GFA > 2,000 m², or H ≥ 15 m and GFA > 1,000 m²', source: 'MR 55 ข้อ 1', conf: 'T', scope: 'class' },
   // Plan
