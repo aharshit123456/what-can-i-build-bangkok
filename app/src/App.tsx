@@ -24,6 +24,7 @@ import type { DesignView, SceneVisibility } from './map/ThreeLayer';
 import { DEFAULT_PLOT } from './defaultPlot';
 import { decodeShare, encodeShare, type ViewMode } from './share';
 import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
+import { Gallery } from './ui/Gallery';
 import { PlotImport, ShareExport, importMessage, type ImportMsg, type DesignMsg } from './ui/ImportExport';
 import type { DesignResult } from './engine/check';
 import { exportCSV, exportGLB, download } from './export/exporters';
@@ -71,6 +72,7 @@ export default function App() {
   const [compare, setCompare] = useState<DesignId | null>(null);
   const [mine, setMine] = useState<MyDesign[]>(() => loadAll());
   const [designMsg, setDesignMsg] = useState<DesignMsg | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [camera, setCamera] = useState<{ preset: CameraPreset; token: number }>({ preset: URL0.cam ?? 'fit', token: URL0.cam ? 1 : 0 });
   const [dp, setDp] = useState<DesignParams>(URL0.dp);
   const [planView, setPlanView] = useState(false);
@@ -381,6 +383,7 @@ export default function App() {
     setOrbit,
     setPlanView,
     setOptions,
+    openGallery: (open) => setGalleryOpen(open),
     openImport: (open) => { const d = document.querySelector<HTMLDetailsElement>('details.import'); if (d) d.open = open; },
     snapshot: () => {
       const l = live.current;
@@ -497,12 +500,23 @@ export default function App() {
         onDownloadDesign={downloadDesign}
         onRenameMine={renameMine}
         onDeleteMine={deleteMine}
+        onOpenGallery={() => setGalleryOpen(true)}
         dp={dp}
         onDp={setDp}
         importSlot={<PlotImport onImport={placeImported} msg={importMsg} setMsg={setImportMsg} onDesignText={importDesignText} designMsg={designMsg} />}
         exportSlot={<ShareExport onCopy={onCopy} onGLB={onGLB} onCSV={onCSV} />}
         helpSlot={<HelpMenu ob={ob} />}
       />
+      {site && library.length > 0 && ob.phase !== 'tour' && ob.phase !== 'welcome' && (
+        <button className="gallery-fab" onClick={() => setGalleryOpen(true)} data-guide="gallery" title="See every design on this plot as a picture">
+          <span className="gf-grid" aria-hidden>▦</span> Browse {library.length} designs
+          <span className="gf-sub">{library.filter((e) => e.family !== 'lesson' && e.view?.v.status === 'pass').length} pass here</span>
+        </button>
+      )}
+      {galleryOpen && site && (
+        <Gallery entries={library} site={site} pinned={pinned} selected={selected} compare={compare}
+          onPick={(id) => selectDesign(id)} onCompare={(id) => compareDesign(id)} onClose={() => setGalleryOpen(false)} onDesignText={importDesignText} />
+      )}
       <Onboarding ob={ob} c={controls} watch={watch} />
     </div>
   );

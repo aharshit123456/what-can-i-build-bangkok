@@ -102,5 +102,5 @@ describe('golden A/B regression', () => {
     };
     for (const c of Object.keys(before)) walk(c, '', before[c], now[c]);
     expect(unexplained, unexplained.slice(0, 400).join('\n')).toEqual([]);
-  });
+  }, 120_000); // ~2 s alone; slower when the fuzz suites run in parallel
 });

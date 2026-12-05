@@ -47,6 +47,8 @@ export interface Controls {
   setPlanView(on: boolean): void;
   setOptions(o: EngineOptions): void;
   openImport(open: boolean): void;
+  /** the design gallery modal */
+  openGallery(open: boolean): void;
   snapshot(): AppSnapshot;
   restore(s: AppSnapshot): void;
   /** latest engine results (after React has re-rendered) */

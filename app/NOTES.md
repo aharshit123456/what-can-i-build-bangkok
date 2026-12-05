@@ -246,6 +246,26 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - **CSV:** the column `design` became `design_id`, and a `source` row was added.
 - **GLB:** builds a mesh for designs checked without one.
 
+### Design gallery and onboarding (added on request; not in the spec)
+- **Opening it:** a modal grid of every design as a picture card (`ui/Gallery.tsx`). It opens from:
+  - the "Browse N designs" button on the map;
+  - the panel's "Open the design gallery" button;
+  - the tour's end card ("Browse the designs").
+- **Card drawings (`ui/Thumb.tsx`):** each card has an SVG three-quarter view from the road, drawn from the design's real floors.
+  - The plot is yellow, with the road side red.
+  - Shops are amber, parking grey and the main use light; failing designs are red.
+  - Every card on a plot uses one projection and scale, so heights compare honestly.
+  - Painter's order: bands bottom-up, far before near; front faces only.
+- **Cards and tabs:** cards show the verdict, the pinned-best badges ("next best (no tower passes)" when there's no tower), a common-mistake stripe, key numbers and all failing rule ids. Tabs: All / Passing / Low-rise / High-rise / Common mistakes / My designs.
+- **Actions:** clicking a card selects it in 3D. "Compare with selected" and "Import a design file…" are available in the gallery. Esc or a click outside closes it.
+- **Onboarding:**
+  - the welcome card says "20 starter designs checked on your plot, or bring your own";
+  - the tour's last caption points to the gallery, and the tour closes it on start;
+  - the end card has "Browse the designs";
+  - the guide's library step mentions the gallery.
+- `Controls.openGallery`.
+- The tour still demonstrates A and B: the spec says not to restructure it.
+
 ### Deviations from the spec
 - **The containment row is P1, not P0:** P0 already exists, as the zone row.
 - **Export uses 9 decimals, not 7 (≈ 0.1 mm).** With 7, a design sitting exactly on a limit (A on B3, a tower on the H3/H4 line) failed after a round trip.
@@ -258,6 +278,6 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 ### Tests
 - **Unit tests:** `check.test.ts` (rows), `golden.test.ts`, `presets.test.ts` (20 presets, lessons, W = 6/12 passing counts, all uses, 25-plot fuzz, ranking/pinning), `mine.test.ts` (every preset exports → validates → re-checks to the same statuses; store), `format.test.ts` / `convert.test.ts` (59).
 - **Browser:**
-  - `scripts/library.mjs`: 23 checks, all passing.
+  - `scripts/library.mjs`: 30 checks, all passing, including the gallery and the tour's end card.
   - `scripts/onboarding.mjs`: 41/41.
   - `scripts/breakit.mjs`: 19/19.

@@ -59,8 +59,8 @@ export const GUIDE: GuideStep[] = [
   {
     id: 'library', target: 'library',
     title: 'Browse 20 starters, or build your own',
-    body: 'Every starter is placed on this plot and checked against the same rules: the best two that pass are pinned above. Click one to see it in 3D; shift-click a second to compare them. The “Mistakes” are common errors, so you can see which rule catches each.',
-    doThis: 'Open a starter',
+    body: 'Every starter is placed on this plot and checked against the same rules; the best two that pass are pinned above. Open the gallery (▦ on the map) to see them all as pictures, click one to see it in 3D, and compare two. The “common mistakes” show which rule catches each error. Your own design files go under My designs.',
+    doThis: 'Open a starter, here or in the gallery',
     advance: (a, b) => a.selected !== b.selected && !!b.selected && b.selected !== 'A' && b.selected !== 'B',
   },
   {

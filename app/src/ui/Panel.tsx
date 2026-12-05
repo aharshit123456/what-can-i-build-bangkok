@@ -65,6 +65,7 @@ interface Props {
   onDownloadDesign: (id: string) => void;
   onRenameMine: (id: string, name: string) => void;
   onDeleteMine: (id: string) => void;
+  onOpenGallery: () => void;
   dp: DesignParams;
   onDp: (d: DesignParams) => void;
   importSlot?: ReactNode;
@@ -195,7 +196,7 @@ export function Panel(p: Props) {
         </div>
         <div className="row">
           <label className="chk"><input type="checkbox" checked={p.showSky} onChange={(e) => p.onShowSky(e.target.checked)} /> sky plane</label>
-          <label className="chk"><input type="checkbox" checked={p.showDesigns} onChange={(e) => p.onShowDesigns(e.target.checked)} /> designs A / B</label>
+          <label className="chk"><input type="checkbox" checked={p.showDesigns} onChange={(e) => p.onShowDesigns(e.target.checked)} /> designs</label>
           <label className="chk"><input type="checkbox" checked={p.showLabels} onChange={(e) => p.onShowLabels(e.target.checked)} /> 3D labels</label>
         </div>
         <div className="row presets">
@@ -248,6 +249,7 @@ export function Panel(p: Props) {
 
       <Section title="8 · Designs">
         <div className="hint">Starter designs, each placed on this plot and checked against every rule. The best low-rise and high-rise designs that pass are pinned first. Click a card, a row or a building on the map to see its checklist.</div>
+        <button className="open-gallery" onClick={p.onOpenGallery}>▦ Open the design gallery <span>see all {p.library.length} side by side</span></button>
         {(() => {
           const card = (e: LibEntry | null, note?: string | null) => e?.view ? (
             <DesignCard key={e.id} entry={e} note={note ?? null} actions={<DesignActions e={e} p={p} />} view={e.view} selected={p.selected === e.id} onSelect={() => p.onSelect(p.selected === e.id ? null : e.id)} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />

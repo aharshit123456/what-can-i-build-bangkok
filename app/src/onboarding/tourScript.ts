@@ -188,7 +188,7 @@ export function tourChapters(c: Controls, ui: TourUi, reduced: boolean): Chapter
     },
     {
       id: 'end', ms: 3000,
-      caption: () => 'Your turn.',
+      caption: () => 'Your turn. 20 starter designs are checked on this plot: browse them in the gallery.',
       async run(ctx) {
         ui.stat(null);
         c.setW(null);
@@ -232,6 +232,7 @@ export function tourStartScene(c: Controls): void {
   c.setShow({ showSky: true, showDesigns: true, showLabels: true });
   c.setPlanView(false);
   c.setOrbit(false);
+  c.openGallery(false);
   c.map.setReveal({ low: 0, high: 0, sky: 0, designA: 0, designB: 0 });
   c.map.setGroundOpacity(0);
   c.map.setPlotOpacity(0);

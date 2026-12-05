@@ -166,6 +166,31 @@ try {
   await go('?onboarding=0&w=12&sel=X-podium-over-fire-lane');
   await libReady();
   check('H sel= link selects a preset', await until(`!!document.querySelector('.sel-card .card.design.selected') && document.querySelector('.sel-card .title').textContent.includes('fire lane')`, 8000));
+  // ---- I. gallery: open from the map button, tabs, pick a card, Esc
+  await go('?onboarding=0&w=12');
+  await libReady();
+  check('I map button opens the gallery', await click('.gallery-fab') && await until(`document.querySelectorAll('.g-card').length === 20`, 5000));
+  check('I every buildable card has a drawing', await evaluate(`[...document.querySelectorAll('.g-card:not(.s-na) svg.thumb')].every(s => s.querySelectorAll('path').length > 2)`));
+  await click('.g-tabs button', 'Common mistakes');
+  check('I "Common mistakes" tab shows 4 cards', await until(`document.querySelectorAll('.g-card').length === 4`, 2000));
+  await shot('05-gallery-mistakes');
+  await click('.g-tabs button', 'All');
+  check('I picking a card selects it and closes', await evaluate(`(() => { const c = [...document.querySelectorAll('.g-card')].find(x => x.textContent.includes('Twin bars')); c?.querySelector('.g-pick')?.click(); return !!c; })()`)
+    && await until(`!document.querySelector('.gallery') && window.__gm.controls.snapshot().selected === 'L-twin-bars'`, 3000));
+  await click('.gallery-fab');
+  await until(`!!document.querySelector('.gallery')`, 2000);
+  await key('Escape');
+  check('I Esc closes the gallery', await until(`!document.querySelector('.gallery')`, 2000));
+
+  // ---- J. the tour's end card offers the gallery
+  await go('?tour=1');
+  await until('!!window.__tour && window.__tour.state === "playing"', 40000);
+  await evaluate('window.__tour.seek(8)');
+  check('J end card has "Browse the designs"', await until(`[...document.querySelectorAll('.tour-end button')].some(b => b.textContent.includes('Browse the designs'))`, 30000));
+  await click('.tour-end button', 'Browse the designs');
+  check('J it opens the gallery', await until(`document.querySelectorAll('.g-card').length >= 20`, 5000));
+  await shot('06-gallery-from-tour');
+
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));

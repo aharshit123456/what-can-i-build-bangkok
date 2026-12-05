@@ -28,6 +28,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
 - **Designs: a library of 20 starters, checked on your plot.**
   - Low-rise blocks (slab, terraced, courtyard, twin bars, L, over shops), high-rise options (tower on podium, point and slab towers, terraced, tallest, most floor area, mid-rise, retail podium) and 4 common mistakes, each built for the plot loaded and checked against every rule.
   - The best passing low-rise and high-rise designs are pinned; if no tower can pass, the card says why.
+  - A visual gallery shows every design as a picture on the plot, to the same scale, with its verdict; filter by passing, low-rise, high-rise or common mistakes.
   - Select any design to see it in 3D with its checklist; compare two side by side (only the differing checks are listed).
   - Each design comes with a checklist; the rule that binds and the reason for any failure are shown in words. An infeasible design is never shown as compliant.
 - **Bring your own design:** every design downloads as a `.bkk-design.json` file (bands of identical floors, lng/lat). Import one (Import → Design, or drop it on the map) and it is checked like the starters and kept under *My designs* for that plot.

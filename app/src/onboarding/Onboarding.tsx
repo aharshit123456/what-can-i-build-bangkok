@@ -108,7 +108,7 @@ export function Onboarding({ ob, c, watch }: { ob: OnboardingState; c: Controls;
             <ul className="welcome-points">
               <li><b>Rules</b> for your plot, with their clauses</li>
               <li><b>3D envelope</b> among the real buildings</li>
-              <li><b>Two concept designs</b> with pass/fail checklists</li>
+              <li><b>20 starter designs</b> checked on your plot, or bring your own</li>
             </ul>
             <div className="welcome-btns">
               <button className="primary" autoFocus onClick={() => leaveWelcome('tour')}>▶ Watch the 40-second tour</button>
@@ -126,11 +126,12 @@ export function Onboarding({ ob, c, watch }: { ob: OnboardingState; c: Controls;
         <div className="tour-end" role="dialog" aria-label="Tour finished">
           <div className="tour-end-card">
             <h2>Your turn.</h2>
-            <p>Check your own plot, or look around this one.</p>
+            <p>Check your own plot, or look around this one: 20 starter designs are already checked here.</p>
             <div className="welcome-btns">
               <button className="primary" autoFocus onClick={() => { setEnded(false); ob.guide(1); }}>Start with my own plot</button>
-              <button onClick={() => { setEnded(false); ob.idle(true); }}>Explore on my own</button>
+              <button onClick={() => { setEnded(false); ob.idle(true); c.openGallery(true); }}>▦ Browse the designs</button>
             </div>
+            <button className="link" onClick={() => { setEnded(false); ob.idle(true); }}>Explore on my own</button>
             <button className="link" onClick={() => { setEnded(false); ob.tour(); }}>↻ Watch again</button>
           </div>
         </div>

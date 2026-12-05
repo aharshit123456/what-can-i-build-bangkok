@@ -25,6 +25,9 @@ const SHOTS = [
   ['12-preset-selected-w12', '?w=12&cam=iso&sel=H-terraced-tower', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
   ['13-compare-w12', '?w=12&cam=iso&sel=H-point-tower', "[...document.querySelectorAll('.lib-row')].find(r => r.textContent.includes('Courtyard'))?.querySelector('.lib-cmp')?.click(); setTimeout(() => document.querySelector('.compare')?.scrollIntoView({block:'start'}), 300)"],
   ['14-lesson-w12', '?w=12&cam=iso&sel=X-podium-over-fire-lane', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
+  ['15-gallery-w12', '?w=12&cam=iso', "document.querySelector('.gallery-fab')?.click()"],
+  ['16-gallery-w6', '?cam=iso', "document.querySelector('.gallery-fab')?.click()"],
+  ['17-gallery-mistakes-w12', '?w=12&cam=iso&sel=H-point-tower', "document.querySelector('.gallery-fab')?.click(); setTimeout(() => [...document.querySelectorAll('.g-tabs button')].find(b => b.textContent.startsWith('Common'))?.click(), 200)"],
 ];
 const ONLY = process.env.ONLY; // e.g. ONLY=09 to capture a subset
 // the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it
