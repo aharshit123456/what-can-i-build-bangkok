@@ -66,6 +66,13 @@ interface Props {
   /** guided editor: while set, the drawing tool edits this band outline instead of the plot (the plot stays locked) */
   bandEdit?: { ring: LngLat[]; token: number } | null;
   onBandChange?: (ring: LngLat[]) => void;
+  /** the editor is open: the plot can't be edited (terra-draw static) unless a band outline is being edited */
+  plotLocked?: boolean;
+  /** rotate mode (R in the editor): the overlay to draw (pivot, guide line, arc, turning outlines) and the angle label */
+  rotate?: { overlay: FeatureCollection; label: string; labelAt: LngLat } | null;
+  onRotatePointer?: (p: LngLat, shift: boolean) => void;
+  /** confirm (left click) or cancel (right click) */
+  onRotateEnd?: (confirm: boolean) => void;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -87,6 +94,8 @@ export function MapView(p: Props) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const drawRef = useRef<TerraDraw | null>(null);
   const bandModeRef = useRef(false);
+  const rotatingRef = useRef(false);
+  const rotLabel = useRef<maplibregl.Marker | null>(null);
   const layerRef = useRef<ThreeLayer | null>(null);
   const readyRef = useRef(false);
   const cb = useRef(p);
@@ -157,10 +166,15 @@ export function MapView(p: Props) {
       map.addSource('onb-trace', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'onb-trace-glow', type: 'line', source: 'onb-trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 14, 'line-opacity': 0.25, 'line-blur': 4 } });
       map.addLayer({ id: 'onb-trace', type: 'line', source: 'onb-trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 5 } });
+      map.addSource('rotate-ov', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'rotate-ov-shape', type: 'line', source: 'rotate-ov', filter: ['==', ['get', 'kind'], 'outline'], layout: { 'line-join': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 3 } });
+      map.addLayer({ id: 'rotate-ov-guide', type: 'line', source: 'rotate-ov', filter: ['==', ['get', 'kind'], 'guide'], paint: { 'line-color': '#1f2933', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
+      map.addLayer({ id: 'rotate-ov-arc', type: 'line', source: 'rotate-ov', filter: ['==', ['get', 'kind'], 'arc'], paint: { 'line-color': '#ff8a00', 'line-width': 2.5 } });
+      map.addLayer({ id: 'rotate-ov-pivot', type: 'circle', source: 'rotate-ov', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#ff8a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       map.addSource('plot-edges', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'plot-edges-hit', type: 'line', source: 'plot-edges', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0.01 } });
       map.on('click', 'plot-edges-hit', (e) => {
-        if (!e.originalEvent.altKey) return; // alt/option-click an edge to make it the frontage
+        if (!e.originalEvent.altKey || rotatingRef.current) return; // alt/option-click an edge to make it the frontage
         const f = e.features?.[0];
         if (f) cb.current.onEdgeClick(Number(f.properties?.edge));
       });
@@ -171,12 +185,19 @@ export function MapView(p: Props) {
 
       // click a design (3D ray hit, else its ground footprint) to select it
       map.on('click', (e) => {
+        if (rotatingRef.current) { cb.current.onRotateEnd?.(true); return; }
         if (e.originalEvent.altKey || drawRef.current?.getMode() === 'polygon') return;
         const id = layer.pick(e.point.x, e.point.y) ?? footprintHit(e.lngLat);
         if (id) cb.current.onSelectDesign(id);
       });
       let hover = false;
+      map.on('contextmenu', (e) => {
+        if (!rotatingRef.current) return;
+        e.preventDefault();
+        cb.current.onRotateEnd?.(false);
+      });
       map.on('mousemove', (e) => {
+        if (rotatingRef.current) { cb.current.onRotatePointer?.([e.lngLat.lng, e.lngLat.lat], e.originalEvent.shiftKey); return; }
         if (drawRef.current?.getMode() === 'polygon') return;
         const h = !!layer.pick(e.point.x, e.point.y);
         if (h !== hover) {
@@ -193,6 +214,8 @@ export function MapView(p: Props) {
             styles: { fillColor: '#ffbe0b', fillOpacity: 0.15, outlineColor: '#111111', outlineWidth: 2 },
           }),
           new TerraDrawSelectMode({
+            // its own rotate/scale keys are off: Ctrl+R would also reload the page; the editor has its own R tool
+            keyEvents: { deselect: 'Escape', delete: null, rotate: null, scale: null },
             flags: {
               polygon: {
                 feature: {
@@ -422,6 +445,52 @@ export function MapView(p: Props) {
     if (fit) fitPlot(ring, duration);
   }
 
+  // ---- editor: the plot is locked (static) unless a band outline is being edited
+  const lockPlot = () => {
+    const d = drawRef.current;
+    if (!d || bandModeRef.current || d.getMode() === 'polygon') return;
+    const want = p.plotLocked || rotatingRef.current ? 'static' : 'select';
+    if (d.getMode() === want) return;
+    d.setMode(want);
+    if (want === 'select') { const f = d.getSnapshot().find((x) => x.geometry.type === 'Polygon'); if (f) d.selectFeature(f.id!); }
+  };
+  useEffect(() => { if (readyRef.current) lockPlot(); }, [p.plotLocked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- rotate mode: overlay, angle label at the cursor, map panning and rotation paused
+  const rotating = !!p.rotate;
+  useEffect(() => {
+    const map = mapRef.current, d = drawRef.current;
+    if (!readyRef.current || !map) return;
+    rotatingRef.current = rotating;
+    if (rotating) {
+      map.dragPan.disable(); map.dragRotate.disable();
+      if (d && d.getMode() === 'select') d.setMode('static');
+      map.getCanvas().style.cursor = 'crosshair';
+    } else {
+      map.dragPan.enable(); map.dragRotate.enable();
+      (map.getSource('rotate-ov') as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY);
+      rotLabel.current?.remove();
+      rotLabel.current = null;
+      map.getCanvas().style.cursor = '';
+      if (d && d.getMode() === 'static') {
+        if (bandModeRef.current) { d.setMode('select'); const f = d.getSnapshot().find((x) => x.geometry.type === 'Polygon'); if (f) d.selectFeature(f.id!); }
+        else lockPlot();
+      }
+    }
+  }, [rotating]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!readyRef.current || !map || !p.rotate) return;
+    (map.getSource('rotate-ov') as maplibregl.GeoJSONSource | undefined)?.setData(p.rotate.overlay);
+    if (!rotLabel.current) {
+      const el = document.createElement('div');
+      el.className = 'rotate-label';
+      rotLabel.current = new maplibregl.Marker({ element: el, anchor: 'bottom-left', offset: [12, -8] }).setLngLat(p.rotate.labelAt).addTo(map);
+    }
+    rotLabel.current.setLngLat(p.rotate.labelAt);
+    rotLabel.current.getElement().textContent = p.rotate.label;
+  }, [p.rotate]);
+
   // ---- guided editor: the drawing tool holds the selected band's outline; the plot comes back when editing ends
   useEffect(() => {
     const d = drawRef.current;
@@ -442,6 +511,7 @@ export function MapView(p: Props) {
     } else if (bandModeRef.current) {
       bandModeRef.current = false;
       showRing(cb.current.plot);
+      lockPlot();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.bandEdit?.token, !!p.bandEdit]);

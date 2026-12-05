@@ -55,3 +55,10 @@
 .edit-copy { font-size: 12px; }
 .ed-msg.bad { background: #fde8e9; border-color: #f3bcc0; color: #7f1d1d; }
 .ed-actions .danger { color: #a0101c; border-color: #f3bcc0; }
+.ed-sel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px; margin-bottom: 8px; border: 1px dashed #d9dde3; border-radius: 9px; font-size: 12.5px; }
+.ed-whole { font-size: 12px; border-radius: 12px; }
+.ed-whole.on { background: #fff3dc; border-color: #ff8a00; }
+.ed-angle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ed-angle input { width: 56px; }
+.ed-angle button { font-size: 12px; }
+.ed-sel .hint { flex-basis: 100%; }

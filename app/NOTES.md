@@ -322,6 +322,20 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - **Not undone by Cmd+Z** (spec decision): Cmd+Z stays with the plot and settings. Deletion is undone through the toast and the bin.
 - **Browser check** (`scripts/library.mjs` F): delete → in the bin and out of the library → toast Undo → back; delete → Restore from the bin → back; delete → Delete forever asks in place → gone.
 
+## Rotate tool (2026-12-05, undo-bin-rotate spec §4)
+
+- **Maths** (`editor/transform.ts`, tested): `rotateRing`, `rotateBand` (outline and holes), `rotateBands(d, sel, deg)`, `pivotOf` (a band: its centroid; the whole building: the centroid of its largest ground-level band, one pivot for all bands so they stay stacked), `snapAngle`, `wrapDeg`. Degrees are anticlockwise-positive in local metres.
+- **Mode** (`editor/useRotate.ts`): a pure reducer (idle → rotating → confirmed | idle). Typed digits win over the pointer; the pointer angle is measured from where it was when R was pressed (or its first position), across the ±180° seam; Shift snaps to 15°.
+- **App:** R (no modifier, focus not in a field) starts rotating the selection; A selects the whole building. While rotating the editor's present step is replaced with the turned design at most every 100 ms (live 3D and checklist); confirm puts the original back as the present and pushes the turned one as a step ("Rotate Tower +90°"); Esc or right-click puts it back with no step. Pointer → `map.unproject` → local metres → bearing about the pivot, so it is right at any pitch and bearing.
+- **Map:** a GeoJSON overlay (turning outlines, pivot, dashed guide line, arc) and an HTML label at the cursor. Map pan and rotation are paused while rotating; terra-draw goes static.
+  - **Deviation:** the spec had the turning outline go through the band's terra-draw feature. The overlay draws it instead, and the band's terra-draw feature is taken off the map while rotating: re-adding a terra-draw feature every frame is slower, and its echo had to be filtered anyway (below).
+- **terra-draw keys:** its select-mode rotate (Ctrl+R, which also reloads the page) and scale keys are off, and so is its Delete key (default `Delete`), which removes the selected feature, the plot or band outline, from the drawing tool (not verified in a browser what the app then showed; turned off rather than handled).
+- **The plot is now really locked while the editor is open:** terra-draw is in its static mode unless a band outline is being edited (before, with no band selected, the plot's corners could still be dragged).
+- **Two echo bugs found by the browser run, fixed:**
+  - when an outline is put into terra-draw, terra-draw echoes it back through `onBandChange` rounded to about 1 mm; that was recorded as an "Edit outline" step. Echoes within 1 cm of the current outline are now ignored.
+  - the band ring given to the map was memoised on its reload token only, so after Esc the map got the stale rotated ring back and its echo moved the band. The ring now always follows the band; the token only says when to reload.
+- **Browser check** (`scripts/library.mjs` M): R 90 Enter turns the tower band +90° about its centroid as one labelled step; Cmd+Z puts it back; R with the mouse turns it live and Esc restores it with no step; ↺ 90° on the whole building keeps every band's offset.
+
 ## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
 
 ### Registries

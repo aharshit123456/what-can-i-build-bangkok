@@ -270,3 +270,4 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
 .bin button { font-size: 12px; }
 .bin .danger { color: #a0101c; border-color: #f3bcc0; }
 .bin-ask { margin-left: auto; color: #7f1d1d; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rotate-label { background: #1f2933; color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 4px 7px; border-radius: 6px; pointer-events: none; white-space: nowrap; }

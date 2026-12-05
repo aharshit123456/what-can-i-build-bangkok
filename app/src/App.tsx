@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureCollection } from 'geojson';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { Feature, FeatureCollection } from 'geojson';
 import { MapView, type CameraPreset, type DesignId } from './map/MapView';
 import { Panel } from './ui/Panel';
-import { LocalFrame, type LngLat } from './geo/projection';
+import { LocalFrame, type LngLat, type Vec2 } from './geo/projection';
 import { isSelfIntersecting, pointInRing } from './geo/polygon';
 import { computeSite } from './engine/envelope';
 import { designA, designB, type DesignParams } from './engine/designs';
@@ -16,7 +16,9 @@ import { Bin } from './ui/Bin';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
 import { fromLocalBands, lngLatOf, toLocalBands } from './design/convert';
 import { Editor } from './editor/Editor';
-import { useEditor } from './editor/useEditor';
+import { selectionOf, useEditor } from './editor/useEditor';
+import { bearingOf, pivotOf, rotateBands } from './editor/transform';
+import { angleLabel, angleOf, rotateReducer, ROTATE_IDLE } from './editor/useRotate';
 import { blankDesign, editBandsOf, editDesignOf, evaluateEdit, updateBand, validOutline, type EditDesign } from './editor/editorState';
 import { toBandSpecs } from './design/bands';
 import { presetEntries, pinnedPair, rankEntries, type LibEntry } from './design/library';
@@ -426,7 +428,8 @@ export default function App() {
   const fromMap = useRef<unknown>(null);
   const [bandTok, setBandTok] = useState(0);
   useEffect(() => { if (edBand && edBand.outline !== fromMap.current) setBandTok((t) => t + 1); }, [edBand?.outline, editor.session?.band]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bandEdit = useMemo(() => (edBand ? { ring: edBand.outline.map((p) => frame.toLngLat(p as [number, number])), token: bandTok } : null), [bandTok, !!edBand]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bandEdit = useMemo(() => (edBand ? { ring: edBand.outline.map((p) => frame.toLngLat(p as [number, number])), token: bandTok } : null), [bandTok, edBand?.outline]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (the ring always follows the band, so the map never gets a stale outline; the token says when to reload it)
   const edRef = useRef(editor);
   edRef.current = editor;
   const edLive = useRef<{ fails: string[]; status: string } | null>(null);
@@ -441,6 +444,9 @@ export default function App() {
       if (!r || !ed.design || ed.session?.band == null) return;
       const local = r.map((p) => frame.toLocal(p)) as [number, number][];
       if (validOutline(local)) return; // terra-draw already refuses self-crossing edits
+      // the map echoes an outline it was given (rounded to ~1 mm): that is not an edit
+      const cur = ed.design.bands[ed.session.band]?.outline;
+      if (cur && cur.length === local.length && cur.every((q, i) => Math.abs(q[0] - local[i][0]) < 0.01 && Math.abs(q[1] - local[i][1]) < 0.01)) return;
       fromMap.current = local;
       const now = performance.now();
       const merge = now - dragAt.current < 600; // one undo step per drag
@@ -451,6 +457,78 @@ export default function App() {
     if (performance.now() - dragAt.current > 100) flush();
     else setTimeout(() => { if (pendingRing.current) flush(); }, 110);
   }, [frame]);
+
+  // ---- rotate tool (undo-bin-rotate spec §4): R in the editor turns the selection about its pivot, live; Enter/click
+  // confirms (one undo step), Esc/right-click puts it back (no step)
+  const [rot, dispatchRot] = useReducer(rotateReducer, ROTATE_IDLE);
+  const rotBase = useRef<{ d: EditDesign; sel: number | 'all'; pivot: Vec2 } | null>(null);
+  const rotCursor = useRef<Vec2 | null>(null);
+  const startRotate = useCallback(() => {
+    const ed = edRef.current;
+    if (!ed.session || !ed.design?.bands.length || rot.mode === 'rotating') return;
+    const sel = selectionOf(ed.session);
+    const pivot = pivotOf(ed.design, sel);
+    rotBase.current = { d: ed.design, sel, pivot };
+    dispatchRot({ type: 'start', sel, bearing: rotCursor.current ? bearingOf(rotCursor.current, pivot) : null });
+  }, [rot.mode]);
+  const onRotatePointer = useCallback((p: LngLat, shift: boolean) => {
+    const b = rotBase.current;
+    const q = frame.toLocal(p) as Vec2;
+    rotCursor.current = q;
+    if (!b) return;
+    dispatchRot({ type: 'pointer', bearing: bearingOf(q, b.pivot) });
+    dispatchRot({ type: 'shift', on: shift });
+  }, [frame]);
+  const rotAngle = rot.mode === 'rotating' ? angleOf(rot) : 0;
+  // live preview: replace the present step (no new step), at most every 100 ms
+  const rotLast = useRef(0);
+  useEffect(() => {
+    const b = rotBase.current, ed = edRef.current;
+    if (!b || !ed.session) return;
+    if (rot.mode === 'rotating') {
+      const now = performance.now();
+      const apply = () => { rotLast.current = performance.now(); edRef.current.set(rotateBands(b.d, b.sel, angleOf(rotLive.current), b.pivot), { merge: true }); };
+      if (now - rotLast.current >= 100) apply();
+      else { const t = setTimeout(() => { if (rotLive.current.mode === 'rotating') apply(); }, 100 - (now - rotLast.current)); return () => clearTimeout(t); }
+    } else if (rot.mode === 'confirmed') {
+      const a = angleOf(rot);
+      const turned = rotateBands(b.d, b.sel, a, b.pivot);
+      const bad = turned.bands.map((x) => validOutline(x.outline as Vec2[])).find(Boolean);
+      ed.set(b.d, { merge: true });
+      if (a && !bad) ed.set(turned, `Rotate ${b.sel === 'all' ? 'building' : b.d.bands[b.sel]?.name ?? 'band'} ${angleLabel(a)}`);
+      else if (bad) toast.show(`Rotation not applied: ${bad}`);
+      rotBase.current = null;
+      dispatchRot({ type: 'reset' });
+    }
+  }, [rot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cancelRotate = useCallback(() => {
+    const b = rotBase.current;
+    if (b) edRef.current.set(b.d, { merge: true });
+    rotBase.current = null;
+    dispatchRot({ type: 'cancel' });
+  }, []);
+  const rotLive = useRef(rot);
+  rotLive.current = rot;
+  // leaving the editor ends a rotation (cancelled)
+  useEffect(() => { if (!editor.session && rotLive.current.mode === 'rotating') { rotBase.current = null; dispatchRot({ type: 'reset' }); } }, [editor.session]);
+  const rotateOverlay = useMemo(() => {
+    const b = rotBase.current;
+    if (rot.mode !== 'rotating' || !b) return null;
+    const ll = (q: Vec2) => frame.toLngLat(q);
+    const turned = rotateBands(b.d, b.sel, rotAngle, b.pivot);
+    const feats: Feature[] = turned.bands.filter((_, i) => b.sel === 'all' || b.sel === i)
+      .map((x) => ({ type: 'Feature', properties: { kind: 'outline' }, geometry: { type: 'LineString', coordinates: [...x.outline, x.outline[0]].map((q) => ll(q as Vec2)) } }));
+    feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: ll(b.pivot) } });
+    const cur = rotCursor.current;
+    const r = cur ? Math.max(4, Math.hypot(cur[0] - b.pivot[0], cur[1] - b.pivot[1])) : 12;
+    const a0 = rot.start ?? 0;
+    if (cur) feats.push({ type: 'Feature', properties: { kind: 'guide' }, geometry: { type: 'LineString', coordinates: [ll(b.pivot), ll(cur)] } });
+    const n = Math.max(2, Math.ceil(Math.abs(rotAngle) / 3));
+    const arc: LngLat[] = [];
+    for (let k = 0; k <= n; k++) { const t = ((a0 + (rotAngle * k) / n) * Math.PI) / 180; arc.push(ll([b.pivot[0] + r * 0.6 * Math.cos(t), b.pivot[1] + r * 0.6 * Math.sin(t)])); }
+    feats.push({ type: 'Feature', properties: { kind: 'arc' }, geometry: { type: 'LineString', coordinates: arc } });
+    return { overlay: { type: 'FeatureCollection', features: feats } as FeatureCollection, label: angleLabel(rotAngle), labelAt: ll(cur ?? b.pivot) };
+  }, [rot, rotAngle, frame]);
 
   // ---- undo / redo: the editor's history while it is open, the plot and settings otherwise (spec §2.4)
   const undoWork = useCallback((dir: 'undo' | 'redo') => {
@@ -464,20 +542,31 @@ export default function App() {
     toast.show(`${dir === 'undo' ? 'Undid' : 'Redid'}: ${label?.toLowerCase() ?? 'change'}`);
   }, [work, toast]);
   const keyCtx = useRef({ editorOpen: false, drawing: false, rotating: false });
-  keyCtx.current = { editorOpen: !!editor.session, drawing: drawState === 'drawing', rotating: false };
-  const keyActs = useRef({ undoWork, editor });
-  keyActs.current = { undoWork, editor };
+  keyCtx.current = { editorOpen: !!editor.session, drawing: drawState === 'drawing', rotating: rot.mode === 'rotating' };
+  const keyActs = useRef({ undoWork, editor, startRotate, cancelRotate });
+  keyActs.current = { undoWork, editor, startRotate, cancelRotate };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (keyCtx.current.rotating) {
+        // rotate mode owns the keyboard: digits, minus, Backspace, Enter, Esc, Shift
+        if (e.key === 'Shift') { dispatchRot({ type: 'shift', on: true }); return; }
+        if (e.key === 'Escape') { e.preventDefault(); keyActs.current.cancelRotate(); return; }
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && /^([0-9.\-]|Enter|Backspace)$/.test(e.key)) { e.preventDefault(); dispatchRot({ type: 'key', key: e.key }); return; }
+        return;
+      }
       const a = routeKey(e, keyCtx.current);
+      if (a === 'rotate') { e.preventDefault(); keyActs.current.startRotate(); return; }
+      if (a === 'selectAll') { e.preventDefault(); keyActs.current.editor.selectWhole(); return; }
       if (a !== 'undo' && a !== 'redo') return;
       e.preventDefault();
       const { undoWork: u, editor: ed } = keyActs.current;
       if (keyCtx.current.editorOpen) (a === 'undo' ? ed.undo : ed.redo)();
       else u(a);
     };
+    const up = (e: KeyboardEvent) => { if (e.key === 'Shift' && keyCtx.current.rotating) dispatchRot({ type: 'shift', on: false }); };
     window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('keyup', up); };
   }, []);
 
   const onDropFile = useCallback(async (f: File) => {
@@ -565,7 +654,7 @@ export default function App() {
       library: () => libLive.current.library.map((e) => ({ id: e.id, source: e.source, family: e.family, status: e.view?.v.status ?? 'na', regime: e.view?.d.regime ?? null, gfa: e.view?.d.countedGfa ?? 0, floors: e.view?.d.floors.length ?? 0, fails: e.view?.d.checklist.filter((r) => r.status === 'fail').map((r) => `${r.id}: ${r.actual}`) ?? [], headline: e.view?.v.headline ?? '' })),
       designFile: (id: string) => libLive.current.designFileOf(id),
       mine: () => libLive.current.mine,
-      editor: () => ({ session: edRef.current.session, design: edRef.current.design, view: edLive.current }),
+      editor: () => ({ session: edRef.current.session, design: edRef.current.design, view: edLive.current, undoLabel: edRef.current.undoLabel, steps: edRef.current.session?.h.past.length ?? 0, select: (i: number) => edRef.current.selectBand(i) }),
       toLngLat: (q: [number, number]) => frame.toLngLat(q),
       work: () => ({ plot: workLive.current.state.plot, w: workLive.current.state.wOverride, edge: workLive.current.state.edgeOverride, steps: workLive.current.h.past.length, labels: [...workLive.current.h.past, workLive.current.h.present].map((x) => `${x.label}@${Math.round(x.at)}`), undoLabel: workLive.current.undoLabel, redoLabel: workLive.current.redoLabel }),
     };
@@ -598,8 +687,12 @@ export default function App() {
         designB={drawB}
         selected={editView ? 'edit' : selected}
         onSelectDesign={(id) => { if (!editor.session) selectDesign(id); }}
-        bandEdit={bandEdit}
+        bandEdit={rot.mode === 'rotating' ? null : bandEdit}
         onBandChange={onBandChange}
+        plotLocked={!!editor.session}
+        rotate={rotateOverlay}
+        onRotatePointer={onRotatePointer}
+        onRotateEnd={(ok) => (ok ? dispatchRot({ type: 'confirm' }) : cancelRotate())}
         governingRoad={governingRoad}
         roadLabel={roadLabel ?? 'no road found'}
         wEstimated={wEstimated}
@@ -614,7 +707,8 @@ export default function App() {
         <Editor site={site} ed={editor} view={editView} starts={library} options={options} onOptions={setOptions}
           onStartPreset={(id) => { const d = editDesignFor(id); if (d) editor.set(d, `Start from ${d.name.replace(/ \(my copy\)$/, '')}`); }}
           onStartBlank={() => editor.set(blankDesign(site, dp.ftfLow, dp.unitSize), 'Start from a blank')}
-          onImportText={editorImport} onSave={saveEdit} onDiscard={closeEditor} notice={editorNotice} onNotice={() => setEditorNotice(null)} />
+          onImportText={editorImport} onSave={saveEdit} onDiscard={closeEditor} notice={editorNotice} onNotice={() => setEditorNotice(null)}
+          rotating={rot.mode === 'rotating' ? rotAngle : null} onRotateKey={startRotate} />
       ) : (
       <Panel
         site={site}

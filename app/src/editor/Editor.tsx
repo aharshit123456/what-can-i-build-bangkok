@@ -8,14 +8,16 @@ import { USES, USE_ORDER, type BuildingUse } from '../rules/uses';
 import { RuleChip, WithChips } from '../ui/RuleGuide';
 import { BandList } from './BandList';
 import { suggestFixes, type Fix } from './fixes';
-import type { EditorApi, EditorStep } from './useEditor';
+import { selectionOf, type EditorApi, type EditorStep } from './useEditor';
+import { rotateBands } from './transform';
+import { angleLabel } from './useRotate';
 import type { LibEntry } from '../design/library';
 import './editor.css';
 
 const STEPS: [EditorStep, string][] = [[1, 'Start from'], [2, 'Shape the bands'], [3, 'Units & parking'], [4, 'Check']];
 const ST = { pass: '✓', fail: '✗', flag: '!', info: 'i' } as const;
 
-export function Editor({ site, ed, view, starts, options, onOptions, onStartPreset, onStartBlank, onImportText, onSave, onDiscard, notice, onNotice }: {
+export function Editor({ site, ed, view, starts, options, onOptions, onStartPreset, onStartBlank, onImportText, onSave, onDiscard, notice, onNotice, rotating, onRotateKey }: {
   site: SiteResult;
   ed: EditorApi;
   view: DesignView | null;
@@ -31,11 +33,19 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
   /** a message from outside (an import that failed) */
   notice?: string | null;
   onNotice?: () => void;
+  /** the angle shown while rotating on the map (R), null otherwise */
+  rotating?: number | null;
+  /** start rotating on the map, as the R key does */
+  onRotateKey?: () => void;
 }) {
   const s = ed.session!, d = ed.design!;
   const [msg, setMsg] = useState<{ text: string; undo?: boolean } | null>(null);
   const [pick, setPick] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [deg, setDeg] = useState(0);
+  const sel = selectionOf(s);
+  const selName = sel === 'all' ? 'building' : d.bands[sel]?.name ?? 'band';
+  const turn = (a: number) => { if (!a || !d.bands.length) return; ed.set(rotateBands(d, sel, a), `Rotate ${selName} ${angleLabel(a)}`); };
   const file = useRef<HTMLInputElement>(null);
   const r = view?.d ?? null, v = view?.v ?? null;
   const fixes = useMemo(() => (r ? suggestFixes(site, d, r) : []), [site, d, r]);
@@ -110,6 +120,18 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
 
       {s.step === 2 && (
         <section className="ed-sec">
+          <div className="ed-sel" data-guide="editor-rotate">
+            <button className={`ed-whole${s.whole ? ' on' : ''}`} aria-pressed={s.whole} onClick={ed.selectWhole} title="Select every band (key A): rotate turns them together">▣ Whole building</button>
+            <span className="ed-sel-name">Rotate {sel === 'all' ? <b>the whole building</b> : <>band <b>{selName}</b></>}{s.band === null && !s.whole ? ' (no band selected)' : ''}</span>
+            <span className="ed-angle">
+              <label>by <input type="number" step={1} min={-360} max={360} value={deg} aria-label="Rotate by (degrees, anticlockwise)" onChange={(e) => setDeg(Number(e.target.value) || 0)} onKeyDown={(e) => { if (e.key === 'Enter') turn(deg); }} />°</label>
+              <button disabled={!deg} onClick={() => turn(deg)}>Apply</button>
+              <button onClick={() => turn(90)} title="Turn 90° anticlockwise" aria-label="Rotate 90 degrees anticlockwise">↺ 90°</button>
+              <button onClick={() => turn(-90)} title="Turn 90° clockwise" aria-label="Rotate 90 degrees clockwise">↻ 90°</button>
+              <button onClick={onRotateKey} title="Rotate with the mouse on the map (R)">R on the map</button>
+            </span>
+            <div className="hint">{rotating != null ? <b>Rotating {angleLabel(rotating)}: move the mouse, type an angle, Shift for 15° steps; Enter or click to confirm, Esc to cancel.</b> : 'Press R to rotate on the map; Shift for 15° steps. Positive angles turn anticlockwise.'}</div>
+          </div>
           <BandList site={site} d={d} regime={r?.regime ?? 'LOW'} band={s.band} onSelect={ed.selectBand} onChange={(x, label) => ed.set(x, label)} onMsg={(t) => setMsg({ text: t })} />
         </section>
       )}

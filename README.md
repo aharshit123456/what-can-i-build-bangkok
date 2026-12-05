@@ -36,6 +36,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - Four steps: start from a starter, a design of yours, a blank or a file; shape the bands; units and parking; check.
   - Drag a band's corners on the map; set floors, floor height and use; fit a band to the envelope, inset it, copy the outline from below, add, reorder or delete bands.
   - Every rule is re-checked live. A failing row offers a fix with its numbers (clip to the envelope, remove top floors, trim back to the sky plane, shrink to leave room for planting, size the parking) and *Apply* makes it one undo step. Undo/redo with Cmd/Ctrl+Z.
+  - **Rotate (R):** select a band, or the whole building (A), and press R: move the mouse to turn it about its centre, type an angle, hold Shift for 15° steps; Enter or a click confirms, Esc cancels. The panel also has *Rotate by …°* and ±90° buttons. Every rotation is one undo step and the checklist re-runs live.
   - *Save to My designs* keeps it with the plot; the browser warns before leaving with unsaved changes.
 - **Rule guide:** every rule code in the app (Z4, B2, H4, G1, OQ R18…) is a chip. Hover or focus it for a one-line card with this plot's value; click it to open the guide at that entry.
   - The guide has three tabs: *Concepts* (what each rule is about, with schematic diagrams), *Laws* (the instruments, their clauses and status; the draft 4th revision is shown as not in force) and *A–Z* (every code, alias and open question).

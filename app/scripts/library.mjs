@@ -291,6 +291,56 @@ try {
   const wk = await evaluate('window.__gm.work()');
   check('L typing a road width quickly is one step', wk.steps === steps0 + 1 && /^Road width 12 → 14 m$/.test(wk.undoLabel ?? ''), JSON.stringify(wk.undoLabel));
 
+  // ---- M. rotate tool (undo-bin-rotate spec §4): R 90 Enter turns the tower; Cmd+Z puts it back; Esc cancels; ↺ 90° on the whole building
+  await go('?onboarding=0&w=12&sel=tower-point');
+  await libReady();
+  await until(`!!document.querySelector('.edit-copy')`, 15000); await click('.edit-copy');
+  await until(`!!window.__gm.editor().view`, 8000);
+  const lastBand = await evaluate(`window.__gm.editor().design.bands.length - 1`);
+  await evaluate(`window.__gm.editor().select(${lastBand})`);
+  await sleep(500);
+  const ring0 = await evaluate(`window.__gm.editor().design.bands[${lastBand}].outline`);
+  const cen = (r) => [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length];
+  const keyPress = async (k, code) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, text: k.length === 1 ? k : undefined, windowsVirtualKeyCode: k === 'Enter' ? 13 : k === 'Escape' ? 27 : k.toUpperCase().charCodeAt(0) }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code }); };
+  await evaluate('document.activeElement?.blur()');
+  await keyPress('r', 'KeyR');
+  check('M R enters rotate mode (hint in the panel)', await until(`/Rotating/.test(document.querySelector('.ed-sel')?.textContent ?? '')`, 2000));
+  await keyPress('9', 'Digit9'); await keyPress('0', 'Digit0');
+  await shot('09-rotate-typed');
+  await keyPress('Enter', 'Enter');
+  await sleep(600);
+  const ring1 = await evaluate(`window.__gm.editor().design.bands[${lastBand}].outline`);
+  // +90° about the centroid: (dx, dy) → (−dy, dx)
+  const c0 = cen(ring0), v0 = [ring0[0][0] - c0[0], ring0[0][1] - c0[1]], v1 = [ring1[0][0] - c0[0], ring1[0][1] - c0[1]];
+  check('M R 90 Enter turns the band +90° about its centroid', Math.abs(v1[0] + v0[1]) < 0.05 && Math.abs(v1[1] - v0[0]) < 0.05, JSON.stringify({ v0, v1 }));
+  const st = await evaluate('window.__gm.editor()');
+  check('M it is one undo step, labelled, and the checklist re-ran', /^Rotate .* \+90°$/.test(st.undoLabel ?? '') && !!st.view, JSON.stringify(st.undoLabel));
+  await evaluate('document.activeElement?.blur()');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  check('M Cmd/Ctrl+Z puts it back', await until(`JSON.stringify(window.__gm.editor().design.bands[${lastBand}].outline) === ${JSON.stringify(JSON.stringify(ring0))}`, 3000));
+  // Esc cancels: no change, no step
+  const edSteps0 = await evaluate('window.__gm.editor().steps');
+  await keyPress('r', 'KeyR');
+  const rmid = await evaluate(`(() => { const g = window.__gm, r = g.editor().design.bands[${lastBand}].outline; const c = [r.reduce((a, p) => a + p[0], 0) / r.length, r.reduce((a, p) => a + p[1], 0) / r.length]; return g.controls.map.project(g.toLngLat(c)); })()`);
+  for (let k = 0; k <= 8; k++) { const t = (k / 8) * 1.2; await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rmid[0] + 120 * Math.cos(t), y: rmid[1] - 120 * Math.sin(t) }); await sleep(60); }
+  await sleep(300);
+  const rmoved = await evaluate(`JSON.stringify(window.__gm.editor().design.bands[${lastBand}].outline) !== ${JSON.stringify(JSON.stringify(ring0))}`);
+  await shot('10-rotate-mouse');
+  await keyPress('Escape', 'Escape');
+  await sleep(400);
+  check('M the mouse turns it live; Esc puts it back and adds no step', rmoved && await until(`JSON.stringify(window.__gm.editor().design.bands[${lastBand}].outline) === ${JSON.stringify(JSON.stringify(ring0))}`, 2000)
+    && (await evaluate('window.__gm.editor().steps')) === edSteps0, JSON.stringify({ rmoved, edSteps0, steps: await evaluate('window.__gm.editor().steps'), label: await evaluate('window.__gm.editor().undoLabel') }));
+  // whole building ↺ 90°: every band keeps its offset from one pivot
+  await click('.ed-whole');
+  const wb0 = await evaluate('window.__gm.editor().design.bands.map(b => b.outline[0])');
+  await click('.ed-angle button[aria-label="Rotate 90 degrees anticlockwise"]');
+  await sleep(400);
+  const wb1 = await evaluate('window.__gm.editor().design.bands.map(b => b.outline[0])');
+  const wbD = wb0.map((p, i) => [Math.hypot(p[0] - wb0[0][0], p[1] - wb0[0][1]), Math.hypot(wb1[i][0] - wb1[0][0], wb1[i][1] - wb1[0][1])]);
+  check('M ↺ 90° on the whole building turns every band together', wb1.some((p, i) => Math.hypot(p[0] - wb0[i][0], p[1] - wb0[i][1]) > 0.5) && wbD.every(([a, b]) => Math.abs(a - b) < 0.05)
+    && /^Rotate building \+90°$/.test((await evaluate('window.__gm.editor()')).undoLabel ?? ''), JSON.stringify(wbD));
+
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));
