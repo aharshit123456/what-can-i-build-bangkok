@@ -83,6 +83,14 @@ interface Props {
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+/**
+ * The plot, its edges and the ground lines change on every edit. MapLibre cuts a GeoJSON source into tiles in a
+ * worker and re-cuts every visible tile on each setData; with the default maxzoom (18) that was ~16 tiles per call.
+ * Tiles up to z17 are over-zoomed beyond it: about 3.6 cm per tile unit at this latitude (under a pixel up to
+ * z22), and with no simplification (tolerance 0) the outline keeps every vertex. A small buffer keeps line joins
+ * whole at tile edges (the widest line is 12 px).
+ */
+const EDIT_SOURCE = { maxzoom: 17, tolerance: 0, buffer: 16 } as const;
 const DEFAULT_FOV = 36.87; // MapLibre's default vertical field of view
 const STREET_FOV = 68;
 const STREET_EYE = 1.7; // m above the road
@@ -107,6 +115,9 @@ export function MapView(p: Props) {
   const rotLabel = useRef<maplibregl.Marker | null>(null);
   const layerRef = useRef<ThreeLayer | null>(null);
   const readyRef = useRef(false);
+  /** last data sent to each overlay source (and the hidden-buildings filter): unchanged data is not sent again */
+  const sent = useRef(new Map<string, string>());
+  const groundFrame = useRef(0);
   const cb = useRef(p);
   cb.current = p;
   // no WebGL: no map at all, a message in its place; the panel works from the plot alone (spec §10.4)
@@ -173,7 +184,7 @@ export function MapView(p: Props) {
           },
         });
       }
-      map.addSource('ground', { type: 'geojson', data: EMPTY });
+      map.addSource('ground', { type: 'geojson', data: EMPTY, ...EDIT_SOURCE });
       map.addSource('gov-road', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'gov-road', type: 'line', source: 'gov-road', paint: { 'line-color': FRONTAGE_COLOR, 'line-width': 5, 'line-opacity': 0.28 } });
       map.addLayer({ id: 'ground-fill', type: 'fill', source: 'ground', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'opacity'] } });
@@ -186,7 +197,7 @@ export function MapView(p: Props) {
         paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-dasharray': [3, 2] },
       });
       // the plot: subtle fill, cased outline, and a heavier frontage edge
-      map.addSource('plot', { type: 'geojson', data: EMPTY });
+      map.addSource('plot', { type: 'geojson', data: EMPTY, ...EDIT_SOURCE });
       map.addLayer({ id: 'plot-fill', type: 'fill', source: 'plot', filter: ['==', ['get', 'kind'], 'fill'], paint: { 'fill-color': '#ffcf56', 'fill-opacity': 0.2 } });
       map.addLayer({ id: 'plot-casing', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'edge'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.95 } });
       map.addLayer({ id: 'plot-line', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'edge'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#15181c', 'line-width': 3 } });
@@ -201,7 +212,7 @@ export function MapView(p: Props) {
       map.addLayer({ id: 'rotate-ov-guide', type: 'line', source: 'rotate-ov', filter: ['==', ['get', 'kind'], 'guide'], paint: { 'line-color': '#1f2933', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
       map.addLayer({ id: 'rotate-ov-arc', type: 'line', source: 'rotate-ov', filter: ['==', ['get', 'kind'], 'arc'], paint: { 'line-color': '#ff8a00', 'line-width': 2.5 } });
       map.addLayer({ id: 'rotate-ov-pivot', type: 'circle', source: 'rotate-ov', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': '#ff8a00', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
-      map.addSource('plot-edges', { type: 'geojson', data: EMPTY });
+      map.addSource('plot-edges', { type: 'geojson', data: EMPTY, ...EDIT_SOURCE });
       map.addLayer({ id: 'plot-edges-hit', type: 'line', source: 'plot-edges', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0.01 } });
       map.on('click', 'plot-edges-hit', (e) => {
         if (!e.originalEvent.altKey || rotatingRef.current) return; // alt/option-click an edge to make it the frontage
@@ -278,7 +289,9 @@ export function MapView(p: Props) {
       // one drag = one undo step: the gesture lasts while a pointer is down on the map; on release the pending frame
       // is flushed first, so the drag's last position stays in its step
       map.getCanvasContainer().addEventListener('pointerdown', () => cb.current.onPlotGestureStart?.(), true);
-      window.addEventListener('pointerup', () => { if (raf) { cancelAnimationFrame(raf); emit(); } cb.current.onPlotGestureEnd?.(); }, true);
+      const release = () => { if (raf) { cancelAnimationFrame(raf); emit(); } cb.current.onPlotGestureEnd?.(); };
+      window.addEventListener('pointerup', release, true);
+      window.addEventListener('pointercancel', release, true);
       draw.on('change', () => {
         // ignore the half-drawn polygon while in polygon mode; 'finish' emits the closed one
         if (draw.getMode() !== 'select') return;
@@ -314,6 +327,7 @@ export function MapView(p: Props) {
       // map.remove() loses the context on purpose: that is not a reset
       canvas.removeEventListener('webglcontextlost', onLost);
       readyRef.current = false;
+      sent.current.clear(); // a new map starts with empty sources
       drawRef.current?.stop();
       map.remove();
       mapRef.current = null;
@@ -578,7 +592,7 @@ export function MapView(p: Props) {
     syncZoneAreas();
     syncBuildings();
     syncHidden();
-    syncGround();
+    syncGroundNow();
     syncRoad();
     layerRef.current?.setSite(cb.current.site, siteInfo());
     layerRef.current?.setDesigns(cb.current.designA, cb.current.designB);
@@ -607,6 +621,11 @@ export function MapView(p: Props) {
     const map = mapRef.current;
     if (!readyRef.current || !map) return;
     const ids = cb.current.hiddenBuildingIds;
+    // a dragged corner gives a new list on every move, almost always with the same buildings: a filter change
+    // re-lays out every building tile, so only a different list is sent
+    const key = ids.join('\u0001');
+    if (sent.current.get('hidden-filter') === key) return;
+    sent.current.set('hidden-filter', key);
     for (const b of BUILDING_LAYERS) {
       const bySrc: maplibregl.FilterSpecification = ['==', ['get', 'hsrc'], b.src];
       map.setFilter(b.id, ids.length ? ['all', bySrc, ['!', ['in', ['get', 'id'], ['literal', ids]]]] : bySrc);
@@ -618,16 +637,30 @@ export function MapView(p: Props) {
     const r = cb.current.governingRoad;
     (map.getSource('gov-road') as maplibregl.GeoJSONSource)?.setData(r ? { type: 'FeatureCollection', features: [r as unknown as Feature] } : EMPTY);
   }
+  // the ground, plot and edge overlays: written at most once per frame, and only the sources whose data changed
   function syncGround() {
+    if (!readyRef.current || !mapRef.current || groundFrame.current) return;
+    groundFrame.current = requestAnimationFrame(() => { groundFrame.current = 0; syncGroundNow(); });
+  }
+  function setIfChanged(map: maplibregl.Map, id: string, data: FeatureCollection) {
+    const src = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    const key = JSON.stringify(data);
+    if (sent.current.get(id) === key) return;
+    sent.current.set(id, key);
+    src.setData(data);
+  }
+  function syncGroundNow() {
     const map = mapRef.current;
     if (!readyRef.current || !map) return;
+    if (groundFrame.current) { cancelAnimationFrame(groundFrame.current); groundFrame.current = 0; }
     const { site, frame, visibility } = cb.current;
-    (map.getSource('ground') as maplibregl.GeoJSONSource)?.setData(site ? groundFeatures(site, frame, visibility) : EMPTY);
-    (map.getSource('plot') as maplibregl.GeoJSONSource)?.setData(site ? plotFeatures(site, frame) : EMPTY);
+    setIfChanged(map, 'ground', site ? groundFeatures(site, frame, visibility) : EMPTY);
+    setIfChanged(map, 'plot', site ? plotFeatures(site, frame) : EMPTY);
     const edges: Feature[] = site
       ? site.ring.map((a, i) => ({ type: 'Feature', properties: { edge: i }, geometry: { type: 'LineString', coordinates: [frame.toLngLat(a), frame.toLngLat(site.ring[(i + 1) % site.ring.length])] } }))
       : [];
-    (map.getSource('plot-edges') as maplibregl.GeoJSONSource)?.setData({ type: 'FeatureCollection', features: edges });
+    setIfChanged(map, 'plot-edges', { type: 'FeatureCollection', features: edges });
   }
 
   useEffect(syncZoning, [p.zoning]);

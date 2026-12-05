@@ -24,7 +24,35 @@ export const DEFAULT_DESIGN_PARAMS: DesignParams = { ftfLow: 2.9, podiumFloors: 
 
 const m2 = (x: number) => `${fmt(x)} m²`;
 
+/**
+ * Designs A and B are pure functions of (site, params): the app builds them for the cards and the 3D view, and the
+ * starter library builds them again (presets 'A', 'B', 'mistake-over-far'). Remember the last few per site object so
+ * the same design is not rebuilt on every edit. A design asked for without a mesh is the meshed one with
+ * `mesh: null` (the mesh is the only field `withMesh` changes); a cached meshless one is rebuilt when a mesh is asked for.
+ */
+const memo = new WeakMap<SiteResult, Map<string, { mesh?: DesignResult; bare?: DesignResult }>>();
+const MEMO_PER_SITE = 6;
+function memoised(which: 'A' | 'B', site: SiteResult, p: DesignParams, withMesh: boolean, build: () => DesignResult): DesignResult {
+  let bySite = memo.get(site);
+  if (!bySite) memo.set(site, (bySite = new Map()));
+  const key = `${which}|${p.ftfLow}|${p.podiumFloors}|${p.ftfPodium}|${p.ftfTower}|${p.towerPlate}|${p.unitSize}`;
+  let e = bySite.get(key);
+  if (!e) {
+    if (bySite.size >= MEMO_PER_SITE) bySite.delete(bySite.keys().next().value!);
+    bySite.set(key, (e = {}));
+  }
+  if (withMesh) return (e.mesh ??= build());
+  return (e.bare ??= e.mesh ? { ...e.mesh, mesh: null } : build());
+}
+
 export function designA(site: SiteResult, p: DesignParams, withMesh = true): DesignResult {
+  return memoised('A', site, p, withMesh, () => buildA(site, p, withMesh));
+}
+export function designB(site: SiteResult, p: DesignParams, withMesh = true): DesignResult {
+  return memoised('B', site, p, withMesh, () => buildB(site, p, withMesh));
+}
+
+function buildA(site: SiteResult, p: DesignParams, withMesh: boolean): DesignResult {
   const S = new Scope();
   try {
     const sky = site.sky, low = site.low, lim = low.limits;
@@ -86,7 +114,7 @@ export function designA(site: SiteResult, p: DesignParams, withMesh = true): Des
   }
 }
 
-export function designB(site: SiteResult, p: DesignParams, withMesh = true): DesignResult {
+function buildB(site: SiteResult, p: DesignParams, withMesh: boolean): DesignResult {
   const S = new Scope();
   try {
     const sky = site.sky, high = site.high, lim = high.limits;

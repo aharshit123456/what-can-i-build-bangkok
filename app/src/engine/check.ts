@@ -128,32 +128,50 @@ function openSpaceBreakdown(
     };
   }
 
-  // Fix 2: a smaller footprint (the podium for B), keeping everything else the same
-  let fixFootprint: OpenSpaceBreakdown['fixFootprint'];
+  // Fix 2: a smaller footprint (the podium for B), keeping everything else the same. The search (a 32-step
+  // bisection of offsets and booleans) is only needed when the inspector or an export shows it, so a failing design
+  // computes it on first read, from a copy of its footprint outline (the scope's sections are freed by then).
+  type Fix = OpenSpaceBreakdown['fixFootprint'];
+  const fixOf = (S2: Scope, fp: CrossSection): Fix => {
+    const g = largestFootprintForPlanting(S2, fp, site.ring, A, paved > 0, needFor);
+    const fa = area(g);
+    if (fa < 1) return { resolves: false, note: 'No footprint size works: even a minimal footprint leaves too little permeable ground once the paved fire ring is subtracted.' };
+    const reduction = coverage - fa;
+    const stallsLost = podiumFloors > 0 ? Math.floor((reduction * podiumFloors) / Y10.parkingAreaPerStall) : 0;
+    const towerNote = towerPlate && fa < towerPlate ? ` The tower plate (${m2(towerPlate)}) would also have to shrink to fit.` : '';
+    const parkNote = podiumFloors > 0 ? ` That loses about ${stallsLost} podium parking stalls (${podiumFloors} floors × ${m2(reduction)} ÷ 30 m²/car), which would then need a basement or would fail B6.` : '';
+    return {
+      resolves: true, footprint: fa, reduction, stallsLost,
+      note: `Shrinking the ${podiumFloors > 0 ? 'podium' : 'footprint'} from ${m2(coverage)} to about ${m2(fa)} (−${m2(reduction)}) leaves enough permeable ground.${parkNote}${towerNote}`,
+    };
+  };
+  let fixFootprint: Fix | undefined;
+  let lazyFix: (() => Fix) | null = null;
   if (passes) fixFootprint = { resolves: true, note: 'Not needed.' };
   else if (!footprint) fixFootprint = { resolves: false, note: 'No footprint generated.' };
+  else if (EAGER_Z4_FIX.on) fixFootprint = fixOf(S, footprint);
   else {
-    const g = largestFootprintForPlanting(S, footprint, site.ring, A, paved > 0, needFor);
-    const fa = area(g);
-    if (fa < 1) fixFootprint = { resolves: false, note: 'No footprint size works: even a minimal footprint leaves too little permeable ground once the paved fire ring is subtracted.' };
-    else {
-      const reduction = coverage - fa;
-      const stallsLost = podiumFloors > 0 ? Math.floor((reduction * podiumFloors) / Y10.parkingAreaPerStall) : 0;
-      const towerNote = towerPlate && fa < towerPlate ? ` The tower plate (${m2(towerPlate)}) would also have to shrink to fit.` : '';
-      const parkNote = podiumFloors > 0 ? ` That loses about ${stallsLost} podium parking stalls (${podiumFloors} floors × ${m2(reduction)} ÷ 30 m²/car), which would then need a basement or would fail B6.` : '';
-      fixFootprint = {
-        resolves: true, footprint: fa, reduction, stallsLost,
-        note: `Shrinking the ${podiumFloors > 0 ? 'podium' : 'footprint'} from ${m2(coverage)} to about ${m2(fa)} (−${m2(reduction)}) leaves enough permeable ground.${parkNote}${towerNote}`,
-      };
-    }
+    const outline = toPolys(footprint);
+    lazyFix = () => {
+      const S2 = new Scope();
+      try { return fixOf(S2, cs(S2, outline)); } finally { S2.free(); }
+    };
   }
 
-  return {
+  const out = {
     plotArea: A, footprint: coverage, openProvided: open, openReqZ3: os.openReqZ3, openReqB3: b3, openRequired,
-    openBinding: os.openReqZ3 > b3 ? 'Z3' : 'B3', paved, permeable, plantedBase: opts.plantedBase, plantedRequired,
-    shortfall, passes, fixLandscaping, fixFootprint,
+    openBinding: (os.openReqZ3 > b3 ? 'Z3' : 'B3') as OpenSpaceBreakdown['openBinding'], paved, permeable, plantedBase: opts.plantedBase, plantedRequired,
+    shortfall, passes, fixLandscaping,
+    get fixFootprint(): Fix {
+      if (!fixFootprint && lazyFix) { fixFootprint = lazyFix(); lazyFix = null; }
+      return fixFootprint!;
+    },
   };
+  return out;
 }
+
+/** Tests only: compute the Z4 footprint fix eagerly, from the footprint section itself (the pre-lazy path). */
+export const EAGER_Z4_FIX = { on: false };
 
 function minBoundaryDistance(site: SiteResult, polys: Polys, includeFront: boolean): number {
   const ring = site.ring, n = ring.length;
