@@ -20,6 +20,8 @@ export interface LibEntry {
 
 const STATUS_RANK: Record<string, number> = { pass: 0, conditional: 1, fail: 2 };
 export const statusOf = (e: LibEntry): 'pass' | 'conditional' | 'fail' | 'na' => (e.view ? e.view.v.status : 'na');
+/** The verdict words, the same in the panel, the library list, the gallery and the compare table. 'na': the design cannot be placed on this plot. */
+export const VERDICT_WORDS = { pass: 'PASS', conditional: 'CONDITIONAL', fail: 'FAIL', na: 'NOT POSSIBLE HERE' } as const;
 
 /** Real designs before lessons; pass, conditional, fail, not applicable; then counted GFA, largest first. Stable. */
 export function rankEntries(entries: LibEntry[]): LibEntry[] {

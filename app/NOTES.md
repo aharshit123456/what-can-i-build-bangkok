@@ -560,3 +560,19 @@ A tester who hadn't seen the code attacked the live site. Fixed, each with the t
 - **"GFA ≤ 8 × 2,000 m² = 16,001 m²":** the plot was 2,000.1 m². Products now show the plot area to 0.1 m² when it isn't whole.
 - **Names over 120 characters** are cut on import (rename already did this).
 - Not changed: `w=0x10` reads as 16 (harmless). What held up is listed in the tester's report: bad links, a 5 MB GeoJSON, corrupted localStorage, the editor and rotate under stress, CSV sums.
+
+## Layout and wording pass (2026-12-05)
+
+Presentation only: no engine number, rule, verdict or checklist logic changed.
+
+- **Phones (≤ 820 px):** the panel header is no longer sticky (it took about 195 px of a 333 px panel), and its building-type hint is a little smaller. MapLibre's attribution, which is compact on maps ≤ 640 px but starts open and wraps to three lines, is folded to its (i) button once the map is idle (`MapView.tsx`, one line).
+- **Toast:** as wide as its text, up to `min(100%, 560px)` of a region inset 12 px each side; centred over the map on desktop (the region stops at `--ob-panel-w`) and raised to 56 px so it clears the attribution and the scale bar; at the bottom, full width at most, on phones.
+- **Map labels** (`ThreeLayer.ts` `Labels.place`, `.scene-label`): at most 220 px wide and wrapping; slid inside the map (4 px margin) instead of cut off at the edge; they also keep clear of the gallery button, the zoom buttons and the legend (their rects are re-read every 30 frames). The overlap hiding is unchanged. With designs shown, the sky plane and envelope labels keep only their title line. Verdict text on the map is `mapHeadline()` (tested): the first sentence without its trailing rule citation and without the design's own name, cut to "<first clause>: see the checklist" past 72 characters. The panel keeps the full headline.
+- **Tour bar on phones:** smaller padding and caption; while it is on, the panel gets 130 px of bottom padding so the cards can be scrolled clear of it (`body:has(.tour-bar)`).
+- **Words:** the verdict strip shows the design name, never "A"/"B". One verdict vocabulary, `VERDICT_WORDS` in `design/library.ts` (PASS / CONDITIONAL / FAIL / NOT POSSIBLE HERE), used by the panel, the library list, the gallery and the compare table (the list had COND. and N/A). Library rows: "7 storeys · 22 m · 9,638 m² · FAR 4.8 · 160 units" (rooms for hotels). Tab title "What can I build here? · Bangkok".
+- **Developer text removed:** "Engine x ms per rebuild"; "Re-run scripts/fetch-osm.mjs with a wider bbox" (now: the plot is outside the area where 3D buildings and roads are mapped; enter the road width by hand); "Point-in-polygon of the plot centroid…" (now: zone read at the plot's centre, from an unofficial digitisation of the 2013 plan).
+- **Precision:** FAR to 1 decimal in summaries (strip, map labels, library, gallery, compare, tour caption); 2 decimals stay in the selected card's FAR row, the checklist and the editor totals (where 7.96 against 8.0 matters). Card height "slab 14.5 m · top 15.7 m". Rule guide C1 "slab 23.0 m"; the C1 rule value reads "slab height ≥ 23 m".
+- **Outside ย.10** the building-type hint says the type rules are encoded for ย.10 only, instead of "Allowed at any size in ย.10…".
+- **Legend** raised to 42 px from the bottom so it clears the attribution at 1280×720.
+- **Rule codes in sentences:** plain words first, the code as a chip or in brackets: the road-width tier ("Road under 10 m: build at least 6 m from the road centreline (B1). No high-rise (H1)."), the regime cards (floor area cap, open space required, largest footprint), "binding C2" → "size set by C2", "Using the zone at the centroid (G4)" → "The zone at the plot's centre is used [G4]".
+- **Test scripts updated for changed display text:** `nowebgl.mjs` finds the high-rise strip card by its name ("Tower on podium") instead of "B"; `breakit.mjs` 03 matches the new outside-data wording.

@@ -3,11 +3,12 @@ import { useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { fmt } from '../engine/limits';
 import { RuleChip } from './RuleGuide';
-import { firstFail, statusOf, type LibEntry, type LibView } from '../design/library';
+import { USES } from '../rules/uses';
+import { firstFail, statusOf, VERDICT_WORDS, type LibEntry, type LibView } from '../design/library';
 
 type Filter = 'all' | 'pass' | 'fail' | 'lesson';
 const FILTERS: [Filter, string][] = [['all', 'All'], ['pass', 'Passing'], ['fail', 'Failing'], ['lesson', 'Mistakes']];
-const VERDICT = { pass: 'PASS', conditional: 'COND.', fail: 'FAIL', na: 'N/A' } as const;
+const VERDICT = VERDICT_WORDS;
 const FAMILY = { low: 'low-rise', high: 'high-rise', lesson: 'common mistake' } as const;
 
 export function LibraryList({ entries, selected, compare, onSelect, onCompare, mineTail }: {
@@ -48,7 +49,7 @@ export function LibraryList({ entries, selected, compare, onSelect, onCompare, m
           <span className={`chip fam-${e.family}`}>{FAMILY[e.family]}</span>
           <span className={`verdict ${st === 'na' ? 'na' : st}`}>{VERDICT[st]}</span>
           {d && d.floors.length > 0 ? (
-            <span className="lib-facts">{d.floors.length} st · {d.topHeight.toFixed(0)} m · {fmt(d.countedGfa)} m² · FAR {d.stats.far.toFixed(2)}{d.stats.units ? ` · ${d.stats.units} u` : ''}</span>
+            <span className="lib-facts">{d.floors.length} {d.floors.length === 1 ? 'storey' : 'storeys'} · {d.topHeight.toFixed(0)} m · {fmt(d.countedGfa)} m² · FAR {d.stats.far.toFixed(1)}{d.stats.units ? ` · ${d.stats.units} ${USES[d.useId].unit?.plural ?? 'units'}` : ''}</span>
           ) : (
             <span className="lib-facts">{e.notApplicable ?? e.error ?? (e.view ? e.view.v.headline : '')}</span>
           )}
@@ -84,12 +85,12 @@ export function LibraryList({ entries, selected, compare, onSelect, onCompare, m
 /** Two columns: only what differs between the selected and the compare design. */
 export function CompareDiff({ a, b, onClose }: { a: LibView; b: LibView; onClose: () => void }) {
   const facts: [string, (v: LibView) => string][] = [
-    ['Verdict', (v) => v.v.status.toUpperCase()],
+    ['Verdict', (v) => VERDICT_WORDS[v.v.status]],
     ['Regime', (v) => v.d.regime],
     ['Storeys', (v) => String(v.d.floors.length)],
     ['Height (slab)', (v) => `${v.d.slabHeight.toFixed(1)} m`],
     ['GFA counted', (v) => `${fmt(v.d.countedGfa)} m²`],
-    ['FAR', (v) => v.d.stats.far.toFixed(2)],
+    ['FAR', (v) => v.d.stats.far.toFixed(1)],
     ['Footprint', (v) => `${fmt(v.d.coverage)} m²`],
     ['Units', (v) => String(v.d.stats.units)],
     ['Parking', (v) => `${v.d.stats.parkingProvided} / ${v.d.stats.parkingRequired}`],

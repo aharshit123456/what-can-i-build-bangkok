@@ -3,12 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SiteResult } from '../engine/types';
 import { fmt } from '../engine/limits';
 import { USES } from '../rules/uses';
-import { firstFail, statusOf, type LibEntry, type Pinned } from '../design/library';
+import { firstFail, statusOf, VERDICT_WORDS, type LibEntry, type Pinned } from '../design/library';
 import { DesignThumb, thumbProjection } from './Thumb';
 import { RuleChip } from './RuleGuide';
 
 type Tab = 'all' | 'pass' | 'low' | 'high' | 'lesson' | 'mine';
-const VERDICT = { pass: 'PASS', conditional: 'CONDITIONAL', fail: 'FAIL', na: 'NOT POSSIBLE HERE' } as const;
+const VERDICT = VERDICT_WORDS;
 
 export function Gallery({ entries, site, pinned, selected, compare, onPick, onCompare, onClose, onDesignText }: {
   entries: LibEntry[];
@@ -91,8 +91,8 @@ export function Gallery({ entries, site, pinned, selected, compare, onPick, onCo
                       <span><b>{d.floors.length}</b> storeys</span>
                       <span><b>{d.topHeight.toFixed(0)}</b> m</span>
                       <span><b>{fmt(d.countedGfa)}</b> m²</span>
-                      <span>FAR <b>{d.stats.far.toFixed(2)}</b></span>
-                      {d.stats.units > 0 && <span><b>{d.stats.units}</b> units</span>}
+                      <span>FAR <b>{d.stats.far.toFixed(1)}</b></span>
+                      {d.stats.units > 0 && <span><b>{d.stats.units}</b> {USES[d.useId].unit?.plural ?? 'units'}</span>}
                     </div>
                   ) : (
                     <div className="g-why">{e.notApplicable ?? e.error ?? e.view?.v.headline ?? ''}</div>

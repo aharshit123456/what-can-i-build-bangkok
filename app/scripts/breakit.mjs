@@ -20,7 +20,7 @@ const ONLY = process.env.ONLY;
 const SCENARIOS = [
   ['01-zone-y9', `?plot=${Y9}`, { has: ['NOT ASSESSED', 'ย.9'], not: ['PASS 5 storeys'] }],
   ['02-crosses-zone-boundary', `?plot=${CROSS}`, { has: ['CONDITIONAL', 'also touches'] }],
-  ['03-outside-osm-data', `?plot=${SILOM}`, { has: ['outside the area with pre-loaded OSM'] }],
+  ['03-outside-osm-data', `?plot=${SILOM}`, { has: ['outside the area where 3D buildings and roads are mapped'] }],
   ['04-bowtie-plot-in-link', `?plot=${BOWTIE}`, { has: ['edges cross'] }],
   ['05-garbage-plot-in-link', '?plot=hello;1,2', { has: ['need at least 3'] }],
   ['06-w-negative', '?w=-5', { has: ['W = 6.0 m'] }],

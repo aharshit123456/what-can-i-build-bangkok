@@ -72,6 +72,17 @@ function designMats(): DesignMats {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/**
+ * A verdict headline cut down for a label on the map: its first sentence, without a trailing rule citation;
+ * still long → its first clause and "see the checklist". The full text stays in the panel.
+ */
+export function mapHeadline(headline: string, name: string): string {
+  let s = headline.split(/(?<=\.)\s/)[0].replace(/\.$/, '').replace(/\s*\([^()]*\b[A-Z]\d[^()]*\)$/, '');
+  if (name && s.startsWith(name + ' ')) s = s.slice(name.length + 1).replace(/^./, (c) => c.toUpperCase());
+  if (s.length > 72) s = `${s.split(':')[0]}: see the checklist`;
+  return s;
+}
+
 interface LabelSpec {
   key: string;
   pos: [number, number, number];
@@ -118,9 +129,29 @@ class Labels {
     }
   }
 
+  /** map controls and overlays (gallery button, zoom buttons, legend) that labels keep clear of; re-read every 30 frames */
+  private obstacles: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  private obstacleAge = 0;
+
+  private readObstacles(): void {
+    // the gallery button is the app's, not the map's: look in the whole document (each of these exists once)
+    const r0 = this.root.getBoundingClientRect();
+    this.obstacles = [...this.root.ownerDocument.querySelectorAll('.gallery-fab, .maplibregl-ctrl-top-right .maplibregl-ctrl, .map-legend')]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ x0: r.left - r0.left - 3, y0: r.top - r0.top - 3, x1: r.right - r0.left + 3, y1: r.bottom - r0.top + 3 }));
+  }
+
   place(proj: THREE.Matrix4, w: number, h: number, vis: SceneVisibility): void {
-    const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    if (this.obstacleAge-- <= 0) { this.obstacleAge = 30; this.readObstacles(); }
+    const placed: { x0: number; y0: number; x1: number; y1: number }[] = [...this.obstacles];
     const list = [...this.items.values()].sort((a, b) => b.priority - a.priority);
+    // with designs on the plot, the envelope and sky plane labels keep only their title line (CSS), so the plot stays visible
+    const compact = vis.designA || vis.designB;
+    if (this.root.classList.contains('compact') !== compact) {
+      this.root.classList.toggle('compact', compact);
+      for (const it of list) it.w = 0;
+    }
     for (const it of list) {
       const shown = vis.labels && (it.group === null || (vis[it.group] && this.revealOf(it.group) > 0.98));
       if (!shown) { it.el.style.display = 'none'; continue; }
@@ -131,17 +162,24 @@ class Labels {
       if (x < -200 || x > w + 200 || y < -100 || y > h + 200) { it.el.style.display = 'none'; continue; }
       it.el.style.display = '';
       if (!it.w) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; }
-      // box as laid out by the CSS anchor (centred above the point; the frontage label sits below it)
+      // box as laid out by the CSS anchor (centred above the point; the frontage label sits below it),
+      // then slid inside the map so a label near the edge is not cut off
       const below = it.cls.includes('frontage');
-      const base = { x0: x - it.w / 2, x1: x + it.w / 2, y0: below ? y + 6 : y - 6 - it.h, y1: below ? y + 6 + it.h : y - 6 };
-      // on a collision with a higher-priority label, try nudging up/down before giving up
+      const M = 4;
+      const cx = it.w + 2 * M >= w ? w / 2 : Math.min(Math.max(x, it.w / 2 + M), w - it.w / 2 - M);
+      const base = { x0: cx - it.w / 2, x1: cx + it.w / 2, y0: below ? y + 6 : y - 6 - it.h, y1: below ? y + 6 + it.h : y - 6 };
+      const inside = (o: number) => base.y0 + o >= M && base.y1 + o <= h - M;
+      // on a collision with a higher-priority label, try nudging up/down before giving up; stay inside the map;
       let dy: number | null = null;
-      for (const off of [0, -(it.h + 4), it.h + 4, -2 * (it.h + 4), 2 * (it.h + 4)]) {
+      const clampY = base.y0 < M ? M - base.y0 : base.y1 > h - M ? h - M - base.y1 : 0;
+      // upwards first: below a label is usually the plot itself
+      for (const off of [0, -(it.h + 4), -2 * (it.h + 4), it.h + 4, 2 * (it.h + 4)].map((o) => o + clampY)) {
+        if (!inside(off) && it.h + 2 * M < h) continue;
         if (!placed.some((q) => base.x0 < q.x1 && base.x1 > q.x0 && base.y0 + off < q.y1 && base.y1 + off > q.y0)) { dy = off; break; }
       }
       if (dy === null) { it.el.style.display = 'none'; continue; }
       placed.push({ ...base, y0: base.y0 + dy, y1: base.y1 + dy });
-      it.el.style.transform = `translate(${x.toFixed(1)}px, ${(y + dy).toFixed(1)}px)`;
+      it.el.style.transform = `translate(${cx.toFixed(1)}px, ${(y + dy).toFixed(1)}px)`;
     }
   }
 
@@ -449,15 +487,15 @@ export class ThreeLayer implements CustomLayerInterface {
         // at the rear of the plot, on the ground, so it does not cover design A
         const s = site.sky;
         const c: Vec2 = [s.a[0] + s.t[0] * (site.frontageLength / 2) + s.u[0] * s.dMax, s.a[1] + s.t[1] * (site.frontageLength / 2) + s.u[1] * s.dMax];
-        specs.push({ key: id, pos: [c[0], c[1], 1], group, cls: `fail wide${sel}`, html: esc(v.headline), priority: sel ? 100 : 90 });
+        specs.push({ key: id, pos: [c[0], c[1], 1], group, cls: `fail wide${sel}`, html: `<b>${esc(d.name)}</b><br>${esc(mapHeadline(v.headline, d.name))}`, priority: sel ? 100 : 90 });
         continue;
       }
       const top = d.floors[d.floors.length - 1];
       const c = centroidOf(top.polys);
       const storeys = d.stats.podiumFloors ? `${d.stats.podiumFloors} + ${d.stats.towerFloors} storeys` : `${d.floors.length} storeys`;
-      const facts = `${storeys} · H ${d.slabHeight.toFixed(1)} m · FAR ${d.stats.far.toFixed(2)}`;
+      const facts = `${storeys} · ${d.slabHeight.toFixed(1)} m · FAR ${d.stats.far.toFixed(1)}`;
       const cls = v.status === 'fail' ? 'fail' : v.status === 'conditional' ? 'cond' : 'pass';
-      const head = v.status === 'pass' ? `<b>${esc(d.name)}</b>` : `<b>${esc(d.name)}</b><br>${esc(v.headline)}`;
+      const head = v.status === 'pass' ? `<b>${esc(d.name)}</b>` : `<b>${esc(d.name)}</b><br>${esc(mapHeadline(v.headline, d.name))}`;
       specs.push({ key: id, pos: [c[0], c[1], d.topHeight + 3], group, cls: `${cls}${sel}`, html: `${head}<br><span>${esc(facts)}</span>`, priority: (sel ? 100 : 80) + (v.status === 'fail' ? 5 : 0) });
     }
     this.labels.setChannel('designs', specs);

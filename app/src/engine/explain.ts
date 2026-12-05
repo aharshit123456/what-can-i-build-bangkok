@@ -32,7 +32,7 @@ export function explainRules(site: SiteResult, designs: { A?: DesignResult; B?: 
   out.L1 = `neighbour edges ${Y10.lowNeighbour} m at every level (9 < H < 23 m)`;
   out.L2 = 'covered by L1/L3 (≥ 2 m)';
   out.L3 = `LOW footprint ${m2(low.bands[0].area)}`;
-  out.C1 = `LOW envelope capped at slab 23.00 m (top ${low.topHeight.toFixed(1)} m)`;
+  out.C1 = `LOW envelope capped at slab 23.0 m (top ${low.topHeight.toFixed(1)} m)`;
   out.C2 = `LOW: total floor area < 10,000 m² (FAR would allow ${m2(gfa)})`;
   out.C3 = gfa > Y10.largeGfa ? 'any design here > 2,000 m² → large building (parking etc.)' : 'small plot';
   out.H1 = high.allowed ? `passes: frontage ${site.frontageLength.toFixed(1)} m, W ${W.toFixed(1)} m${W < 18 && gfa > 30000 ? ' (GFA ≤ 30,000 since W < 18)' : ''}` : `FAILS → HIGH envelope empty (${high.reason?.replace('H1 fails: ', '')})`;
