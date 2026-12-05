@@ -47,6 +47,7 @@ import { exportCSV, exportGLB, download } from './export/exporters';
 import type { Controls, MapApi } from './onboarding/controls';
 import { nextFrames } from './onboarding/controls';
 import { Onboarding, HelpMenu, useOnboarding } from './onboarding/Onboarding';
+import { hasWebGL } from './map/webgl';
 import { plotKeyOf, type Watch } from './onboarding/guideSteps';
 import './App.css';
 
@@ -618,7 +619,9 @@ export default function App() {
   }, [site, plot, slotA, slotB, zone, mine, roadLabel, wOverride, estimate, computed, shareUrl]);
 
   // ---- onboarding: one typed control surface for the tour, the guide and the test scripts
-  const ob = useOnboarding();
+  // no WebGL → no map (MapView shows a message): the welcome card and the tour, which play on the map, are skipped
+  const [webgl] = useState(hasWebGL);
+  const ob = useOnboarding(webgl);
   const mapApi = useRef<MapApi | null>(null);
   const live = useRef({ wOverride, selected, view, showSky, showDesigns, showLabels, planView, options, site, viewA, viewB, roadLabel, wEstimated, dataReady: false });
   live.current = { wOverride, selected, view, showSky, showDesigns, showLabels, planView, options, site, viewA, viewB, roadLabel, wEstimated, dataReady: !!buildings && roads.length > 0 && zoning.length > 0 };
@@ -717,6 +720,7 @@ export default function App() {
         orbit={orbit}
         onOrbitStop={() => setOrbit(false)}
         apiRef={mapApi}
+        webgl={webgl}
       />
       {editor.session && site ? (
         <Editor site={site} ed={editor} view={editView} starts={library} options={options} onOptions={setOptions}

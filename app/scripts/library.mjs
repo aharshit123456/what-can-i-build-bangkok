@@ -38,6 +38,12 @@ try {
   ws.addEventListener('message', (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+    // leaving a page with unsaved editor changes asks "Leave site?" (beforeunload), which blocks Page.navigate: leave.
+    // Any other dialog (alert/confirm/prompt) is an error: the app must never use them.
+    if (msg.method === 'Page.javascriptDialogOpening') {
+      if (msg.params.type !== 'beforeunload') errors.push(`dialog: ${msg.params.type} ${msg.params.message}`);
+      ws.send(JSON.stringify({ id: ++id, method: 'Page.handleJavaScriptDialog', params: { accept: true } }));
+    }
     if (msg.method === 'Runtime.exceptionThrown') errors.push('exception: ' + (msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text).split('\n')[0]);
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push('console.error: ' + msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]);
   });

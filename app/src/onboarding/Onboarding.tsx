@@ -19,10 +19,13 @@ export interface OnboardingState {
   idle(nudge?: boolean): void;
   /** bumps when the tour should replay while already in the tour phase */
   runId: number;
+  /** false without WebGL (no map): no welcome, no tour; tour() opens the step-by-step guide instead */
+  canTour: boolean;
 }
 
-export function useOnboarding(): OnboardingState {
-  const [phase, setPhase] = useState<Phase>(PHASE0);
+/** `map`: is there a map (WebGL)? Without one the welcome card and the tour, which play on the map, are skipped. */
+export function useOnboarding(map = true): OnboardingState {
+  const [phase, setPhase] = useState<Phase>(() => (map || (PHASE0 !== 'welcome' && PHASE0 !== 'tour') ? PHASE0 : 'idle'));
   const [guideFrom, setGuideFrom] = useState(0);
   const [nudge, setNudge] = useState(false);
   const [runId, setRunId] = useState(0);
@@ -32,10 +35,13 @@ export function useOnboarding(): OnboardingState {
     const t = setTimeout(() => setNudge(false), 30000);
     return () => clearTimeout(t);
   }, [nudge]);
-  const tour = useCallback(() => { markSeen(); setNudge(false); setRunId((r) => r + 1); setPhase('tour'); }, []);
   const guide = useCallback((from = 0) => { markSeen(); setNudge(false); setGuideFrom(from); setPhase('guide'); }, []);
+  const tour = useCallback(() => {
+    if (!map) { guide(0); return; }
+    markSeen(); setNudge(false); setRunId((r) => r + 1); setPhase('tour');
+  }, [map, guide]);
   const idle = useCallback((n = false) => { markSeen(); setNudge(n); setPhase('idle'); }, []);
-  return { phase, guideFrom, nudge, tour, guide, idle, runId };
+  return { phase, guideFrom, nudge, tour, guide, idle, runId, canTour: map };
 }
 
 /** Everything on top of the tool: welcome card, tour caption bar and end card, guide spotlight, toasts. */
@@ -143,7 +149,7 @@ export function Onboarding({ ob, c, watch }: { ob: OnboardingState; c: Controls;
           watch={watch}
           from={ob.guideFrom}
           reduced={reduced}
-          onDone={() => { ob.idle(); setToast({ text: 'You’re set.', replay: true }); }}
+          onDone={() => { ob.idle(); setToast({ text: 'You’re set.', replay: ob.canTour }); }}
           onSkip={() => ob.idle()}
         />
       )}
@@ -171,12 +177,12 @@ export function HelpMenu({ ob, onGuide }: { ob: OnboardingState; onGuide?: () =>
   return (
     <div className="help">
       {ob.nudge && !open && (
-        <span className="help-nudge">New here? <button className="link" onClick={() => ob.guide(0)}>Guide</button> · <button className="link" onClick={ob.tour}>Tour</button></span>
+        <span className="help-nudge">New here? <button className="link" onClick={() => ob.guide(0)}>Guide</button>{ob.canTour && <> · <button className="link" onClick={ob.tour}>Tour</button></>}</span>
       )}
       <button className="help-btn" aria-label="Help: tour and guide" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>?</button>
       {open && (
         <div className="help-menu" role="menu">
-          <button role="menuitem" onClick={() => { setOpen(false); ob.tour(); }}>▶ Replay the tour <small>40 s</small></button>
+          {ob.canTour && <button role="menuitem" onClick={() => { setOpen(false); ob.tour(); }}>▶ Replay the tour <small>40 s</small></button>}
           <button role="menuitem" onClick={() => { setOpen(false); ob.guide(0); }}>☰ Show the guide <small>7 steps</small></button>
           {onGuide && <button role="menuitem" onClick={() => { setOpen(false); onGuide(); }}>§ Rule guide <small>what every code means</small></button>}
         </div>

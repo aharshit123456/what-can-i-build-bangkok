@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre finds its worker with `new URL('./maplibre-gl-worker.mjs', import.meta.url)`.
@@ -19,6 +19,7 @@ import { ThreeLayer, SCENE_COLORS, type DesignView, type SceneVisibility } from 
 import { PALETTE_A, PALETTE_B } from './massing';
 import type { RoadFeature } from '../data/site';
 import type { MapApi } from '../onboarding/controls';
+import { hasWebGL } from './webgl';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
@@ -73,6 +74,8 @@ interface Props {
   onRotatePointer?: (p: LngLat, shift: boolean) => void;
   /** confirm (left click) or cancel (right click) */
   onRotateEnd?: (confirm: boolean) => void;
+  /** WebGL tested by the caller (App tests once and also uses it for the onboarding); tested here if left out */
+  webgl?: boolean;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -100,25 +103,40 @@ export function MapView(p: Props) {
   const readyRef = useRef(false);
   const cb = useRef(p);
   cb.current = p;
+  // no WebGL: no map at all, a message in its place; the panel works from the plot alone (spec §10.4)
+  const [webgl, setWebgl] = useState(() => p.webgl ?? hasWebGL());
+  // the graphics context was lost during use (driver reset, GPU memory pressure): the 3D view has stopped
+  const [lost, setLost] = useState(false);
 
   // ---- map + draw setup (once)
   useEffect(() => {
-    if (!el.current) return;
-    const map = new maplibregl.Map({
-      container: el.current,
-      style: STYLE_URL,
-      center: p.center,
-      zoom: 17.2,
-      pitch: 60,
-      bearing: -20,
-      // the street-level preset uses 87°
-      maxPitch: 89,
-      maxZoom: 24,
-      canvasContextAttributes: { antialias: true },
-    });
+    if (!el.current || !webgl) return;
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: el.current,
+        style: STYLE_URL,
+        center: p.center,
+        zoom: 17.2,
+        pitch: 60,
+        bearing: -20,
+        // the street-level preset uses 87°
+        maxPitch: 89,
+        maxZoom: 24,
+        canvasContextAttributes: { antialias: true },
+      });
+    } catch (e) {
+      // the test passed but MapLibre still couldn't get a context: same message as no WebGL
+      console.warn('map not created:', e);
+      setWebgl(false);
+      return;
+    }
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+    const canvas = map.getCanvas();
+    const onLost = () => setLost(true);
+    canvas.addEventListener('webglcontextlost', onLost);
 
     map.on('load', () => {
       // hide the basemap's own building extrusions (we draw OSM buildings with our height chain)
@@ -281,6 +299,8 @@ export function MapView(p: Props) {
     });
 
     return () => {
+      // map.remove() loses the context on purpose: that is not a reset
+      canvas.removeEventListener('webglcontextlost', onLost);
       readyRef.current = false;
       drawRef.current?.stop();
       map.remove();
@@ -656,10 +676,26 @@ export function MapView(p: Props) {
     return c;
   }, [p.buildings]);
 
+  if (!webgl) {
+    return (
+      <div className="map-wrap no-map">
+        <div className="map-msg" role="status">
+          <b>This browser can’t show the 3D map</b> (WebGL is turned off or not supported). The rules, numbers and checklists on the right still work.
+          Try another browser, or turn on hardware acceleration.
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="map-wrap">
       <div ref={el} className="map" />
       <MapLegend counts={counts} />
+      {lost && (
+        <div className="map-msg map-lost" role="alert">
+          The 3D view stopped (the graphics card reset it).
+          <button className="primary" onClick={() => location.reload()}>Reload the view</button>
+        </div>
+      )}
     </div>
   );
 }
