@@ -139,8 +139,8 @@ describe('initialPhase', () => {
 describe('guide steps', () => {
   const base: Watch = { use: 'condo', plotKey: 'a', w: 6, selected: null, assumptionsKey: '{}' };
   const step = (id: string) => GUIDE.find((s) => s.id === id)!;
-  it('has six steps, each with a target', () => {
-    expect(GUIDE).toHaveLength(6);
+  it('has seven steps, each with a target', () => {
+    expect(GUIDE).toHaveLength(7);
     for (const s of GUIDE) expect(s.target).toBeTruthy();
   });
   it('each step moves on only for its own action', () => {
@@ -149,6 +149,7 @@ describe('guide steps', () => {
       ['plot', { plotKey: 'b' }],
       ['road', { w: 12 }],
       ['designs', { selected: 'A' }],
+      ['library', { selected: 'H-point-tower' }],
       ['assumptions', { assumptionsKey: '{"farBonus":0.2}' }],
     ];
     for (const [id, change] of cases) {
@@ -156,7 +157,8 @@ describe('guide steps', () => {
       expect(s.advance!(base, { ...base, ...change }), id).toBe(true);
       expect(s.advance!(base, base), `${id} unchanged`).toBe(false);
       // other steps' actions don't count
-      for (const [other, ch] of cases) if (other !== id) expect(s.advance!(base, { ...base, ...ch }), `${id} vs ${other}`).toBe(false);
+      // opening a starter also counts as opening a design
+      for (const [other, ch] of cases) if (other !== id && !(id === 'designs' && other === 'library')) expect(s.advance!(base, { ...base, ...ch }), `${id} vs ${other}`).toBe(false);
     }
     expect(step('share').advance).toBeUndefined();
   });

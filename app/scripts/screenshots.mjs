@@ -20,6 +20,11 @@ const SHOTS = [
   ['07-low-only-w6', '?cam=iso&view=LOW&sel=A'],
   ['08-high-only-w12', '?w=12&cam=iso&view=HIGH&sel=B'],
   ['09-z4-inspector-w12-selB', '?w=12&cam=iso&sel=B', "document.querySelector('.z4')?.scrollIntoView({block:'start'})"],
+  ['10-library-w12', '?w=12&cam=iso', "document.querySelector('[data-guide=pinned]')?.scrollIntoView({block:'start'})"],
+  ['11-library-list-w6', '?cam=iso', "document.querySelector('.library')?.scrollIntoView({block:'start'})"],
+  ['12-preset-selected-w12', '?w=12&cam=iso&sel=H-terraced-tower', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
+  ['13-compare-w12', '?w=12&cam=iso&sel=H-point-tower', "[...document.querySelectorAll('.lib-row')].find(r => r.textContent.includes('Courtyard'))?.querySelector('.lib-cmp')?.click(); setTimeout(() => document.querySelector('.compare')?.scrollIntoView({block:'start'}), 300)"],
+  ['14-lesson-w12', '?w=12&cam=iso&sel=X-podium-over-fire-lane', "document.querySelector('.sel-card')?.scrollIntoView({block:'start'})"],
 ];
 const ONLY = process.env.ONLY; // e.g. ONLY=09 to capture a subset
 // the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it

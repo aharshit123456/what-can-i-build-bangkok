@@ -36,7 +36,7 @@ describe('fromLocalBands', () => {
     for (const [lng, lat] of file.bands[0].outline) {
       expect(lng).toBeCloseTo(100.579, 2);
       expect(lat).toBeCloseTo(13.7285, 2);
-      expect(Math.round(lng * 1e7) / 1e7).toBe(lng);
+      expect(Math.round(lng * 1e9) / 1e9).toBe(lng);
     }
     expect(validateDesignFile(JSON.parse(JSON.stringify(file)))).toMatchObject({ ok: true });
   });

@@ -1,0 +1,62 @@
+// Design files round-trip: every preset exports to a valid .bkk-design.json that checks to the same result.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initGeometry } from '../engine/geometry';
+import { computeSite } from '../engine/envelope';
+import { DEFAULT_DESIGN_PARAMS } from '../engine/designs';
+import { DEFAULT_OPTIONS } from '../engine/types';
+import { LocalFrame, type LngLat } from '../geo/projection';
+import { DEFAULT_PLOT } from '../defaultPlot';
+import { runPresets, bandsFromFloors } from './presets';
+import { toBandSpecs } from './bands';
+import { fromLocalBands } from './convert';
+import { validateDesignFile } from './format';
+import { evaluateFile, plotHashOf, loadAll, saveAll, nextId, MINE_KEY } from './mine';
+
+const frame = new LocalFrame([100.5785, 13.7242]);
+const plot = DEFAULT_PLOT.map((p) => frame.toLocal(p));
+beforeAll(async () => { await initGeometry(); });
+
+describe('design files', () => {
+  for (const W of [6, 12]) {
+    it(`W = ${W}: every built preset exports, validates and re-checks to the same numbers`, () => {
+      const site = computeSite({ plot, frontEdge: 0, roadWidth: W, options: DEFAULT_OPTIONS });
+      for (const r of runPresets(site, DEFAULT_DESIGN_PARAMS)) {
+        if (!r.design?.floors.length) continue;
+        const d = r.design;
+        const file = fromLocalBands(toBandSpecs(bandsFromFloors(d.floors, (f) => f.band ?? f.use)), plot, frame, { name: r.name, source: `preset:${r.id}`, basementParking: d.basementSpec });
+        const v = validateDesignFile(JSON.parse(JSON.stringify(file)));
+        expect(v.ok, `${r.id}: ${v.ok ? '' : v.errors.slice(0, 3).join(' | ')}`).toBe(true);
+        if (!v.ok) continue;
+        const back = evaluateFile(site, frame, r.id, v.file, DEFAULT_DESIGN_PARAMS.unitSize).d;
+        expect(back.floors.length, r.id).toBe(d.floors.length);
+        expect(back.totalFloorArea, r.id).toBeCloseTo(d.totalFloorArea, -1); // lng/lat to 9 decimals ≈ 0.1 mm
+        expect(back.regime, r.id).toBe(d.regime);
+        const statuses = (x: typeof d) => Object.fromEntries(x.checklist.map((c) => [c.id, c.status]));
+        const sb = statuses(back), sd = statuses(d);
+        expect(Object.keys(sd).filter((k) => sb[k] !== sd[k]).map((k) => `${k}: ${sd[k]} → ${sb[k]} (${d.checklist.find((c) => c.id === k)?.actual} → ${back.checklist.find((c) => c.id === k)?.actual})`), r.id).toEqual([]);
+      }
+    });
+  }
+});
+
+describe('my designs store', () => {
+  it('plot key ignores vertex order and the closing point, but not a different plot', () => {
+    const p = DEFAULT_PLOT as LngLat[];
+    expect(plotHashOf([...p.slice(2), ...p.slice(0, 2)])).toBe(plotHashOf(p));
+    expect(plotHashOf([...p, p[0]])).toBe(plotHashOf(p));
+    expect(plotHashOf(p.map(([x, y]) => [x + 0.001, y] as LngLat))).not.toBe(plotHashOf(p));
+  });
+  it('survives corrupt storage and drops invalid entries', () => {
+    const mem = new Map<string, string>();
+    const st = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    mem.set(MINE_KEY, '{not json');
+    expect(loadAll(st)).toEqual([]);
+    mem.set(MINE_KEY, JSON.stringify([{ id: 'my-1', plot: 'x', file: { format: 'nope' } }]));
+    expect(loadAll(st)).toEqual([]);
+    const file = { format: 'bkk-design', version: 1, name: 'x', source: 'editor', crs: 'EPSG:4326', anchor: null, plot: null, basementParking: 'auto',
+      bands: [{ name: 'a', outline: [[100.5785, 13.7242], [100.5786, 13.7242], [100.5786, 13.7243]], z0: 0, floors: 2, floorHeight: 3, use: 'residential' }] };
+    expect(saveAll([{ id: 'my-1', plot: 'x', file: file as never, added: '' }], st)).toBe(true);
+    expect(loadAll(st).map((d) => d.id)).toEqual(['my-1']);
+    expect(nextId(loadAll(st))).toBe('my-2');
+  });
+});

@@ -18,12 +18,13 @@ describe('share link', () => {
     expect(d.options).toEqual(state.options);
     expect(d.dp).toEqual(state.dp);
     expect(d.sel).toBe('B');
+    expect(decodeShare(encodeShare({ ...state, sel: 'H-point-tower' })).sel).toBe('H-point-tower');
     expect(d.view).toBe('HIGH');
   });
   it('defaults are not written; junk is ignored', () => {
     const q = encodeShare({ plot: DEFAULT_PLOT, edge: null, w: null, options: DEFAULT_OPTIONS, dp: DEFAULT_DESIGN_PARAMS, sel: null, view: 'both' });
     expect(q).toMatch(/^\?plot=[^&]+$/);
-    const d = decodeShare('?plot=1,2;3&edge=99&w=-4&opt=nope,fb20&dp=1,2&sel=Q&view=sideways');
+    const d = decodeShare('?plot=1,2;3&edge=99&w=-4&opt=nope,fb20&dp=1,2&sel=%3Cscript%3E&view=sideways');
     expect(d.plot).toBeNull();
     expect(d.plotError).toMatch(/ignored/);
     expect(d.edge).toBeNull();

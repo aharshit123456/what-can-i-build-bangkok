@@ -60,10 +60,10 @@ export interface DesignMeta {
   notes?: string;
 }
 
-/** Local bands (and plot) → an EPSG:4326 design file, lng/lat to 7 decimals (≈ 1 cm). */
+/** Local bands (and plot) → an EPSG:4326 design file, lng/lat to 9 decimals (≈ 0.1 mm, so areas survive the round trip to 0.01 m²). */
 export function fromLocalBands(bands: BandSpec[], plot: Vec2[] | null, frame: LocalFrame, meta: DesignMeta): DesignFile {
-  const r7 = (v: number) => Math.round(v * 1e7) / 1e7;
-  const f = (p: Vec2): Vec2 => { const [lng, lat] = frame.toLngLat(p); return [r7(lng), r7(lat)]; };
+  const r9 = (v: number) => Math.round(v * 1e9) / 1e9;
+  const f = (p: Vec2): Vec2 => { const [lng, lat] = frame.toLngLat(p); return [r9(lng), r9(lat)]; };
   const file: DesignFile = {
     format: DESIGN_FORMAT, version: 1, name: meta.name, source: meta.source, crs: 'EPSG:4326', anchor: null,
     plot: plot ? ring(plot, f) : null,

@@ -112,8 +112,8 @@ try {
 
     // ---- C. guide from the end card ("start with my own plot" → step 2)
     await click('.tour-end button', 'own plot');
-    check('C guide opens at step 2', await until(`document.querySelector('.spot-n')?.textContent.startsWith('Step 2 of 6')`, 4000));
-    const targets = ['plot', 'road', 'designs', 'assumptions', 'share'];
+    check('C guide opens at step 2', await until(`document.querySelector('.spot-n')?.textContent.startsWith('Step 2 of 7')`, 4000));
+    const targets = ['plot', 'road', 'designs', 'library', 'assumptions', 'share'];
     for (let k = 0; k < targets.length; k++) {
       await sleep(900);
       const vis = await evaluate(`(() => { const el = document.querySelector('[data-guide="${targets[k]}"]'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
@@ -122,7 +122,7 @@ try {
       if (targets[k] === 'road') {
         // do the step instead of pressing Next: it should tick and move on by itself
         await evaluate('window.__gm.setW(12)');
-        check('C road step advances when W changes', await until(`document.querySelector('.spot-n')?.textContent.startsWith('Step 4 of 6')`, 4000));
+        check('C road step advances when W changes', await until(`document.querySelector('.spot-n')?.textContent.startsWith('Step 4 of 7')`, 4000));
         continue;
       }
       await click('.spot-tip button', k === targets.length - 1 ? 'Done' : 'Next');

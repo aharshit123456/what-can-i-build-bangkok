@@ -136,3 +136,55 @@ table.check tr.na td { color: #a0a7b0; }
 .okmsg { background: #eef8f1; border: 1px solid #b9e2c6; color: #1b5e33; padding: 6px 8px; border-radius: 6px; font-size: 12px; margin: 6px 0; }
 .share { margin: 6px 0 2px; }
 .share button { font-size: 12px; }
+
+/* ---- design library (spec §4) */
+.verdict-banner.cond { background: #fff6e0; border: 1px solid #f0c674; color: #6b4200; }
+.card.design .intent { font-size: 11.5px; color: #4a5563; margin: 6px 0 0; }
+.chip { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 8px; background: #eef1f5; color: #3d4754; white-space: nowrap; }
+.chip.fam-low { background: #e6f0fb; color: #1d4f86; }
+.chip.fam-high { background: #efe8fb; color: #4b2a86; }
+.chip.fam-lesson { background: repeating-linear-gradient(45deg, #fff1d6 0 5px, #ffe3a8 5px 10px); color: #6b4200; }
+.verdict.na { background: #eceff3; color: #6b7480; }
+.library { margin-top: 10px; border: 1px solid #d9dde3; border-radius: 8px; background: #fff; }
+.lib-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; padding: 6px 8px; border-bottom: 1px solid #eceff3; }
+.lib-toggle { font-weight: 700; font-size: 12.5px; background: none; border: 0; padding: 0; cursor: pointer; }
+.lib-filters { display: inline-flex; gap: 2px; }
+.lib-filters button { font-size: 11px; padding: 1px 7px; border: 1px solid #d9dde3; background: #fff; border-radius: 10px; cursor: pointer; }
+.lib-filters button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
+.lib-group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #6b7480; padding: 6px 8px 2px; }
+.lib-list { list-style: none; margin: 0; padding: 0; }
+.lib-row { display: flex; align-items: stretch; border-top: 1px solid #f1f3f6; }
+.lib-row:first-child { border-top: 0; }
+.lib-main { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 5px 8px; cursor: pointer; font-size: 12px; min-width: 0; }
+.lib-main:hover:not(:disabled) { background: #f6f8fa; }
+.lib-main:disabled { cursor: default; opacity: .55; }
+.lib-row.s-pass .lib-main { border-left-color: #1f8a5b; }
+.lib-row.s-conditional .lib-main { border-left-color: #c77700; }
+.lib-row.s-fail .lib-main { border-left-color: #c1121f; }
+.lib-row.sel { background: #fff4e6; }
+.lib-row.cmp { background: #eef4ff; }
+.lib-name { font-weight: 700; }
+.lib-facts { flex-basis: 100%; color: #4a5563; font-size: 11.5px; }
+.lib-fail { font-size: 11px; color: #a0101c; font-weight: 700; }
+.lib-cmp { font-size: 11px; border: 0; border-left: 1px solid #f1f3f6; background: none; color: #1d4f86; padding: 0 8px; cursor: pointer; }
+.lib-cmp.on { background: #dbe8ff; font-weight: 700; }
+.compare { margin-top: 10px; padding: 6px 8px; }
+.cmp-head { display: flex; justify-content: space-between; align-items: center; }
+.cmp-head button { border: 0; background: none; font-size: 16px; cursor: pointer; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+table.cmp th, table.cmp td { text-align: left; padding: 2px 4px; border-top: 1px solid #f1f3f6; vertical-align: top; }
+table.cmp tr.same td { color: #8a929c; }
+table.cmp td.fail { color: #a0101c; }
+table.cmp td.pass { color: #155d3e; }
+table.cmp tr.grp td { font-weight: 700; background: #f6f8fa; }
+details.dparams { margin-top: 10px; font-size: 12px; }
+details.dparams summary { cursor: pointer; font-weight: 600; }
+.sel-card, .pinned { display: grid; gap: 8px; }
+.sel-card { margin-top: 8px; }
+.import .tabs { display: flex; gap: 4px; margin: 6px 0; }
+.import .tabs button { font-size: 12px; padding: 2px 10px; border: 1px solid #d9dde3; border-radius: 10px; background: #fff; cursor: pointer; }
+.import .tabs button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
+.import .chk { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.warn ul.errs { margin: 4px 0 0 16px; padding: 0; font-weight: 400; }
+.design-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; font-size: 12px; }
+.design-actions input { font-size: 12px; padding: 2px 4px; min-width: 0; flex: 1; }

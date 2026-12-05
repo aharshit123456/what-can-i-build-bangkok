@@ -1,4 +1,4 @@
-// The six-step spotlight guide. Each step points at a `data-guide` element and moves on by itself when the
+// The seven-step spotlight guide. Each step points at a `data-guide` element and moves on by itself when the
 // user does the thing it describes (a check on app state), or with Next.
 import type { Controls } from './controls';
 
@@ -55,6 +55,13 @@ export const GUIDE: GuideStep[] = [
     doThis: 'Open a design',
     advance: (a, b) => a.selected !== b.selected,
     onEnter: (c) => c.select('B'),
+  },
+  {
+    id: 'library', target: 'library',
+    title: 'Browse 20 starters, or build your own',
+    body: 'Every starter is placed on this plot and checked against the same rules: the best two that pass are pinned above. Click one to see it in 3D; shift-click a second to compare them. The “Mistakes” are common errors, so you can see which rule catches each.',
+    doThis: 'Open a starter',
+    advance: (a, b) => a.selected !== b.selected && !!b.selected && b.selected !== 'A' && b.selected !== 'B',
   },
   {
     id: 'assumptions', target: 'assumptions',

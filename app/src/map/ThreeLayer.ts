@@ -42,7 +42,8 @@ export const SCENE_COLORS = {
   designEdge: '#2e3238',
 } as const;
 
-type DesignId = 'A' | 'B';
+/** The two drawing slots: 'A' holds the low-rise side, 'B' the high-rise side (or the compare design). */
+type Slot = 'A' | 'B';
 export type RevealKey = 'low' | 'high' | 'sky' | 'designA' | 'designB';
 type Group = keyof SceneVisibility;
 
@@ -166,8 +167,9 @@ export class ThreeLayer implements CustomLayerInterface {
   private vis: SceneVisibility = { low: true, high: true, sky: true, designA: true, designB: true, labels: true };
   private site: SiteResult | null = null;
   private info: SiteInfo = { roadLabel: '', wEstimated: true };
-  private views: Partial<Record<DesignId, DesignView | null>> = {};
-  private selected: DesignId | null = null;
+  private views: Partial<Record<Slot, DesignView | null>> = {};
+  /** selected design id (any library id), matched against the slots' designs */
+  private selected: string | null = null;
   private raycaster = new THREE.Raycaster();
   private mats = {
     low: new THREE.MeshLambertMaterial({ color: SCENE_COLORS.low, transparent: true, opacity: 0.13, depthWrite: false }),
@@ -178,7 +180,7 @@ export class ThreeLayer implements CustomLayerInterface {
     skyEdge: new THREE.LineBasicMaterial({ color: SCENE_COLORS.skyEdge, transparent: true, opacity: 0.8 }),
     skyContour: new THREE.LineBasicMaterial({ color: SCENE_COLORS.skyEdge, transparent: true, opacity: 0.25 }),
   };
-  private dmats: Record<DesignId, DesignMats> = { A: designMats(), B: designMats() };
+  private dmats: Record<Slot, DesignMats> = { A: designMats(), B: designMats() };
   /** Onboarding reveal, 0..1 per group: groups grow upwards (sky plane sweeps in from the road) by clipping. */
   private reveal: Record<RevealKey, number> = { low: 1, high: 1, sky: 1, designA: 1, designB: 1 };
   private planes: Record<RevealKey, THREE.Plane> = {
@@ -232,7 +234,7 @@ export class ThreeLayer implements CustomLayerInterface {
     };
     up('low', site?.low.topHeight ?? 23);
     up('high', site?.high.topHeight ?? 100);
-    const dTop = (id: DesignId) => { const d = this.views[id]?.d; return d && d.floors.length ? d.topHeight + 6 : 1.5; };
+    const dTop = (id: Slot) => { const d = this.views[id]?.d; return d && d.floors.length ? d.topHeight + 6 : 1.5; };
     up('designA', dTop('A'));
     up('designB', dTop('B'));
     // sky plane: sweep from the far road edge into the plot along u (keep u·(p − a) ≤ −W + r·span)
@@ -307,7 +309,11 @@ export class ThreeLayer implements CustomLayerInterface {
     this.map?.triggerRepaint();
   }
 
-  setSelected(id: DesignId | null): void {
+  private isSel(slot: Slot): boolean {
+    return this.selected !== null && this.views[slot]?.d.id === this.selected;
+  }
+
+  setSelected(id: string | null): void {
     this.selected = id;
     this.applySelection();
     this.rebuildDesignLabels();
@@ -315,7 +321,7 @@ export class ThreeLayer implements CustomLayerInterface {
   }
 
   /** Which design (if any) is under a screen point (CSS px relative to the map canvas). */
-  pick(px: number, py: number): DesignId | null {
+  pick(px: number, py: number): string | null {
     if (!this.map) return null;
     const c = this.map.getCanvas();
     const x = (px / c.clientWidth) * 2 - 1, y = 1 - (py / c.clientHeight) * 2;
@@ -331,7 +337,8 @@ export class ThreeLayer implements CustomLayerInterface {
       g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.userData.design === id) targets.push(o); });
     }
     const hit = this.raycaster.intersectObjects(targets, false)[0];
-    return (hit?.object.userData.design as DesignId) ?? null;
+    const slot = hit?.object.userData.design as Slot | undefined;
+    return slot ? this.views[slot]?.d.id ?? null : null;
   }
 
   // ---------------------------------------------------------------- designs
@@ -377,7 +384,7 @@ export class ThreeLayer implements CustomLayerInterface {
 
   private applySelection(): void {
     for (const id of ['A', 'B'] as const) {
-      const sel = this.selected === id;
+      const sel = this.isSel(id);
       // the other design fades back while one is selected (A and B overlap on the same plot)
       const faded = this.selected !== null && !sel;
       const m = this.dmats[id];
@@ -403,7 +410,7 @@ export class ThreeLayer implements CustomLayerInterface {
       const view = this.views[id];
       if (!view || !site) continue;
       const { d, v } = view;
-      const sel = this.selected === id ? ' selected' : '';
+      const sel = this.isSel(id) ? ' selected' : '';
       const group: Group = id === 'A' ? 'designA' : 'designB';
       if (!d.floors.length) {
         // at the rear of the plot, on the ground, so it does not cover design A

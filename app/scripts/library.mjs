@@ -1,0 +1,179 @@
+// Design library pass in headless Chrome (spec §4, §6.1): 20 presets listed and ranked, pinned cards, select,
+// compare, a design-file round trip through the Design import tab, My designs persisting across a reload,
+// rename/delete, and a share link selecting a preset. Fails on any console error.
+// Usage: node scripts/library.mjs [baseUrl] [outDir]     (dev server must be running)
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const BASE = process.argv[2] ?? 'http://localhost:5180/';
+const OUT = resolve(process.argv[3] ?? '../screenshots/library');
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const PORT = 9337;
+const ONLY = process.env.ONLY;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(OUT, { recursive: true });
+const profile = mkdtempSync(join(tmpdir(), 'gm-lib-'));
+const chrome = spawn(CHROME, [
+  '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1600,1000', 'about:blank',
+], { stdio: 'ignore' });
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
+
+try {
+  let targets;
+  for (let i = 0; i < 50 && !targets; i++) {
+    try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); } catch { await sleep(200); }
+  }
+  const page = targets.find((t) => t.type === 'page');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+  let id = 0;
+  const pending = new Map();
+  let errors = [];
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+    if (msg.method === 'Runtime.exceptionThrown') errors.push('exception: ' + (msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text).split('\n')[0]);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push('console.error: ' + msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]);
+  });
+  const send = (method, params = {}) => new Promise((r) => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const evaluate = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
+    return r.result?.result?.value;
+  };
+  const until = async (expr, ms = 20000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) { if (await evaluate(expr).catch(() => false)) return true; await sleep(150); }
+    return false;
+  };
+  const shot = async (name) => {
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+  };
+  const viewport = (w, h, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
+  const go = async (query, { fresh = true } = {}) => {
+    if (fresh) await evaluate('try { localStorage.clear() } catch {}').catch(() => {});
+    await send('Page.navigate', { url: BASE + query });
+    await sleep(500);
+    return until('!!(window.__gm && window.__gm.controls && window.__gm.controls.ready())', 30000);
+  };
+  const click = (sel, text) => evaluate(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => ${text ? `x.textContent.includes(${JSON.stringify(text)})` : 'true'}); if (!b) return false; b.click(); return true; })()`);
+  const key = async (k, code = k) => {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: k === 'Escape' ? 27 : 0 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code });
+  };
+  const defaultState = `(() => { const c = window.__gm.controls; const s = c.snapshot(); const r = c.map.getReveal();
+    return { w: s.w, sel: s.selected, view: s.view, reveal: Object.values(r).every(v => v === 1), overlay: !!document.querySelector('.tour-bar, .spot, .welcome-scrim') }; })()`;
+  const isDefault = (s) => s && s.w === null && s.sel === null && s.view === 'both' && s.reveal && !s.overlay;
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await viewport(1600, 1000);
+  await send('Page.navigate', { url: BASE + '?onboarding=0' });
+  await sleep(1500);
+  const lib = () => evaluate('window.__gm.library()');
+  const libReady = (n = 20) => until(`window.__gm && window.__gm.library().filter(e => e.source === 'preset').length >= ${n}`, 30000);
+
+  // ---- A. W = 12: 20 rows, ranked, two pinned cards (LOW + HIGH pass)
+  await go('?onboarding=0&w=12');
+  check('A library has 20 presets', await libReady());
+  await until(`document.querySelectorAll('.lib-row').length === 20`, 5000);
+  const rows = await evaluate(`document.querySelectorAll('.lib-row').length`);
+  check('A 20 rows in the list', rows === 20, `rows ${rows}`);
+  const L = await lib();
+  const lessonsLast = L.findIndex((e) => e.family === 'lesson');
+  check('A lessons ranked last', lessonsLast > 0 && L.slice(lessonsLast).every((e) => e.family === 'lesson'));
+  const pinned = await evaluate(`[...document.querySelectorAll('.pinned .card.design')].map(c => c.querySelector('.title').textContent + '|' + c.querySelector('.tag').textContent + '|' + c.querySelector('.verdict').textContent)`);
+  check('A two pinned cards: a passing LOW and a passing HIGH', pinned.length === 2 && pinned[0].includes('LOW|PASS') && pinned[1].includes('HIGH|PASS'), pinned.join(' / '));
+  await evaluate(`document.querySelector('.pinned')?.scrollIntoView({ block: 'start' })`);
+  await sleep(800);
+  await shot('01-pinned-w12');
+
+  // ---- B. select a preset by clicking its row; compare with another
+  check('B click selects a preset', await click('.lib-main', 'Terraced tower') && await until(`window.__gm.controls.snapshot().selected === 'H-terraced-tower'`, 3000));
+  check('B its card opens with the checklist', await until(`!!document.querySelector('.sel-card .card.design.selected table.check')`, 3000));
+  check('B compare via the row button', await evaluate(`(() => { const r = [...document.querySelectorAll('.lib-row')].find(x => x.textContent.includes('Courtyard')); r?.querySelector('.lib-cmp')?.click(); return !!r; })()`) && await until(`!!document.querySelector('.compare table.cmp')`, 3000));
+  await sleep(1500);
+  await evaluate(`document.querySelector('.compare')?.scrollIntoView({ block: 'start' })`);
+  await sleep(500);
+  await shot('02-compare');
+  check('B compare closes', await click('.cmp-head button') && await until(`!document.querySelector('.compare')`, 2000));
+
+  // ---- C. filters
+  await click('.lib-filters button', 'Mistakes');
+  const mistakes = await evaluate(`[...document.querySelectorAll('.lib-row')].every(r => r.classList.contains('lesson')) && document.querySelectorAll('.lib-row').length === 4`);
+  check('C "Mistakes" filter shows the 4 lessons', mistakes);
+  await click('.lib-filters button', 'All');
+
+  // ---- D. design file round trip: export a preset, re-import it through the Design tab, keep it after reload
+  const file = await evaluate(`JSON.stringify(window.__gm.designFile('H-point-tower'))`);
+  check('D a preset exports to a design file', !!file && JSON.parse(file).format === 'bkk-design', file ? `${JSON.parse(file).bands.length} bands` : 'null');
+  const before = L.find((e) => e.id === 'H-point-tower');
+  const f2 = JSON.parse(file); f2.name = 'My point tower';
+  await evaluate(`document.querySelector('details.import').open = true`);
+  await click('.import .tabs button', 'Design');
+  await evaluate(`(() => { const t = document.querySelector('.import textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ${JSON.stringify(JSON.stringify(f2))}); t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await click('.import button', 'Check this design');
+  check('D import says added', await until(`(document.querySelector('.import .okmsg')?.textContent ?? '').includes('added to My designs')`, 5000));
+  check('D it appears under My designs and is selected', await until(`window.__gm.library().some(e => e.source === 'mine') && window.__gm.controls.snapshot().selected === 'my-1'`, 5000));
+  const mine1 = (await lib()).find((e) => e.id === 'my-1');
+  check('D re-imported design checks to the same result', mine1 && mine1.status === before.status && Math.abs(mine1.gfa - before.gfa) < 1 && mine1.floors === before.floors, JSON.stringify({ mine1, before }));
+  check('D "My designs" group shown', await evaluate(`[...document.querySelectorAll('.lib-group')].some(g => g.textContent === 'My designs')`));
+  await evaluate(`document.querySelector('.sel-card')?.scrollIntoView({ block: 'start' })`);
+  await sleep(1200);
+  await shot('03-my-design');
+  await go('?onboarding=0&w=12', { fresh: false });
+  await libReady();
+  check('D My designs persist across a reload', await until(`window.__gm.library().some(e => e.id === 'my-1')`, 5000));
+
+  // ---- E. invalid files are refused with readable errors
+  await evaluate(`document.querySelector('details.import').open = true`);
+  await click('.import .tabs button', 'Design');
+  const bad = { ...f2, bands: [{ ...f2.bands[0], floors: 500, floorHeight: 1 }] };
+  await evaluate(`(() => { const t = document.querySelector('.import textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ${JSON.stringify(JSON.stringify(bad))}); t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await click('.import button', 'Check this design');
+  const errs = await evaluate(`[...document.querySelectorAll('.import .warn ul.errs li')].map(l => l.textContent)`);
+  check('E invalid file lists its problems by band', errs.length >= 2 && errs.some((e) => e.includes('floors')), errs.join(' | '));
+  check('E nothing added', (await lib()).filter((e) => e.source === 'mine').length === 1);
+
+  // ---- F. rename and delete
+  await evaluate(`window.__gm.select('my-1')`);
+  await until(`!!document.querySelector('.design-actions input')`, 3000);
+  await evaluate(`(() => { const i = document.querySelector('.design-actions input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'Renamed tower'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+  check('F rename', await until(`window.__gm.mine()[0]?.file.name === 'Renamed tower'`, 3000));
+  await click('.design-actions button', 'Delete…');
+  await click('.design-actions button', 'Delete');
+  check('F delete', await until(`window.__gm.mine().length === 0 && !window.__gm.library().some(e => e.source === 'mine')`, 3000));
+
+  // ---- G. W = 6: no tower passes, the second card is a low-rise alternative with the H1 reason
+  await go('?onboarding=0');
+  await libReady();
+  const note = await evaluate(`document.querySelector('.pinned .verdict-banner')?.textContent ?? ''`);
+  check('G W = 6: note explains why no tower passes (H1)', note.includes('H1'), note);
+  const p6 = await evaluate(`[...document.querySelectorAll('.pinned .card.design .tag')].map(t => t.textContent)`);
+  check('G W = 6: both pinned cards are low-rise', p6.length === 2 && p6.every((t) => t === 'LOW'), p6.join(','));
+  await evaluate(`document.querySelector('.pinned')?.scrollIntoView({ block: 'start' })`);
+  await sleep(800);
+  await shot('04-pinned-w6');
+
+  // ---- H. share link selecting a preset
+  await go('?onboarding=0&w=12&sel=X-podium-over-fire-lane');
+  await libReady();
+  check('H sel= link selects a preset', await until(`!!document.querySelector('.sel-card .card.design.selected') && document.querySelector('.sel-card .title').textContent.includes('fire lane')`, 8000));
+  check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
+} finally {
+  writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} checks passed`);
+  chrome.kill();
+  // each run gets a fresh ~200 MB Chrome profile: remove it once Chrome has exited
+  await new Promise((r) => { chrome.once('exit', r); setTimeout(r, 3000); });
+  rmSync(profile, { recursive: true, force: true });
+  process.exitCode = failed ? 1 : 0;
+}

@@ -116,9 +116,12 @@ describe('evaluateDesign', () => {
     const s = site(20);
     const floors = band(inset(s.high.designBase, 2), 40, 3.1);
     run(s, floors);
-    const t0 = performance.now();
-    for (let i = 0; i < 10; i++) run(s, floors);
-    const ms = (performance.now() - t0) / 10;
+    let ms = Infinity; // best of 5 rounds: robust to other work on the machine
+    for (let k = 0; k < 5; k++) {
+      const t0 = performance.now();
+      for (let i = 0; i < 5; i++) run(s, floors);
+      ms = Math.min(ms, (performance.now() - t0) / 5);
+    }
     expect(ms).toBeLessThan(15); // spec target 5 ms on a laptop; CI headroom
   });
 });

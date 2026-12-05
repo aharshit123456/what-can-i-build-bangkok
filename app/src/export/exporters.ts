@@ -5,6 +5,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import type { FeatureCollection } from 'geojson';
 import type { SiteResult } from '../engine/types';
 import type { MeshData } from '../engine/geometry';
+import { meshOfFloors } from '../engine/check';
 import type { DesignView } from '../map/ThreeLayer';
 import { SCENE_COLORS } from '../map/ThreeLayer';
 import type { LocalFrame, LngLat, Vec2 } from '../geo/projection';
@@ -79,9 +80,10 @@ export async function exportGLB(inp: ExportInput): Promise<Blob> {
   scene.add(env);
   const des = new THREE.Group(); des.name = 'designs';
   for (const dv of [inp.designA, inp.designB]) {
-    if (!dv?.d.mesh) continue;
+    const mesh = dv ? dv.d.mesh ?? meshOfFloors(dv.d.floors) : null;
+    if (!dv || !mesh) continue;
     const ok = dv.v.status !== 'fail';
-    const m = meshFrom(dv.d.mesh, `${dv.d.name} [${dv.v.status.toUpperCase()}]`, ok ? (dv.d.id === 'A' ? '#c9d3dc' : '#b9c6d6') : SCENE_COLORS.fail, ok ? 1 : 0.6);
+    const m = meshFrom(mesh, `${dv.d.name} [${dv.v.status.toUpperCase()}]`, ok ? (dv.d.id === 'A' ? '#c9d3dc' : '#b9c6d6') : SCENE_COLORS.fail, ok ? 1 : 0.6);
     m.userData = { verdict: dv.v.status, headline: dv.v.headline, storeys: dv.d.floors.length, slabHeightM: dv.d.slabHeight, topHeightM: dv.d.topHeight, countedGfaM2: Math.round(dv.d.countedGfa) };
     des.add(m);
   }
@@ -123,12 +125,14 @@ export interface CsvInput extends Omit<ExportInput, 'buildings' | 'hiddenBuildin
   wSource: string;
   computed: Record<string, string>;
   shareUrl: string;
+  /** where each design came from: preset, editor, import:json, import:dxf, agent */
+  sources?: Record<string, string>;
 }
 
 /** One table, long format: section, design, id, item, value, limit, status. Opens in Excel / Sheets (UTF-8 BOM for Thai). */
 export function exportCSV(inp: CsvInput): Blob {
   const { site } = inp;
-  const rows: unknown[][] = [['section', 'design', 'id', 'item', 'value', 'limit', 'status']];
+  const rows: unknown[][] = [['section', 'design_id', 'id', 'item', 'value', 'limit', 'status']];
   const add = (...r: unknown[]) => rows.push(r);
   add('meta', '', '', 'generated', new Date().toISOString());
   add('meta', '', '', 'tool', `What can I build here? · ${PROFILE.planName} · zone ${PROFILE.zone} · ${USES[inp.site.options.use].label}`);
@@ -155,6 +159,7 @@ export function exportCSV(inp: CsvInput): Blob {
     if (!dv) continue;
     const { d, v } = dv, st = d.stats, id = d.id;
     add('design', id, '', 'name', d.name);
+    add('design', id, '', 'source', inp.sources?.[id] ?? 'preset');
     add('design', id, '', 'verdict', v.status.toUpperCase(), '', v.headline);
     add('design', id, d.bindingRule, 'binding rule', d.bindingNote);
     add('design', id, '', 'storeys', d.floors.length, '', st.podiumFloors ? `${st.podiumFloors} podium + ${st.towerFloors} tower` : '');

@@ -84,9 +84,9 @@ export function floorsOf(bands: LocalBand[]): Floor[] {
 export function bandsFromFloors(floors: Floor[], names: (f: Floor, i: number) => string = (f) => f.use): LocalBand[] {
   const out: LocalBand[] = [];
   floors.forEach((f, i) => {
-    const prev = out[out.length - 1];
-    const same = prev && prev.use === f.use && Math.abs(prev.floorHeight - f.h) < 1e-9 && Math.abs(prev.z0 + prev.floors * prev.floorHeight - f.z0) < 1e-6 && samePolys(prev.polys, f.polys);
-    if (same) prev.floors++;
+    // any band that ends where this floor starts, with the same plate and use (bands side by side interleave in z order)
+    const open = out.find((b) => b.use === f.use && Math.abs(b.floorHeight - f.h) < 1e-9 && Math.abs(b.z0 + b.floors * b.floorHeight - f.z0) < 1e-6 && samePolys(b.polys, f.polys));
+    if (open) open.floors++;
     else out.push({ name: names(f, i), polys: f.polys, z0: f.z0, floors: 1, floorHeight: f.h, use: f.use });
   });
   // name repeated bands distinctly

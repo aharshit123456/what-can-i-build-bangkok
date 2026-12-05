@@ -17,7 +17,8 @@ export interface ShareState {
   w: number | null;
   options: EngineOptions;
   dp: DesignParams;
-  sel: 'A' | 'B' | null;
+  /** any design id: A, B, a preset id or a user design id (unknown ids select nothing) */
+  sel: string | null;
   view: ViewMode;
   cam: Cam | null;
   designs: boolean;
@@ -66,14 +67,14 @@ export function decodeShare(search: string): ShareState {
     edge: edge !== null && Number.isInteger(edge) && edge >= 0 && plot && edge < plot.length ? edge : null,
     w: w !== null && w > 0 ? Math.min(w, 100) : null,
     options, dp,
-    sel: sel === 'A' || sel === 'B' ? sel : null,
+    sel: sel && /^[A-Za-z0-9][A-Za-z0-9-]{0,47}$/.test(sel) ? sel : null,
     view: view === 'LOW' || view === 'HIGH' ? view : 'both',
     cam: cam === 'top' || cam === 'iso' || cam === 'street' || cam === 'fit' ? cam : null,
     designs: q.get('designs') !== '0',
   };
 }
 
-export function encodeShare(s: { plot: LngLat[]; edge: number | null; w: number | null; options: EngineOptions; dp: DesignParams; sel: 'A' | 'B' | null; view: ViewMode }): string {
+export function encodeShare(s: { plot: LngLat[]; edge: number | null; w: number | null; options: EngineOptions; dp: DesignParams; sel: string | null; view: ViewMode }): string {
   const q = new URLSearchParams();
   q.set('plot', s.plot.map(([x, y]) => `${x.toFixed(7)},${y.toFixed(7)}`).join(';'));
   if (s.edge !== null) q.set('edge', String(s.edge));

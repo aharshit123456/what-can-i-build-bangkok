@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SiteResult, EngineOptions, RegimeResult } from '../engine/types';
 import type { DesignParams, CheckRow, OpenSpaceBreakdown } from '../engine/designs';
 import { SCENE_COLORS, type DesignView } from '../map/ThreeLayer';
@@ -11,6 +11,8 @@ import { USES, USE_ORDER, type BuildingUse } from '../rules/uses';
 import type { FrontageCandidate, WidthEstimate, ZoneCheck } from '../data/site';
 import { roadName } from '../data/site';
 import type { ViewMode } from '../App';
+import type { LibEntry, Pinned } from '../design/library';
+import { LibraryList, CompareDiff } from './Library';
 
 interface Props {
   site: SiteResult | null;
@@ -56,6 +58,13 @@ interface Props {
   computed: Record<string, string>;
   designA: DesignView | null;
   designB: DesignView | null;
+  library: LibEntry[];
+  pinned: Pinned;
+  compare: DesignId | null;
+  onCompare: (id: DesignId | null) => void;
+  onDownloadDesign: (id: string) => void;
+  onRenameMine: (id: string, name: string) => void;
+  onDeleteMine: (id: string) => void;
   dp: DesignParams;
   onDp: (d: DesignParams) => void;
   importSlot?: ReactNode;
@@ -109,7 +118,7 @@ export function Panel(p: Props) {
         <div className="hint">{USES[o.use].summary}</div>
       </header>
       {p.loadError && <div className="warn">Data failed to load: {p.loadError}</div>}
-      <DesignStrip a={p.designA} b={p.designB} selected={p.selected} onSelect={p.onSelect} />
+      <DesignStrip a={p.pinned.low?.view ?? p.designA} b={p.pinned.high?.view ?? p.designB} selected={p.selected} onSelect={p.onSelect} />
       {p.exportSlot}
 
       <Section title="1 · Plot" guide="plot">
@@ -237,16 +246,37 @@ export function Panel(p: Props) {
         <RulesTable computed={p.computed} />
       </Section>
 
-      <Section title="8 · Concept designs (milestone 2)">
-        <div className="hint">Parametric massings placed inside each envelope (spec §5); they regenerate live as you move a slider. Click a card or a building on the map to select it.</div>
-        {p.designB && !p.designB.v.generated && <div className="verdict-banner fail">{p.designB.v.headline}</div>}
-        <Slider label="A floor-to-floor" unit="m" min={2.7} max={3.5} step={0.05} v={p.dp.ftfLow} on={(v) => p.onDp({ ...p.dp, ftfLow: v })} />
-        <Slider label="B podium floors (parking)" unit="" min={0} max={6} step={1} v={p.dp.podiumFloors} on={(v) => p.onDp({ ...p.dp, podiumFloors: v })} />
-        <Slider label="B tower floor-to-floor" unit="m" min={2.8} max={3.6} step={0.05} v={p.dp.ftfTower} on={(v) => p.onDp({ ...p.dp, ftfTower: v })} />
-        <Slider label="B tower plate" unit="m²" min={300} max={1500} step={25} v={p.dp.towerPlate} on={(v) => p.onDp({ ...p.dp, towerPlate: v })} />
-        {USES[o.use].unit && <Slider label={USES[o.use].unit!.sizeLabel} unit="m²" min={25} max={120} step={5} v={p.dp.unitSize} on={(v) => p.onDp({ ...p.dp, unitSize: v })} />}
-        {p.designA && <DesignCard view={p.designA} selected={p.selected === 'A'} onSelect={() => p.onSelect(p.selected === 'A' ? null : 'A')} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />}
-        {p.designB && <DesignCard view={p.designB} selected={p.selected === 'B'} onSelect={() => p.onSelect(p.selected === 'B' ? null : 'B')} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />}
+      <Section title="8 · Designs">
+        <div className="hint">Starter designs, each placed on this plot and checked against every rule. The best low-rise and high-rise designs that pass are pinned first. Click a card, a row or a building on the map to see its checklist.</div>
+        {(() => {
+          const card = (e: LibEntry | null, note?: string | null) => e?.view ? (
+            <DesignCard key={e.id} entry={e} note={note ?? null} actions={<DesignActions e={e} p={p} />} view={e.view} selected={p.selected === e.id} onSelect={() => p.onSelect(p.selected === e.id ? null : e.id)} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />
+          ) : null;
+          const sel = p.library.find((e) => e.id === p.selected) ?? null;
+          const cmp = p.compare && p.compare !== p.selected ? p.library.find((e) => e.id === p.compare) ?? null : null;
+          const pinnedIds = [p.pinned.low?.id, p.pinned.high?.id];
+          return (
+            <>
+              <div className="pinned" data-guide="pinned">
+                {card(p.pinned.low)}
+                {p.pinned.highNote && <div className="verdict-banner cond">{p.pinned.highNote} The second card is the next low-rise option.</div>}
+                {card(p.pinned.high)}
+                {!p.pinned.low && !p.pinned.high && p.designA && <DesignCard view={p.designA} selected={p.selected === 'A'} onSelect={() => p.onSelect(p.selected === 'A' ? null : 'A')} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />}
+              </div>
+              {sel && !pinnedIds.includes(sel.id) && <div className="sel-card">{card(sel)}</div>}
+              {sel?.view && cmp?.view && <CompareDiff a={sel.view} b={cmp.view} onClose={() => p.onCompare(null)} />}
+              <LibraryList entries={p.library} selected={p.selected} compare={p.compare} onSelect={p.onSelect} onCompare={p.onCompare} />
+            </>
+          );
+        })()}
+        <details className="dparams">
+          <summary>Design parameters (floor heights, podium, tower plate{USES[o.use].unit ? ', unit size' : ''})</summary>
+          <Slider label="Low-rise floor-to-floor" unit="m" min={2.7} max={3.5} step={0.05} v={p.dp.ftfLow} on={(v) => p.onDp({ ...p.dp, ftfLow: v })} />
+          <Slider label="Podium floors (parking)" unit="" min={0} max={6} step={1} v={p.dp.podiumFloors} on={(v) => p.onDp({ ...p.dp, podiumFloors: v })} />
+          <Slider label="Tower floor-to-floor" unit="m" min={2.8} max={3.6} step={0.05} v={p.dp.ftfTower} on={(v) => p.onDp({ ...p.dp, ftfTower: v })} />
+          <Slider label="Tower plate" unit="m²" min={300} max={1500} step={25} v={p.dp.towerPlate} on={(v) => p.onDp({ ...p.dp, towerPlate: v })} />
+          {USES[o.use].unit && <Slider label={USES[o.use].unit!.sizeLabel} unit="m²" min={25} max={120} step={5} v={p.dp.unitSize} on={(v) => p.onDp({ ...p.dp, unitSize: v })} />}
+        </details>
       </Section>
 
       <footer>
@@ -326,7 +356,7 @@ function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: De
     <div className="design-strip" data-guide="designs">
       {[a, b].filter((x): x is DesignView => !!x).map(({ d, v }) => (
         <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : (d.id as DesignId))}>
-          <b>{d.id}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
+          <b>{d.id === 'A' || d.id === 'B' ? d.id : d.name}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
           {v.generated ? <span>{d.floors.length} storeys · {d.slabHeight.toFixed(1)} m · FAR {d.stats.far.toFixed(2)}</span> : null}
           {v.status !== 'pass' ? <div className="why">{v.headline}</div> : null}
         </button>
@@ -335,7 +365,26 @@ function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: De
   );
 }
 
-function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase, onPlantedBase }: { view: DesignView; selected: boolean; onSelect: () => void; plotArea: number; unitSize: number; plantedBase: EngineOptions['plantedBase']; onPlantedBase: (v: EngineOptions['plantedBase']) => void }) {
+/** Download (any design); rename and delete (my designs). */
+function DesignActions({ e, p }: { e: LibEntry; p: Props }) {
+  const [name, setName] = useState(e.name);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <div className="design-actions">
+      <button onClick={() => p.onDownloadDesign(e.id)} title="The design as bands of floors, in lng/lat, with this plot. Edit it, give it to an agent, or import it again.">⬇ Design file (.bkk-design.json)</button>
+      {e.source === 'mine' && (
+        <>
+          <input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => p.onRenameMine(e.id, name)} onKeyDown={(ev) => { if (ev.key === 'Enter') p.onRenameMine(e.id, name); }} aria-label="Design name" />
+          {confirm
+            ? <><span>Delete “{e.name}”?</span><button onClick={() => p.onDeleteMine(e.id)}>Delete</button><button onClick={() => setConfirm(false)}>Keep</button></>
+            : <button onClick={() => setConfirm(true)}>Delete…</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase, onPlantedBase, entry, note, actions }: { view: DesignView; selected: boolean; onSelect: () => void; plotArea: number; unitSize: number; plantedBase: EngineOptions['plantedBase']; onPlantedBase: (v: EngineOptions['plantedBase']) => void; entry?: LibEntry; note?: string | null; actions?: ReactNode }) {
   const { d, v } = view;
   const st = d.stats;
   const useId = d.useId;
@@ -344,10 +393,14 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
     <div className={`card design v-${v.status}${selected ? ' selected' : ''}`}>
       <button className="card-head" onClick={onSelect} aria-pressed={selected}>
         <span className="title">{d.name}</span> <span className="tag">{d.regime}</span>
+        {entry?.family === 'lesson' && <span className="chip fam-lesson">common mistake</span>}
         <span className={`verdict ${v.status}`}>{VERDICT_TEXT[v.status]}</span>
         <span className="sel-hint">{selected ? 'selected ▾' : 'select ▸'}</span>
       </button>
+      {entry?.intent && <div className="intent">{entry.intent}</div>}
+      {note && <div className="hint">{note}</div>}
       <div className={`verdict-line ${v.status}`}>{v.headline}</div>
+      {entry?.notes && <div className="hint">{entry.notes}</div>}
       {v.failing.length > 0 && (
         <ul className="failing">
           {v.failing.map((r, i) => <li key={i}><b>{r.id}</b> {r.label}: {r.actual} (limit {r.limit})</li>)}
@@ -370,6 +423,7 @@ function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase,
           </>}
         </div>
       )}
+      {selected && actions}
       {selected && d.openSpace && <OpenSpacePanel o={d.openSpace} base={plantedBase} onBase={onPlantedBase} />}
       {selected && (
         <>

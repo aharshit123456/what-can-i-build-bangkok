@@ -30,10 +30,15 @@ export interface CheckRow {
   binding?: boolean;
 }
 
+/** Area limits are checked to 0.05 m² (shown to 1 m²), so a design file's coordinate rounding can't flip a check. */
+export const AREA_TOL = 0.05;
+
 export interface DesignResult {
   /** 'A' and 'B' are today's generated designs; presets and user designs use their own ids */
   id: string;
   name: string;
+  /** the basement-parking input it was checked with ('auto', or a number of stalls) */
+  basementSpec: 'auto' | number;
   regime: 'LOW' | 'HIGH';
   feasible: boolean;
   floors: Floor[];
@@ -250,8 +255,8 @@ function commonRows(site: SiteResult, d: { counted: number; total: number; cover
   const units = prof.unit ? Math.floor(d.residential / d.unitSize) : 0;
   const eia = eiaCheck(opts.use, d.residential, units, d.slab, d.total, d.retail);
   return [
-    { id: cap.by, label: `FAR (${cap.by === 'Z2' || opts.farBonus > 0 ? 'Z1 + Z2 bonus' : cap.by === 'Z1' ? 'Z1' : 'Z1 / ' + cap.by})`, actual: `${m2(d.counted)} (FAR ${(d.counted / A).toFixed(2)})`, limit: `≤ ${m2(cap.value)}`, status: d.counted <= cap.value + 1e-6 ? 'pass' : 'fail' },
-    { id: 'Z3', label: 'Plan OSR 4% of GFA (Z3)', actual: m2(open), limit: `≥ ${m2(os.openReqZ3)}`, status: open + 1e-6 >= os.openReqZ3 ? 'pass' : 'fail' },
+    { id: cap.by, label: `FAR (${cap.by === 'Z2' || opts.farBonus > 0 ? 'Z1 + Z2 bonus' : cap.by === 'Z1' ? 'Z1' : 'Z1 / ' + cap.by})`, actual: `${m2(d.counted)} (FAR ${(d.counted / A).toFixed(2)})`, limit: `≤ ${m2(cap.value)}`, status: d.counted <= cap.value + AREA_TOL ? 'pass' : 'fail' },
+    { id: 'Z3', label: 'Plan OSR 4% of GFA (Z3)', actual: m2(open), limit: `≥ ${m2(os.openReqZ3)}`, status: open + AREA_TOL >= os.openReqZ3 ? 'pass' : 'fail' },
     (() => {
       const base = opts.plantedBase === 'provided' ? open : Math.max(os.openReqZ3, b3Req);
       const need = Y10.plantedShareOfOsr * base;
@@ -259,11 +264,11 @@ function commonRows(site: SiteResult, d: { counted: number; total: number; cover
       return {
         id: 'Z4', label: `Planted ≥ 50% of open space ${opts.plantedBase === 'provided' ? 'provided' : 'required'} (Z4, R18)`,
         actual: `${m2(permeable)} permeable available${d.paved > 0 ? ` (open ${fmt(open)} − paved 6 m fire ring ${fmt(d.paved)})` : ''}`,
-        limit: `≥ ${m2(need)} planted`, status: (permeable + 1e-6 >= need ? 'pass' : 'fail') as CheckStatus,
+        limit: `≥ ${m2(need)} planted`, status: (permeable + AREA_TOL >= need ? 'pass' : 'fail') as CheckStatus,
       };
     })(),
     useRow(site, d.residential, d.retail, d.unitSize),
-    { id: 'B3', label: `Open space ${Math.round(share * 100)}% of ${opts.openSpaceBase === 'plot' ? 'plot' : 'largest floor'} (B3/H6, R1; ${prof.label.toLowerCase()})`, actual: `${m2(open)} (${pct(open / A)})`, limit: `≥ ${m2(b3Req)}`, status: open + 1e-6 >= b3Req ? 'pass' : 'fail' },
+    { id: 'B3', label: `Open space ${Math.round(share * 100)}% of ${opts.openSpaceBase === 'plot' ? 'plot' : 'largest floor'} (B3/H6, R1; ${prof.label.toLowerCase()})`, actual: `${m2(open)} (${pct(open / A)})`, limit: `≥ ${m2(b3Req)}`, status: open + AREA_TOL >= b3Req ? 'pass' : 'fail' },
     { id: 'B7', label: 'EIA (B7)', actual: eia.actual, limit: eia.limit, status: eia.flag ? 'flag' : 'pass' },
     { id: 'O1', label: 'Height overlays (O1)', actual: 'none found', limit: 'checked: Rattanakosin, Chitralada, Chao Phraya, Suvarnabhumi', status: 'info' },
     { id: 'O2', label: 'Arterial frontage strips (O2)', actual: 'unchecked', limit: 'R10', status: 'info' },
@@ -286,6 +291,13 @@ function skyRows(site: SiteResult, floors: Floor[], minRoad: number, minRoadRule
   ];
 }
 
+
+/** Solid mesh of a list of floors (for designs checked without one, e.g. presets, on export). */
+export function meshOfFloors(floors: Floor[]): MeshData | null {
+  if (!floors.length) return null;
+  const S = new Scope();
+  try { return meshOf(unionM(S, floors.map((f) => extrudeAt(S, cs(S, f.polys), f.z0, f.h)))); } finally { S.free(); }
+}
 
 // ---------------------------------------------------------------------------------------------- evaluateDesign
 
@@ -316,6 +328,27 @@ export function regimeOf(slab: number, total: number): 'LOW' | 'HIGH' {
 }
 
 const floorLabel = (f: Floor, i: number) => (f.band ? `band "${f.band}"` : `floor ${i + 1}`) + ` (z ${f.z0.toFixed(1)}–${(f.z0 + f.h).toFixed(1)} m)`;
+
+/** Offending floors grouped: consecutive floors of one band (same plate) become one entry with their z range. */
+function offenders(floors: Floor[], amount: (f: Floor) => number, what: string): string[] {
+  const out: string[] = [];
+  let run: { f: Floor; i: number; top: number; n: number; a: number } | null = null;
+  const flush = () => {
+    if (!run) return;
+    const { f, i, top, n, a } = run;
+    out.push(n === 1 ? `${floorLabel(f, i)}: ${m2(a)} ${what}` : `${f.band ? `band "${f.band}"` : `floors ${i + 1}–${i + n}`} (z ${f.z0.toFixed(1)}–${top.toFixed(1)} m, ${n} floors): ${m2(a)} ${what} on each`);
+    run = null;
+  };
+  floors.forEach((f, i) => {
+    const a = amount(f);
+    if (a <= 0.01) { flush(); return; }
+    if (run && f.band && run.f.band === f.band && run.f.polys === f.polys && Math.abs(run.top - f.z0) < 1e-6) { run.top = f.z0 + f.h; run.n++; return; }
+    flush();
+    run = { f, i, top: f.z0 + f.h, n: 1, a };
+  });
+  flush();
+  return out;
+}
 
 export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResult {
   const S = new Scope();
@@ -377,12 +410,8 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     if (high && footprintCS) paved = area(S.t(S.t(S.t(footprintCS.offset(Y10.h4FireRoad, 'Round')).intersect(plotCS)).subtract(footprintCS)));
 
     // P1: every floor inside the plot
-    const outside: string[] = [];
     const outOfPlot = perPlate((p) => area(S.t(cs(S, p).subtract(plotCS))));
-    floors.forEach((f, i) => {
-      const out = outOfPlot(f.polys);
-      if (out > 0.01) outside.push(`${floorLabel(f, i)}: ${m2(out)} outside`);
-    });
+    const outside = offenders(floors, (f) => outOfPlot(f.polys), 'outside');
     const p1: CheckRow = {
       id: 'P1', label: 'Building inside the plot (P1)',
       actual: !floors.length ? '—' : outside.length ? outside.slice(0, 3).join('; ') + (outside.length > 3 ? ` (+${outside.length - 3} more)` : '') : 'every floor inside the plot',
@@ -409,12 +438,8 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     if (high) {
       const lim = site.high.limits;
       const insetCS = insetPerEdge(S, plotCS, site.ring, site.ring.map(() => Y10.h3Boundary));
-      const inRing: string[] = [];
       const inRingOf = perPlate((p) => area(S.t(cs(S, p).subtract(insetCS))));
-      floors.forEach((f, i) => {
-        const out = inRingOf(f.polys);
-        if (out > 0.01) inRing.push(`${floorLabel(f, i)}: ${m2(out)} in the ring`);
-      });
+      const inRing = offenders(floors, (f) => inRingOf(f.polys), 'in the ring');
       rows.push(
         { id: 'H1', label: 'Access gate (H1)', actual: `frontage ${site.frontageLength.toFixed(1)} m, road ${site.W.toFixed(1)} m, total floor area ${m2(total)}`, limit: `≥ 12 m on a road ≥ 10 m (≥ 18 m if total > 30,000 m²)`, status: !site.high.allowed || (site.W < Y10.h1MinRoadLarge && total > Y10.h1LargeGfa + 1e-6) ? 'fail' : 'pass' },
         ...commonRows(site, { counted, total, coverage, residential, unitSize, paved, retail, slab }, { value: lim.gfaCap, by: lim.gfaCapBy }),
@@ -442,7 +467,7 @@ export function evaluateDesign(site: SiteResult, input: DesignInput): DesignResu
     const mesh = input.withMesh !== false && floors.length ? meshOf(unionM(S, floors.map((f) => extrudeAt(S, cs(S, f.polys), f.z0, f.h)))) : null;
     const hasParkingFloors = parkFloors > 0;
     return {
-      id: input.id, name: input.name, useId: opts.use as BuildingUse, openSpace: os, regime,
+      id: input.id, name: input.name, basementSpec: input.basementParking, useId: opts.use as BuildingUse, openSpace: os, regime,
       feasible: floors.length > 0 && (!high || site.high.allowed), floors, mesh,
       aboveGround: above, basementParking: basementArea, totalFloorArea: total, countedGfa: counted, residential, retail,
       slabHeight: slab, topHeight: slab + (floors.length ? Y10.parapet : 0), coverage,

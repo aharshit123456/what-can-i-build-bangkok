@@ -6,6 +6,12 @@ import { LocalFrame, type LngLat } from './geo/projection';
 import { isSelfIntersecting, pointInRing } from './geo/polygon';
 import { computeSite } from './engine/envelope';
 import { designA, designB, type DesignParams } from './engine/designs';
+import { runPresets, bandsFromFloors, type PresetResult } from './design/presets';
+import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
+import { validateDesignFile, designFileName, type DesignFile } from './design/format';
+import { fromLocalBands, lngLatOf } from './design/convert';
+import { toBandSpecs } from './design/bands';
+import { presetEntries, pinnedPair, rankEntries, type LibEntry } from './design/library';
 import { explainRules } from './engine/explain';
 import { designVerdict, type SiteContext } from './engine/verdict';
 import { PROFILE } from './rules/y10';
@@ -18,7 +24,8 @@ import type { DesignView, SceneVisibility } from './map/ThreeLayer';
 import { DEFAULT_PLOT } from './defaultPlot';
 import { decodeShare, encodeShare, type ViewMode } from './share';
 import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
-import { PlotImport, ShareExport, importMessage, type ImportMsg } from './ui/ImportExport';
+import { PlotImport, ShareExport, importMessage, type ImportMsg, type DesignMsg } from './ui/ImportExport';
+import type { DesignResult } from './engine/check';
 import { exportCSV, exportGLB, download } from './export/exporters';
 import type { Controls, MapApi } from './onboarding/controls';
 import { nextFrames } from './onboarding/controls';
@@ -34,6 +41,16 @@ export type { ViewMode } from './share';
 
 /** State from the URL (shareable links, see share.ts). */
 const URL0 = decodeShare(typeof location !== 'undefined' ? location.search : '');
+
+/** "import:json" → "imported JSON", "agent:…" → "from an agent", "editor" → "edited" */
+function sourceLabel(src: string): string {
+  if (src.startsWith('import:dxf')) return 'imported DXF';
+  if (src.startsWith('import')) return 'imported JSON';
+  if (src.startsWith('agent')) return `from an agent${src.length > 6 ? `: ${src.slice(6, 60)}` : ''}`;
+  if (src.startsWith('editor')) return 'edited';
+  if (src.startsWith('preset:')) return `copy of ${src.slice(7)}`;
+  return src || 'imported';
+}
 
 export default function App() {
   const frame = useMemo(() => new LocalFrame(ORIGIN), []);
@@ -51,6 +68,9 @@ export default function App() {
   const [showDesigns, setShowDesigns] = useState(URL0.designs);
   const [showLabels, setShowLabels] = useState(true);
   const [selected, setSelected] = useState<DesignId | null>(URL0.sel);
+  const [compare, setCompare] = useState<DesignId | null>(null);
+  const [mine, setMine] = useState<MyDesign[]>(() => loadAll());
+  const [designMsg, setDesignMsg] = useState<DesignMsg | null>(null);
   const [camera, setCamera] = useState<{ preset: CameraPreset; token: number }>({ preset: URL0.cam ?? 'fit', token: URL0.cam ? 1 : 0 });
   const [dp, setDp] = useState<DesignParams>(URL0.dp);
   const [planView, setPlanView] = useState(false);
@@ -149,6 +169,58 @@ export default function App() {
   const viewA: DesignView | null = useMemo(() => (site && dA ? { d: dA, v: designVerdict(dA, site, wEstimated, ctx) } : null), [site, dA, wEstimated, ctx]);
   const viewB: DesignView | null = useMemo(() => (site && dB ? { d: dB, v: designVerdict(dB, site, wEstimated, ctx) } : null), [site, dB, wEstimated, ctx]);
   const computed = useMemo(() => (site ? explainRules(site, { A: dA ?? undefined, B: dB ?? undefined }) : {}), [site, dA, dB]);
+
+  // ---- my designs (spec §4): stored per plot in localStorage, checked like presets
+  useEffect(() => { saveAll(mine); }, [mine]);
+  const plotHash = useMemo(() => plotHashOf(plot), [plot]);
+  const mineChecked = useMemo(() => {
+    if (!site) return [];
+    return mine.filter((m) => m.plot === plotHash).map((m) => {
+      try { const { d, note } = evaluateFile(site, frame, m.id, m.file, dp.unitSize); return { m, d: d as DesignResult | null, note, error: undefined as string | undefined }; }
+      catch (e) { console.error(e); return { m, d: null, note: '', error: `could not be checked: ${(e as Error).message ?? e}` }; }
+    });
+  }, [site, frame, mine, plotHash, dp.unitSize]);
+
+  // ---- starter library (spec §3): all presets checked without meshes, debounced 150 ms after an edit.
+  // A and B come from the live designs above, so the pinned/tour designs are never stale.
+  const [presetRes, setPresetRes] = useState<{ site: SiteResult; dp: DesignParams; res: PresetResult[] } | null>(null);
+  useEffect(() => {
+    if (!site) { setPresetRes(null); return; }
+    const t = setTimeout(() => {
+      try { setPresetRes({ site, dp, res: runPresets(site, dp) }); } catch (e) { console.error(e); }
+    }, 150);
+    return () => clearTimeout(t);
+  }, [site, dp]);
+  const library: LibEntry[] = useMemo(() => {
+    if (!site) return [];
+    const res = presetRes && presetRes.site === site && presetRes.dp === dp ? presetRes.res : [];
+    const live = res.map((r) => (r.id === 'A' && dA ? { ...r, design: dA } : r.id === 'B' && dB ? { ...r, design: dB } : r));
+    if (!live.length) {
+      // before the first library run: just A and B, so the cards never flash empty
+      for (const [id, d] of [['A', dA], ['B', dB]] as const) if (d) live.push({ id, name: d.name, family: id === 'A' ? 'low' : 'high', intent: '', design: d, bands: [], notes: '' });
+    }
+    const verdict = (d: DesignResult) => designVerdict(d, site, wEstimated, ctx);
+    const mineEntries: LibEntry[] = mineChecked.map(({ m, d, note, error }) => ({
+      id: m.id, name: m.file.name, family: d?.regime === 'HIGH' ? 'high' : 'low', source: 'mine',
+      intent: `Your design (${sourceLabel(m.file.source)})`, notes: note, view: d ? { d, v: verdict(d) } : null, error,
+    }));
+    return rankEntries([...mineEntries, ...presetEntries(live, verdict)]);
+  }, [site, dp, presetRes, dA, dB, wEstimated, ctx, mineChecked]);
+  const pinned = useMemo(() => (site ? pinnedPair(library, site) : { low: null, high: null, highNote: null }), [library, site]);
+  const byId = useCallback((id: string | null) => (id ? library.find((e) => e.id === id) ?? null : null), [library]);
+  const selView = byId(selected)?.view ?? (selected === 'A' ? viewA : selected === 'B' ? viewB : null);
+  const cmpView = compare && compare !== selected ? byId(compare)?.view ?? null : null;
+  // The two drawing slots: slot A holds the low-rise side, slot B the high-rise side.
+  const [slotA, slotB] = useMemo((): [DesignView | null, DesignView | null] => {
+    const defLow = pinned.low?.view ?? viewA;
+    const defHigh = pinned.highNote ? viewB : pinned.high?.view ?? viewB; // no tower passes: keep B's hatched ghost explaining why
+    if (!selView) return [defLow, defHigh];
+    let other = cmpView ?? (selView.d.id === 'A' ? viewB : selView.d.id === 'B' ? viewA : selView.d.regime === 'LOW' ? defHigh : defLow);
+    if (other && other.d.id === selView.d.id) other = null;
+    const selLow = selView.d.id === 'A' || (selView.d.id !== 'B' && selView.d.regime === 'LOW');
+    if (cmpView) return selLow || cmpView.d.regime === 'HIGH' ? [selView, other] : [other, selView];
+    return selLow ? [selView, other] : [other, selView];
+  }, [selView, cmpView, pinned, viewA, viewB]);
   // OSM buildings/roads are pre-fetched for one bbox only (scripts/fetch-osm.mjs). Warn if the plot leaves it.
   const outsideData = useMemo(
     () => !!dataBbox && plot.some(([x, y]) => x < dataBbox.w || x > dataBbox.e || y < dataBbox.s || y > dataBbox.n),
@@ -179,8 +251,11 @@ export default function App() {
   }, [frontCand, roads]);
 
   const visibility: SceneVisibility = useMemo(
-    () => ({ low: view !== 'HIGH', high: view !== 'LOW', sky: showSky, designA: showDesigns && view !== 'HIGH', designB: showDesigns && view !== 'LOW', labels: showLabels }),
-    [view, showSky, showDesigns, showLabels],
+    () => {
+      const shown = (d: DesignView | null, slotRegime: 'LOW' | 'HIGH') => showDesigns && (view === 'both' || (d?.d.floors.length ? d.d.regime : slotRegime) === view);
+      return { low: view !== 'HIGH', high: view !== 'LOW', sky: showSky, designA: shown(slotA, 'LOW'), designB: shown(slotB, 'HIGH'), labels: showLabels };
+    },
+    [view, showSky, showDesigns, showLabels, slotA, slotB],
   );
   const roadLabel = frontCand ? (frontCand.road.props['name:en'] || frontCand.road.props.name || `unnamed ${frontCand.road.props.highway}`) : null;
 
@@ -192,8 +267,10 @@ export default function App() {
   }, []);
   const selectDesign = useCallback((id: DesignId | null) => {
     setSelected(id);
+    setCompare((c) => (c === id ? null : c));
     if (id) setShowDesigns(true);
   }, []);
+  const compareDesign = useCallback((id: DesignId | null) => { setCompare(id); if (id) setShowDesigns(true); }, []);
 
   // ---- import a plot (paste / file / drop): replaces the drawn plot; frontage and W go back to auto
   const placeImported = useCallback((ring: LngLat[]) => {
@@ -202,11 +279,60 @@ export default function App() {
     setWOverride(null);
     setLoad((l) => ({ ring, token: l.token + 1 }));
   }, []);
+  // ---- design files: import (JSON) and export (spec §6.1, §1 "Export")
+  const importDesign = useCallback((file: DesignFile, loadPlot: boolean, from: string) => {
+    let target = plot;
+    let loaded = false;
+    if (loadPlot && file.plot) {
+      const ll = lngLatOf(file);
+      const ring = file.plot.map((p) => ll(p as [number, number]));
+      // the same plot as now: keep it (re-placing it would reset the frontage and road width)
+      if (plotHashOf(ring) !== plotHashOf(plot)) { target = ring; loaded = true; setImportMsg(null); placeImported(ring); }
+    }
+    const id = nextId(mine);
+    setMine((all) => [...all, { id, plot: plotHashOf(target), file: { ...file, source: file.source || 'import:json' }, added: new Date().toISOString() }]);
+    setSelected(id);
+    setShowDesigns(true);
+    setDesignMsg({ ok: true, text: `${from}: “${file.name}” added to My designs${loaded ? ' and its plot loaded (frontage and road width are estimated again: check them)' : ''}. It is checked below.` });
+  }, [plot, mine, placeImported]);
+  const importDesignText = useCallback((text: string, from: string, loadPlot: boolean) => {
+    let json: unknown;
+    try { json = JSON.parse(text); } catch (e) { setDesignMsg({ ok: false, text: `${from}: not valid JSON (${(e as Error).message})` }); return; }
+    const r = validateDesignFile(json);
+    if (!r.ok) { setDesignMsg({ ok: false, text: `${from}: this design file has ${r.errors.length} problem${r.errors.length > 1 ? 's' : ''}:`, errors: r.errors }); return; }
+    importDesign(r.file, loadPlot, from);
+  }, [importDesign]);
+  const designFileOf = useCallback((id: string): DesignFile | null => {
+    const e = library.find((x) => x.id === id);
+    if (!e?.view || !site) return null;
+    const m = mine.find((x) => x.id === id);
+    const bands = toBandSpecs(bandsFromFloors(e.view.d.floors, (f) => f.band ?? f.use));
+    return fromLocalBands(bands, plotLocal, frame, {
+      name: e.name, source: m ? m.file.source : `preset:${e.id}`, use: options.use,
+      unitSize: m?.file.unitSize ?? dp.unitSize, basementParking: e.view.d.basementSpec, notes: (m ? m.file.notes : e.intent) || undefined,
+    });
+  }, [library, site, mine, plotLocal, frame, options.use, dp.unitSize]);
+  const downloadDesign = useCallback((id: string) => {
+    const f = designFileOf(id);
+    if (f) download(new Blob([JSON.stringify(f, null, 1)], { type: 'application/json' }), designFileName(f.name));
+  }, [designFileOf]);
+  const renameMine = useCallback((id: string, name: string) => {
+    const n = name.trim().slice(0, 120);
+    if (n) setMine((all) => all.map((m) => (m.id === id ? { ...m, file: { ...m.file, name: n } } : m)));
+  }, []);
+  const deleteMine = useCallback((id: string) => {
+    setMine((all) => all.filter((m) => m.id !== id));
+    setSelected((s) => (s === id ? null : s));
+    setCompare((c) => (c === id ? null : c));
+  }, []);
+
   const onDropFile = useCallback(async (f: File) => {
-    const r = parsePlotFile(f.name, await f.text());
+    const text = await f.text();
+    if (/\.json$/i.test(f.name) && /"format"\s*:\s*"bkk-design"/.test(text)) { importDesignText(text, f.name, true); return; }
+    const r = parsePlotFile(f.name, text);
     setImportMsg(importMessage(r, f.name));
     if (r.ring) placeImported(r.ring);
-  }, [placeImported]);
+  }, [placeImported, importDesignText]);
 
   // ---- keep the URL in step with the state, so the address bar is always a shareable link
   const shareQuery = useMemo(
@@ -226,12 +352,12 @@ export default function App() {
   }, [shareUrl]);
   const onGLB = useCallback(async () => {
     if (!site) throw new Error('no plot');
-    download(await exportGLB({ site, frame, plot, designA: viewA, designB: viewB, buildings, hiddenBuildingIds }), `plot-${stamp()}.glb`);
-  }, [site, frame, plot, viewA, viewB, buildings, hiddenBuildingIds]);
+    download(await exportGLB({ site, frame, plot, designA: slotA, designB: slotB, buildings, hiddenBuildingIds }), `plot-${stamp()}.glb`);
+  }, [site, frame, plot, slotA, slotB, buildings, hiddenBuildingIds]);
   const onCSV = useCallback(() => {
     if (!site) throw new Error('no plot');
-    download(exportCSV({ site, plot, designA: viewA, designB: viewB, zone: zone?.zone ?? null, roadName: roadLabel, wSource: wOverride !== null ? 'user value' : estimate ? `estimated (${estimate.detail})` : 'default', computed, shareUrl }), `plot-${stamp()}.csv`);
-  }, [site, plot, viewA, viewB, zone, roadLabel, wOverride, estimate, computed, shareUrl]);
+    download(exportCSV({ site, plot, designA: slotA, designB: slotB, zone: zone?.zone ?? null, sources: Object.fromEntries(mine.map((m) => [m.id, m.file.source])), roadName: roadLabel, wSource: wOverride !== null ? 'user value' : estimate ? `estimated (${estimate.detail})` : 'default', computed, shareUrl }), `plot-${stamp()}.csv`);
+  }, [site, plot, slotA, slotB, zone, mine, roadLabel, wOverride, estimate, computed, shareUrl]);
 
   // ---- onboarding: one typed control surface for the tour, the guide and the test scripts
   const ob = useOnboarding();
@@ -273,10 +399,18 @@ export default function App() {
   }, [options, plot, W, selected]);
 
   // dev-only hook for scripted checks (headless screenshots): window.__gm.preset('street') etc.
+  const libLive = useRef({ library, designFileOf, mine });
+  libLive.current = { library, designFileOf, mine };
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __gm: unknown }).__gm = { preset, select: selectDesign, setW: setWOverride, setView, setShowDesigns, setShowSky, setShowLabels, setDp, setOrbit, setPlanView, setOptions, placeImported, controls, ob };
-  }, [preset, selectDesign, placeImported, controls, ob]);
+    (window as unknown as { __gm: unknown }).__gm = {
+      preset, select: selectDesign, setW: setWOverride, setView, setShowDesigns, setShowSky, setShowLabels, setDp, setOrbit, setPlanView, setOptions, placeImported, controls, ob,
+      compare: compareDesign,
+      library: () => libLive.current.library.map((e) => ({ id: e.id, source: e.source, family: e.family, status: e.view?.v.status ?? 'na', regime: e.view?.d.regime ?? null, gfa: e.view?.d.countedGfa ?? 0, floors: e.view?.d.floors.length ?? 0, fails: e.view?.d.checklist.filter((r) => r.status === 'fail').map((r) => `${r.id}: ${r.actual}`) ?? [], headline: e.view?.v.headline ?? '' })),
+      designFile: (id: string) => libLive.current.designFileOf(id),
+      mine: () => libLive.current.mine,
+    };
+  }, [preset, selectDesign, compareDesign, placeImported, controls, ob]);
 
   return (
     <div
@@ -298,8 +432,8 @@ export default function App() {
         buildings={buildings}
         hiddenBuildingIds={hiddenBuildingIds}
         site={site}
-        designA={viewA}
-        designB={viewB}
+        designA={slotA}
+        designB={slotB}
         selected={selected}
         onSelectDesign={selectDesign}
         governingRoad={governingRoad}
@@ -356,9 +490,16 @@ export default function App() {
         computed={computed}
         designA={viewA}
         designB={viewB}
+        library={library}
+        pinned={pinned}
+        compare={compare}
+        onCompare={compareDesign}
+        onDownloadDesign={downloadDesign}
+        onRenameMine={renameMine}
+        onDeleteMine={deleteMine}
         dp={dp}
         onDp={setDp}
-        importSlot={<PlotImport onImport={placeImported} msg={importMsg} setMsg={setImportMsg} />}
+        importSlot={<PlotImport onImport={placeImported} msg={importMsg} setMsg={setImportMsg} onDesignText={importDesignText} designMsg={designMsg} />}
         exportSlot={<ShareExport onCopy={onCopy} onGLB={onGLB} onCSV={onCSV} />}
         helpSlot={<HelpMenu ob={ob} />}
       />

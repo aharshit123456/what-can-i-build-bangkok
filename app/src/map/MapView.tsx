@@ -23,7 +23,8 @@ import type { MapApi } from '../onboarding/controls';
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
 export type CameraPreset = 'top' | 'iso' | 'street' | 'fit';
-export type DesignId = 'A' | 'B';
+/** Any library design id: 'A', 'B', a preset id, or a user design id. */
+export type DesignId = string;
 
 interface Props {
   frame: LocalFrame;
@@ -252,7 +253,7 @@ export function MapView(p: Props) {
     for (const [id, view, vis] of [['A', designA, visibility.designA], ['B', designB, visibility.designB]] as const) {
       if (!view || !vis) continue;
       const polys = view.d.floors.length ? view.d.floors.flatMap((f) => f.polys) : site?.high.designBase ?? [];
-      if (polys.some((r) => pointInRing(q, r))) return id;
+      if (polys.some((r) => pointInRing(q, r))) return view.d.id || id;
     }
     return null;
   }
@@ -556,8 +557,8 @@ function MapLegend({ counts }: { counts: Record<string, number> }) {
         <div key={b.id}>{sw(b.color, b.opacity)}{b.label} <span className="n">{counts[b.src] ?? 0}</span></div>
       ))}
       <div className="lg-h">Proposed</div>
-      <div><i className="split"><b style={{ background: PALETTE_A.spandrel }} /><b style={{ background: PALETTE_A.glass }} /><b style={{ background: PALETTE_A.slab }} /></i>A low-rise block</div>
-      <div><i className="split"><b style={{ background: PALETTE_B.podium }} /><b style={{ background: PALETTE_B.glass }} /><b style={{ background: PALETTE_B.slab }} /></i>B podium + tower</div>
+      <div><i className="split"><b style={{ background: PALETTE_A.spandrel }} /><b style={{ background: PALETTE_A.glass }} /><b style={{ background: PALETTE_A.slab }} /></i>low-rise design (first card)</div>
+      <div><i className="split"><b style={{ background: PALETTE_B.podium }} /><b style={{ background: PALETTE_B.glass }} /><b style={{ background: PALETTE_B.slab }} /></i>high-rise design (second card)</div>
       <div><i className="hatch" />fails a check: not permitted</div>
       <div className="lg-h">Site</div>
       <div><i style={{ background: '#ffcf56', borderColor: '#15181c' }} />plot · <span style={{ color: FRONTAGE_COLOR, fontWeight: 700 }}>━</span> frontage</div>
