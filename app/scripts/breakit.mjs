@@ -74,6 +74,11 @@ const SCENARIOS = [
   ['24-other-zone-not-covered', `?plot=${Y9}`, { has: ['not covered', 'NOT ASSESSED'] }],
   ['25-old-share-link', '?w=12&sel=L-courtyard', { has: ['SEL:low-courtyard'] },
     `(() => { const s = window.__gm.controls.snapshot().selected; document.body.insertAdjacentText('beforeend', ' SEL:' + s); return s; })()`],
+  // second break-it pass (2026-12-05)
+  ['26-small-plot-in-y10', '?plot=100.57213,13.72669;100.5721855,13.72669;100.5721855,13.7268709;100.57213,13.7268709', { has: ['ย.10 · high-density'], not: ['NOT ASSESSED'] }],
+  ['27-small-plot-in-y9', '?plot=100.57603,13.72339;100.576215,13.72339;100.576215,13.7235709;100.57603,13.7235709', { has: ['NOT ASSESSED', 'ย.9'] }],
+  ['28-hourglass-plot', '?w=12&plot=100.5793140,13.7285495;100.5796841,13.7285373;100.5794912,13.7283187;100.5796684,13.7280879;100.5792983,13.7281001;100.5794912,13.7283187', { has: ['edges cross'] }],
+  ['29-dp-out-of-range', '?dp=0.01,0.01,0.01,0.01,0.01,0.01&w=12', { has: ['What can I build here?'], not: ['1145709', '150 st', '· 1 m ·'] }],
 ];
 
 // the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it

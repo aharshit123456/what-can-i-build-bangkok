@@ -40,7 +40,7 @@ export function regimeLimits(
   const plan = gfaMaxPlan(plotArea, opts.farBonus);
   let gfaCap = plan;
   let gfaCapBy = opts.farBonus > 0 ? 'Z2' : 'Z1';
-  let gfaCapNote = `FAR ${(Y10.far * (1 + opts.farBonus)).toFixed(1)} × ${fmt(plotArea)} m²`;
+  let gfaCapNote = `FAR ${(Y10.far * (1 + opts.farBonus)).toFixed(1)} × ${fmt(plotArea, Math.abs(plotArea - Math.round(plotArea)) < 0.05 ? 0 : 1)} m²`;
   if (regime === 'LOW' && Y10.elbGfa < gfaCap) {
     gfaCap = Y10.elbGfa;
     gfaCapBy = 'C2';

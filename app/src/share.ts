@@ -37,6 +37,10 @@ const OPT_TOKENS: [string, Partial<EngineOptions>][] = [
   ['stn', { nearStation: true }],
 ];
 const DP_KEYS: (keyof DesignParams)[] = ['ftfLow', 'podiumFloors', 'ftfPodium', 'ftfTower', 'towerPlate', 'unitSize'];
+/** [min, max, whole number] for each design parameter in a link: the panel's slider ranges (unit size: the editor's) */
+export const DP_RANGE: Record<keyof DesignParams, [number, number, boolean]> = {
+  ftfLow: [2.7, 3.5, false], podiumFloors: [0, 6, true], ftfPodium: [2.7, 4, false], ftfTower: [2.8, 3.6, false], towerPlate: [300, 1500, false], unitSize: [20, 500, false],
+};
 
 export function decodeShare(search: string): ShareState {
   const q = new URLSearchParams(search);
@@ -59,7 +63,14 @@ export function decodeShare(search: string): ShareState {
   const dpRaw = q.get('dp');
   if (dpRaw) {
     const v = dpRaw.split(',').map(Number);
-    if (v.length === DP_KEYS.length && v.every((x) => Number.isFinite(x) && x > 0)) dp = Object.fromEntries(DP_KEYS.map((k, i) => [k, v[i]])) as unknown as DesignParams;
+    // clamped to the panel's slider ranges: a link can't ask for a 1 m storey or a 150-storey, 2 m² tower plate
+    if (v.length === DP_KEYS.length && v.every((x) => Number.isFinite(x))) {
+      dp = Object.fromEntries(DP_KEYS.map((k, i) => {
+        const [lo, hi, int] = DP_RANGE[k];
+        const x = Math.min(hi, Math.max(lo, v[i]));
+        return [k, int ? Math.round(x) : x];
+      })) as unknown as DesignParams;
+    }
   }
   const sel = q.get('sel');
   const view = q.get('view');

@@ -26,7 +26,9 @@ const fail = (error: string, notes: string[] = []): ImportResult => ({ ring: nul
 /** Clean and check a lng/lat ring. Drops a closing duplicate and repeated points; rejects bad shapes. */
 export function validatePlot(input: LngLat[]): ImportResult {
   const notes: string[] = [];
-  let ring = input.filter((p) => p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p) => [p[0], p[1]] as LngLat);
+  let ring = input.filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p) => [p[0], p[1]] as LngLat);
+  // a corner that isn't a number changes the shape: say so instead of quietly using what's left
+  if (ring.length !== input.length) notes.push(`dropped ${input.length - ring.length} corner(s) that weren't numbers: check the plot's shape`);
   if (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
   const dedup: LngLat[] = [];
   for (const p of ring) { const q = dedup[dedup.length - 1]; if (!q || Math.abs(q[0] - p[0]) > 1e-9 || Math.abs(q[1] - p[1]) > 1e-9) dedup.push(p); }
@@ -90,23 +92,30 @@ export function parseCoordinates(text: string, datum: UtmDatum = 'WGS84'): Impor
 interface Geom { type: string; coordinates?: unknown; geometries?: Geom[] }
 /** GeoJSON (FeatureCollection, Feature or bare geometry). Uses the largest polygon's outer ring. */
 export function parseGeoJSON(text: string): ImportResult {
+  // a malformed file (null features, string coordinates…) must give a message, not an uncaught error
+  try { return parseGeoJSONUnsafe(text); } catch { return fail('the GeoJSON is malformed (expected a Polygon, MultiPolygon, Feature or FeatureCollection with numeric coordinates)'); }
+}
+
+function parseGeoJSONUnsafe(text: string): ImportResult {
   let j: { type?: string; features?: { geometry: Geom }[]; geometry?: Geom; crs?: { properties?: { name?: string } } } & Geom;
   try { j = JSON.parse(text); } catch { return fail('not valid JSON'); }
+  if (!j || typeof j !== 'object') return fail('no Polygon or MultiPolygon in the file (lines and points can\'t be a plot)');
   const rings: number[][][] = [];
   let holes = 0;
   const visit = (g: Geom | null | undefined) => {
     if (!g) return;
     if (g.type === 'Polygon') { const c = g.coordinates as number[][][]; if (c?.[0]) rings.push(c[0]); holes += Math.max(0, (c?.length ?? 1) - 1); }
-    else if (g.type === 'MultiPolygon') for (const p of g.coordinates as number[][][][]) { rings.push(p[0]); holes += p.length - 1; }
+    else if (g.type === 'MultiPolygon') for (const p of g.coordinates as number[][][][]) { if (p?.[0]) rings.push(p[0]); holes += Math.max(0, (p?.length ?? 1) - 1); }
     else if (g.type === 'GeometryCollection') g.geometries?.forEach(visit);
   };
-  if (j.type === 'FeatureCollection') j.features?.forEach((f) => visit(f.geometry));
+  if (j.type === 'FeatureCollection') (Array.isArray(j.features) ? j.features : []).forEach((f) => visit(f?.geometry));
   else if (j.type === 'Feature') visit(j.geometry);
   else visit(j);
   if (!rings.length) return fail('no Polygon or MultiPolygon in the file (lines and points can\'t be a plot)');
   const notes: string[] = ['read as GeoJSON'];
   const crs = j.crs?.properties?.name ?? '';
-  const looksProjected = Math.abs(rings[0][0][0]) > 1000;
+  if (!rings.every((r) => Array.isArray(r) && r.every((p) => Array.isArray(p)))) return fail('the GeoJSON is malformed: each ring must be a list of [lng, lat] pairs');
+  const looksProjected = Math.abs(Number(rings[0][0]?.[0])) > 1000;
   let toLL = (p: number[]): LngLat => [p[0], p[1]];
   if (/24047/.test(crs)) { toLL = (p) => utm47ToLngLat(p[0], p[1], 'Indian1975'); notes.push('CRS EPSG:24047 (Indian 1975 / UTM 47N)'); }
   else if (/32647/.test(crs) || looksProjected) { toLL = (p) => utm47ToLngLat(p[0], p[1], 'WGS84'); notes.push(/32647/.test(crs) ? 'CRS EPSG:32647 (WGS 84 / UTM 47N)' : 'coordinates look projected; assumed WGS 84 / UTM 47N'); }
@@ -129,6 +138,8 @@ export function parseKML(text: string): ImportResult {
   if (!outer) return fail('the Polygon has no <coordinates>');
   const ring = outer[1].trim().split(/\s+/).map((t) => t.split(',').map(Number)).filter((p) => p.length >= 2).map((p) => [p[0], p[1]] as LngLat);
   const notes = ['read as KML (lng,lat, WGS 84)'];
+  const holes = (polys[0].match(/<innerBoundaryIs>/gi) ?? []).length;
+  if (holes) notes.push(`${holes} hole(s) ignored`);
   if (polys.length > 1) notes.push(`${polys.length} polygons in the file; using the first`);
   return ok(ring, notes);
 }

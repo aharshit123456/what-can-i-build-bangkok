@@ -12,7 +12,7 @@ export type DesignCrs = (typeof DESIGN_CRS)[number];
 export const BAND_USES = ['residential', 'parking', 'retail'] as const;
 export type BandUse = (typeof BAND_USES)[number];
 
-export const LIMITS = { maxVertices: MAX_VERTICES, maxFloors: 150, maxTotalFloors: 200, minFloorHeight: 2.4, maxFloorHeight: 8, minUnitSize: 10, maxUnitSize: 1000 };
+export const LIMITS = { maxVertices: MAX_VERTICES, maxBands: 60, maxNameLength: 120, maxFloors: 150, maxTotalFloors: 200, minFloorHeight: 2.4, maxFloorHeight: 8, minUnitSize: 10, maxUnitSize: 1000 };
 
 export interface BandSpec {
   name: string;
@@ -203,6 +203,8 @@ export function validateDesignFile(json: unknown): ValidateResult {
   const bands: BandSpec[] = [];
   const geom: (Vec2[][] | null)[] = [];
   if (!bandsIn || !bandsIn.length) errors.push('bands: need at least one band');
+  // a cap on bands keeps the pairwise overlap check fast (a 200-band file took a minute; real designs use 2–20)
+  else if (bandsIn.length > LIMITS.maxBands) errors.push(`bands: ${bandsIn.length} bands; the limit is ${LIMITS.maxBands}`);
   else bandsIn.forEach((b, i) => {
     if (!isObj(b)) { errors.push(`bands[${i}]: expected an object, got ${fmt(b)}`); geom.push(null); return; }
     const named = typeof b.name === 'string' && b.name.trim() !== '';
@@ -248,11 +250,14 @@ export function validateDesignFile(json: unknown): ValidateResult {
     // Bands may not share volume: overlapping z ranges [z0, z0 + floors × floorHeight) and overlapping outlines.
     const label = (i: number) => `bands[${i}] "${bands[i].name}"`;
     const polysM = geom.map((g) => g!.map((r) => r.map(toM)));
+    const boxes = polysM.map((g) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of g[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; });
     for (let a = 0; a < bands.length; a++) {
       for (let b = a + 1; b < bands.length; b++) {
         const A = bands[a], B = bands[b];
         const a1 = A.z0 + A.floors * A.floorHeight, b1 = B.z0 + B.floors * B.floorHeight;
         if (!(A.z0 < b1 - 1e-6 && B.z0 < a1 - 1e-6)) continue;
+        const ba = boxes[a], bb = boxes[b]; // outlines whose boxes don't overlap can't share area
+        if (ba[0] >= bb[2] || bb[0] >= ba[2] || ba[1] >= bb[3] || bb[1] >= ba[3]) continue;
         if (polygonsOverlap(polysM[a], polysM[b]))
           errors.push(`${label(a)} and ${label(b)} overlap: both occupy z ${Math.max(A.z0, B.z0).toFixed(2)}–${Math.min(a1, b1).toFixed(2)} m and their outlines intersect. Move one outline, or stack the bands (a band above another starts at its z0 + floors × floorHeight)`);
       }
@@ -260,7 +265,7 @@ export function validateDesignFile(json: unknown): ValidateResult {
   }
 
   if (errors.length) return { ok: false, errors };
-  const file: DesignFile = { format: DESIGN_FORMAT, version: 1, name: j.name as string, source: j.source as string, crs: crs!, anchor, plot, basementParking: bp as 'auto' | number, bands };
+  const file: DesignFile = { format: DESIGN_FORMAT, version: 1, name: (j.name as string).trim().slice(0, LIMITS.maxNameLength), source: j.source as string, crs: crs!, anchor, plot, basementParking: bp as 'auto' | number, bands };
   if (use) file.use = use;
   if (j.unitSize !== undefined) file.unitSize = j.unitSize as number;
   if (j.notes !== undefined) file.notes = j.notes as string;

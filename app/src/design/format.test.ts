@@ -150,3 +150,22 @@ describe('designFileName', () => {
     expect(designFileName('อาคาร A')).toBe('อาคาร-a.bkk-design.json');
   });
 });
+
+describe('limits that keep validation fast (break-it 2026-12-05: a 200-band file froze the tab)', () => {
+  it('more than 60 bands is refused, quickly', () => {
+    const bands = Array.from({ length: 200 }, (_, i) => band(`b${i}`, rect(i * 11, 0, i * 11 + 10, 10), 0, 1));
+    const t = performance.now();
+    expect(errorsOf(bandsOnly(...bands))).toContain('bands: 200 bands; the limit is 60');
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+  it('60 side-by-side 120-point bands validate in well under a second (box prefilter)', () => {
+    const circ = (cx: number): P[] => Array.from({ length: 120 }, (_, k) => [cx + 5 * Math.cos((k / 120) * 2 * Math.PI), 5 * Math.sin((k / 120) * 2 * Math.PI)] as P);
+    const t = performance.now();
+    expect(validateDesignFile(bandsOnly(...Array.from({ length: 60 }, (_, i) => band(`b${i}`, circ(i * 11), 0, 1)))).ok).toBe(true);
+    expect(performance.now() - t).toBeLessThan(1500);
+  });
+  it('a long name is cut to 120 characters', () => {
+    const r = validateDesignFile({ ...valid(), name: 'x'.repeat(3000) });
+    expect(r.ok && r.file.name.length).toBe(120);
+  });
+});

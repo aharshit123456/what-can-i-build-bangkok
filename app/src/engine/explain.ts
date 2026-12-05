@@ -8,12 +8,14 @@ import { skyHeightAt, type SiteResult } from './types';
 export function explainRules(site: SiteResult, designs: { A?: DesignResult; B?: DesignResult } = {}): Record<string, string> {
   const A = site.plotArea, W = site.W, o = site.options;
   const m2 = (x: number) => `${fmt(x)} m²`;
+  // the plot area in a product, to 0.1 m² when it isn't whole: "8 × 2,000.1 m² = 16,001 m²" adds up, "8 × 2,000 m²" doesn't
+  const mA = `${fmt(A, Math.abs(A - Math.round(A)) < 0.05 ? 0 : 1)} m²`;
   const gfa = site.gfaMaxPlan;
   const os = openSpace(A, gfa, o);
   const low = site.low, high = site.high;
   const dFront = site.b1;
   const out: Record<string, string> = {};
-  out.Z1 = `GFA ≤ 8 × ${m2(A)} = ${m2(8 * A)}`;
+  out.Z1 = `GFA ≤ 8 × ${mA} = ${m2(8 * A)}`;
   out.Z2 = o.farBonus > 0 ? `ON: FAR ${(Y10.far * (1 + o.farBonus)).toFixed(1)} → GFA ≤ ${m2(gfa)}` : 'off (toggle to apply +20%)';
   out.Z3 = `≥ ${m2(os.openReqZ3)} at full GFA ${m2(gfa)}`;
   out.Z4 = o.plantedBase === 'provided' ? `≥ 50% of the open space provided (≥ ${m2(0.5 * (A - high.limits.coverageEffective))} if HIGH uses its max coverage; the 6 m fire ring does not count)` : `≥ ${m2(0.5 * os.openReq)} (50% of required ${m2(os.openReq)})`;
@@ -37,7 +39,7 @@ export function explainRules(site: SiteResult, designs: { A?: DesignResult; B?: 
   out.H2 = `12 m corridor at the frontage midpoint, ${m2(high.corridor ? polysArea(high.corridor) : 0)} on site`;
   out.H3 = `inset(P, 6) − corridor = ${m2(high.bands[0].area)}`;
   out.H4 = '6 m ring kept unroofed at every level (no podium overhang)';
-  out.H5 = `10 × ${m2(A)} = ${m2(10 * A)} (not binding)`;
+  out.H5 = `10 × ${mA} = ${m2(10 * A)} (not binding)`;
   out.H6 = `≥ ${m2(openShare(o) * A)}; coverage ≤ ${m2(high.limits.coverageMax)} (${high.limits.openBinding} binds)`;
   out.H7 = 'basements: parking/plant only';
   out.B8 = [designs.A, designs.B].filter(Boolean).map((d) => `${d!.name}: ${d!.checklist.find((r) => r.id === 'B8')?.status === 'flag' ? 'needs 12 m space' : 'ok'}`).join(' · ') || 'evaluated per design';

@@ -50,3 +50,14 @@ describe('isLocalOnly', () => {
     for (const id of ['A', 'B', 'tower-point', 'low-courtyard', 'mistake-over-far', null, '', 'my-x']) expect(isLocalOnly(id)).toBe(false);
   });
 });
+
+describe('design parameters in a link are clamped to the panel ranges', () => {
+  it('tiny and huge values are pulled into range; podium floors are whole', () => {
+    const tiny = decodeShare('?dp=0.01,0.01,0.01,0.01,0.01,0.01').dp;
+    expect(tiny).toEqual({ ftfLow: 2.7, podiumFloors: 0, ftfPodium: 2.7, ftfTower: 2.8, towerPlate: 300, unitSize: 20 });
+    const huge = decodeShare('?dp=99,999,99,99,9999999,99999').dp;
+    expect(huge).toEqual({ ftfLow: 3.5, podiumFloors: 6, ftfPodium: 4, ftfTower: 3.6, towerPlate: 1500, unitSize: 500 });
+    expect(decodeShare('?dp=2.9,4.4,3,3.1,750,45').dp.podiumFloors).toBe(4);
+    expect(decodeShare('?dp=2.9,abc,3,3.1,750,45').dp).toEqual(decodeShare('').dp); // not a number: defaults
+  });
+});

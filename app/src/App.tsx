@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection } from 'geojson';
 import { MapView, type CameraPreset, type DesignId } from './map/MapView';
 import { Panel } from './ui/Panel';
 import { LocalFrame, type LngLat, type Vec2 } from './geo/projection';
-import { isSelfIntersecting, pointInRing } from './geo/polygon';
+import { isSelfIntersecting, pointInRing, signedArea } from './geo/polygon';
 import { computeSite } from './engine/envelope';
 import { designA, designB, type DesignParams } from './engine/designs';
 import { sameRing, useWorkHistory, type PlotHow, type RoadOf } from './history/useWorkHistory';
@@ -35,7 +35,7 @@ import { zoneLabel } from './data/zoneLabel';
 import type { DesignView, SceneVisibility } from './map/ThreeLayer';
 import { DEFAULT_PLOT } from './defaultPlot';
 import { decodeShare, encodeShare, isLocalOnly, type ViewMode } from './share';
-import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
+import { MAX_VERTICES, parsePlotFile, validatePlot } from './geo/importPlot';
 import { Gallery } from './ui/Gallery';
 import { GuideProvider, RuleGuide, type GuideState, type GuideTab } from './ui/RuleGuide';
 import { buildIndex } from './guide/model';
@@ -153,6 +153,12 @@ export default function App() {
     }
     if (isSelfIntersecting(ring as [number, number][])) {
       setPlotError('Self-intersecting polygon rejected; keeping the last valid plot.');
+      return;
+    }
+    // the same area limits as an imported plot (20 m² to 1 km²)
+    const A = Math.abs(signedArea(ring.map((q) => frame.toLocal(q))));
+    if (A < 20 || A > 1_000_000) {
+      setPlotError(A < 20 ? `The plot is only ${A.toFixed(1)} m²; keeping the last valid plot.` : `The plot is ${(A / 1e6).toFixed(2)} km², not a single building plot; keeping the last valid plot.`);
       return;
     }
     setPlotError(null);
@@ -371,17 +377,22 @@ export default function App() {
   const importDesign = useCallback((file: DesignFile, loadPlot: boolean, from: string) => {
     let target = plot;
     let loaded = false;
+    let plotProblem: string | null = null;
     if (loadPlot && file.plot) {
       const ll = lngLatOf(file);
-      const ring = file.plot.map((p) => ll(p as [number, number]));
+      // the design's plot goes through the same checks as an imported plot (Bangkok bounds, 20 m²–1 km², edges)
+      const v = validatePlot(file.plot.map((p) => ll(p as [number, number])));
+      if (!v.ring) plotProblem = v.error;
       // the same plot as now: keep it (re-placing it would reset the frontage and road width)
-      if (plotHashOf(ring) !== plotHashOf(plot)) { target = ring; loaded = true; setImportMsg(null); placeImported(ring); }
+      else if (plotHashOf(v.ring) !== plotHashOf(plot)) { target = v.ring; loaded = true; setImportMsg(null); placeImported(v.ring); }
     }
     const id = nextId(mine);
     setMine((all) => [...all, { id, plot: plotHashOf(target), file: { ...file, source: file.source || 'import:json' }, added: new Date().toISOString() }]);
     setSelected(id);
     setShowDesigns(true);
-    setDesignMsg({ ok: true, text: `${from}: “${file.name}” added to My designs${loaded ? ' and its plot loaded (frontage and road width are estimated again: check them)' : ''}. It is checked below.` });
+    setDesignMsg(plotProblem
+      ? { ok: false, text: `${from}: “${file.name}” added to My designs, but its plot was not loaded (${plotProblem}). It is checked on the current plot below.` }
+      : { ok: true, text: `${from}: “${file.name}” added to My designs${loaded ? ' and its plot loaded (frontage and road width are estimated again: check them)' : ''}. It is checked below.` });
   }, [plot, mine, placeImported]);
   const importDesignText = useCallback((text: string, from: string, loadPlot: boolean) => {
     let json: unknown;
@@ -435,7 +446,9 @@ export default function App() {
     if (!m?.file.plot || m.file.plot.length < 3) return;
     try {
       const ll = lngLatOf(m.file);
-      placeImported(m.file.plot.map((p) => ll(p as [number, number])), `Load plot of ‘${m.file.name}’`);
+      const v = validatePlot(m.file.plot.map((p) => ll(p as [number, number])));
+      if (!v.ring) { toast.show(`Could not load the plot of ‘${m.file.name}’: ${v.error}`); return; }
+      placeImported(v.ring, `Load plot of ‘${m.file.name}’`);
     } catch (e) {
       toast.show(`Could not load the plot of ‘${m.file.name}’: ${e instanceof Error ? e.message : String(e)}`);
     }

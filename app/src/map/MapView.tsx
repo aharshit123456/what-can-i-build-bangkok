@@ -304,7 +304,9 @@ export function MapView(p: Props) {
       });
       readyRef.current = true;
       if (p.apiRef) p.apiRef.current = makeApi(map, layer);
-      placePlot(draw, cb.current.initialPlot, 0);
+      // the plot as it is now, not as it was at start: an import, reset or move made before the map finished
+      // loading must not be replaced by the start plot (placing the current plot again is a no-op for the history)
+      placePlot(draw, cb.current.plot?.length >= 3 ? cb.current.plot : cb.current.initialPlot, 0);
       syncAll();
       // a preset requested before the map was ready (e.g. ?cam=street)
       if (cb.current.camera.token > 0) setTimeout(() => applyPreset(cb.current.camera.preset, 0), 50);
