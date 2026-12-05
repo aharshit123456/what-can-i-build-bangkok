@@ -92,7 +92,7 @@ interface WorkState {
 - **The effect that resets a typed road width when the governing road changes** (the `lastRoad` ref in `App.tsx`) must not run after an undo or redo. If it did, it would wipe out the width the undo just restored.
   - Move it into the plot and frontage actions: work out the governing road for the new state, and clear `wOverride` in that same step if the road changed.
   - Delete the effect.
-  - Test it (§7).
+  - Test it (§8).
 
 ### 2.2 One drag = one step
 
