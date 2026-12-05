@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeShare, encodeShare } from './share';
+import { decodeShare, encodeShare, isLocalOnly } from './share';
 import { DEFAULT_OPTIONS } from './engine/types';
 import { DEFAULT_DESIGN_PARAMS } from './engine/designs';
 import { DEFAULT_PLOT } from './defaultPlot';
@@ -41,5 +41,12 @@ describe('share link', () => {
     expect(decodeShare('?sel=X-over-far').sel).toBe('mistake-over-far');
     expect(decodeShare('?sel=A').sel).toBe('A');
     expect(decodeShare('?sel=B').sel).toBe('B');
+  });
+});
+
+describe('isLocalOnly', () => {
+  it('my-<n> is saved only in this browser; presets and A/B are not', () => {
+    expect(isLocalOnly('my-3')).toBe(true);
+    for (const id of ['A', 'B', 'tower-point', 'low-courtyard', 'mistake-over-far', null, '', 'my-x']) expect(isLocalOnly(id)).toBe(false);
   });
 });

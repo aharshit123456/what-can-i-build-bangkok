@@ -271,3 +271,8 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
 .bin .danger { color: #a0101c; border-color: #f3bcc0; }
 .bin-ask { margin-left: auto; color: #7f1d1d; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .rotate-label { background: #1f2933; color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 4px 7px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+/* ---- estimated road width prompt (undo-bin-rotate spec §10.3) */
+.road-prompt { margin: -2px 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; background: #fff8e1; border: 1px solid #f0dc9a; color: #5c4400; }
+.road-prompt.passesIf { background: #eef6ff; border-color: #bcd0f0; color: #1d3b66; }
+.road-prompt .link { font-weight: 700; }
+.w-typed input { width: 70px; }

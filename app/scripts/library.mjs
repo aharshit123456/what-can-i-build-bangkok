@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] ?? 'http://localhost:5180/';
 const OUT = resolve(process.argv[3] ?? '../screenshots/library');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9337;
+const PORT = Number(process.env.CDP_PORT) || 9337; // CDP_PORT lets several runs share a machine
 const ONLY = process.env.ONLY;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -340,6 +340,33 @@ try {
   const wbD = wb0.map((p, i) => [Math.hypot(p[0] - wb0[0][0], p[1] - wb0[0][1]), Math.hypot(wb1[i][0] - wb1[0][0], wb1[i][1] - wb1[0][1])]);
   check('M ↺ 90° on the whole building turns every band together', wb1.some((p, i) => Math.hypot(p[0] - wb0[i][0], p[1] - wb0[i][1]) > 0.5) && wbD.every(([a, b]) => Math.abs(a - b) < 0.05)
     && /^Rotate building \+90°$/.test((await evaluate('window.__gm.editor()')).undoLabel ?? ''), JSON.stringify(wbD));
+
+  // ---- N. gap fixes §10.1 (local-only design in a share link) and §10.3 (estimated road width prompt)
+  await go('?onboarding=0&w=12&sel=A');
+  await libReady();
+  await until(`!!document.querySelector('.edit-copy')`, 15000); await click('.edit-copy');
+  await until(`!!document.querySelector('.panel.editor')`, 8000);
+  await click('.ed-actions button.primary', 'Save');
+  await until('window.__gm.mine().length === 1', 3000);
+  await click('.ed-actions button', 'Close');
+  await until(`/^my-/.test(window.__gm.controls.snapshot().selected ?? '')`, 4000);
+  await evaluate(`navigator.clipboard.writeText = async (t) => { window.__copied = t; }`); // no prompt dialog in headless runs
+  await click('.share button', 'Copy link');
+  check('N Copy link with one of My designs selected warns it is saved only in this browser, with Download', await until(`/saved only in this browser/.test(document.querySelector('.toast')?.textContent ?? '') && /Download design/.test(document.querySelector('.toast-act')?.textContent ?? '')`, 3000)
+    && await evaluate('!!window.__copied'));
+  await go(`?onboarding=0&sel=my-9`);
+  check('N a link to a design saved in someone else\'s browser says so', await until(`/saved in someone else’s browser/.test(document.querySelector('.panel')?.textContent ?? '')`, 15000));
+  // §10.3: the default plot's road is estimated below 10 m, so the tower fails H1 on it
+  await go('?onboarding=0');
+  await libReady();
+  check('N an estimated road under 10 m: the prompt under the cards', await until(`/The road width is estimated .* A tower needs at least 10 m/.test(document.querySelector('.road-prompt')?.textContent ?? '')`, 10000),
+    await evaluate(`document.querySelector('.road-prompt')?.textContent ?? '(none)'`));
+  await click('.road-prompt button', 'Enter the road width');
+  check('N its button focuses the road-width field', await until(`document.activeElement?.id === 'w-input'`, 3000));
+  await evaluate(`(() => { const i = document.getElementById('w-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '12'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await keyPress('Enter', 'Enter');
+  check('N a typed road width is one undo step and the prompt goes', await until(`window.__gm.work().w === 12 && !document.querySelector('.road-prompt.fails')`, 4000) && /^Road width .* → 12 m$/.test((await evaluate('window.__gm.work()')).undoLabel ?? ''),
+    JSON.stringify(await evaluate('window.__gm.work().undoLabel')));
 
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {

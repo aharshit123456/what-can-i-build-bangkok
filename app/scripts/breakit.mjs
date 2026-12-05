@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] ?? 'http://localhost:5180/';
 const OUT = resolve(process.argv[3] ?? '../screenshots/breakit');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9334;
+const PORT = Number(process.env.CDP_PORT) || 9334; // CDP_PORT lets several runs share a machine
 const Y9 = '100.571500,13.717500;100.571870,13.717500;100.571870,13.717950;100.571500,13.717950';
 const CROSS = '100.584400,13.717500;100.584770,13.717500;100.584770,13.717950;100.584400,13.717950';
 const SILOM = '100.5300,13.7270;100.5304,13.7270;100.5304,13.7274;100.5300,13.7274'; // outside the OSM extract

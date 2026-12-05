@@ -31,7 +31,7 @@ import {
 } from './data/site';
 import type { DesignView, SceneVisibility } from './map/ThreeLayer';
 import { DEFAULT_PLOT } from './defaultPlot';
-import { decodeShare, encodeShare, type ViewMode } from './share';
+import { decodeShare, encodeShare, isLocalOnly, type ViewMode } from './share';
 import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
 import { Gallery } from './ui/Gallery';
 import { GuideProvider, RuleGuide, type GuideState, type GuideTab } from './ui/RuleGuide';
@@ -592,7 +592,22 @@ export default function App() {
   const onCopy = useCallback(async () => {
     try { await navigator.clipboard.writeText(shareUrl); }
     catch { window.prompt('Copy this link', shareUrl); }
-  }, [shareUrl]);
+    // a design saved only in this browser isn't in the link: say so, and offer its file (spec §10.1)
+    const local = [selected, compare].find((id) => isLocalOnly(id) && library.some((e) => e.id === id));
+    if (local) {
+      const name = library.find((e) => e.id === local)?.name ?? 'this design';
+      toast.show(`Link copied. “${name}” is saved only in this browser: the link opens the plot and settings, not this design. To share the design, send its file.`,
+        { label: 'Download design', run: () => downloadDesign(local) }, 12000);
+    }
+  }, [shareUrl, selected, compare, library, toast, downloadDesign]);
+  // the recipient's side: a link to someone else's saved design (spec §10.1)
+  useEffect(() => {
+    const sel = URL0.sel;
+    if (!isLocalOnly(sel)) return;
+    const m = mine.find((x) => x.id === sel);
+    if (!m) setLinkError('This link points at a design saved in someone else’s browser. Ask them for the design file and import it (Import → Design).');
+    else if (inBin(m)) setLinkError(`The linked design “${m.file.name}” is in your bin: restore it from the bin under the design list.`);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onGLB = useCallback(async () => {
     if (!site) throw new Error('no plot');
     download(await exportGLB({ site, frame, plot, designA: slotA, designB: slotB, buildings, hiddenBuildingIds }), `plot-${stamp()}.glb`);

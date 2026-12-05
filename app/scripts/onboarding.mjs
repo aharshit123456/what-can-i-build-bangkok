@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] ?? 'http://localhost:5180/';
 const OUT = resolve(process.argv[3] ?? '../screenshots/onboarding');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9336;
+const PORT = Number(process.env.CDP_PORT) || 9336; // CDP_PORT lets several runs share a machine
 const CHAPTER_MS = [4000, 4000, 4000, 5000, 4000, 5000, 4000, 7000, 3000];
 const ONLY = process.env.ONLY;
 

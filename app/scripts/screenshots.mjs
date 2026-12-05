@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] ?? 'http://localhost:5180/';
 const OUT = resolve(process.argv[3] ?? '../screenshots');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9333;
+const PORT = Number(process.env.CDP_PORT) || 9333; // CDP_PORT lets several runs share a machine
 const SHOTS = [
   ['01-default-iso-w6-selA', '?cam=iso&sel=A'],
   ['02-designB-blocked-w6', '?cam=iso&sel=B'],

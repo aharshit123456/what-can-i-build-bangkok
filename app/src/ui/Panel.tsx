@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { roadPrompt } from './roadPrompt';
 import type { SiteResult, EngineOptions, RegimeResult } from '../engine/types';
 import type { DesignParams, CheckRow, OpenSpaceBreakdown } from '../engine/designs';
 import { SCENE_COLORS, type DesignView } from '../map/ThreeLayer';
@@ -139,6 +140,17 @@ export function Panel(p: Props) {
       </header>
       {p.loadError && <div className="warn">Data failed to load: {p.loadError}</div>}
       <DesignStrip a={p.pinned.low?.view ?? p.designA} b={p.pinned.high?.view ?? p.designB} selected={p.selected} onSelect={p.onSelect} />
+      {(() => {
+        // tower feasibility on an estimated road width (spec §10.3)
+        const rp = roadPrompt(p.pinned.high?.view ?? p.designB, p.W, p.wIsUser, p.estimate?.detail ?? null);
+        if (!rp) return null;
+        return (
+          <div className={`road-prompt ${rp.kind}`} role="note">
+            {rp.text}{' '}
+            <button className="link" onClick={() => { const i = document.getElementById('w-input') as HTMLInputElement | null; i?.scrollIntoView({ block: 'center', behavior: 'smooth' }); i?.focus({ preventScroll: true }); }}>Enter the road width</button>
+          </div>
+        );
+      })()}
       {p.exportSlot}
 
       <Section title="1 · Plot" guide="plot">
@@ -198,9 +210,14 @@ export function Panel(p: Props) {
           <span>Width source</span><b>{p.wIsUser ? 'user value' : p.estimate ? `estimated — ${p.estimate.detail}` : 'no road: default 6 m (estimated)'}</b>
         </div>
         <label className="field">Road right-of-way W = <b>{p.W.toFixed(1)} m</b> {p.wIsUser ? <span className="tag user">user</span> : <span className="tag est">estimated</span>}
-          <input type="range" min={4} max={40} step={0.5} value={p.W} list="w-ticks" onChange={(e) => p.onW(Number(e.target.value))} />
+          <input type="range" min={4} max={40} step={0.5} value={p.W} list="w-ticks" onChange={(e) => p.onW(Number(e.target.value))} aria-label="Road right-of-way (slider)" />
           <datalist id="w-ticks"><option value="10" /><option value="18" /><option value="20" /></datalist>
           <div className="ticks"><span style={{ left: `${((10 - 4) / 36) * 100}%` }}>10</span><span style={{ left: `${((18 - 4) / 36) * 100}%` }}>18</span><span style={{ left: `${((20 - 4) / 36) * 100}%` }}>20</span></div>
+        </label>
+        <label className="row small w-typed">Measured right-of-way:{' '}
+          <input id="w-input" type="number" min={4} max={60} step={0.5} placeholder={p.W.toFixed(1)} key={p.wIsUser ? 'u' : `e${p.W}`} defaultValue={p.wIsUser ? p.W : undefined}
+            onKeyDown={(e) => { if (e.key === 'Enter') { const v = Number((e.target as HTMLInputElement).value); if (v >= 4 && v <= 60) p.onW(v); } }}
+            onBlur={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && v >= 4 && v <= 60 && v !== p.W) p.onW(v); }} /> m
         </label>
         <div className={`tier ${tier.cls}`}>{tier.text}</div>
         {p.wIsUser && <button className="link" onClick={p.onWReset}>use the OSM estimate</button>}

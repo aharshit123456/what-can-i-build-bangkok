@@ -90,3 +90,6 @@ export function encodeShare(s: { plot: LngLat[]; edge: number | null; w: number 
   // URLSearchParams escapes "," and ";"; they are safe in a query string and keep the link readable.
   return '?' + q.toString().replace(/%2C/gi, ',').replace(/%3B/gi, ';');
 }
+
+/** a design saved only in this browser (My designs): not carried by a share link (undo-bin-rotate spec §10.1) */
+export const isLocalOnly = (sel: string | null | undefined): boolean => !!sel && /^my-\d+$/.test(sel);
