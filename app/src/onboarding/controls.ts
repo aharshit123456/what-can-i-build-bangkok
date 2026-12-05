@@ -23,6 +23,8 @@ export interface MapApi {
   /** the drawing tool's features (tests) */
   drawn(): { id: string; selected: boolean; ring: [number, number][] }[];
   stopCamera(): void;
+  /** a map layer exists and is visible (tests) */
+  layerShown(id: string): boolean;
   /** call `f` when the user grabs the map; returns an unsubscribe */
   onUserInteract(f: () => void): () => void;
 }

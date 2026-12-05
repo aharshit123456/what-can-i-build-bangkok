@@ -59,6 +59,7 @@ footer { color: #7a828c; font-size: 11px; padding-top: 10px; }
 .map-legend i.split b { flex: 1; }
 .map-legend i.hatch { background: repeating-linear-gradient(45deg, #d62839 0 1.5px, rgba(214,40,57,.12) 1.5px 4px); border-color: #b3121f; }
 .map-legend .n { color: #8a929c; }
+.map-legend i.zone-area { background: rgba(255,138,0,.08); border: 1.5px dashed #ff8a00; }
 
 /* ---- 3D labels pinned with the layer's own projection */
 .scene-labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
@@ -276,3 +277,8 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
 .road-prompt.passesIf { background: #eef6ff; border-color: #bcd0f0; color: #1d3b66; }
 .road-prompt .link { font-weight: 700; }
 .w-typed input { width: 70px; }
+/* plot outside ย.10 or the mapped area (undo-bin-rotate spec §10.5) */
+.zone-move { margin: -2px 0 10px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; background: #fff4e6; border: 1px solid #f3c48b; color: #6b3d00; }
+.zone-move button.primary { margin-top: 5px; background: #ff8a00; border-color: #e07800; color: #fff; font-weight: 700; }
+.zone-move .link { font-weight: 700; }
+.zone-move.done { background: #eef8ee; border-color: #b9dcb9; color: #1f4d1f; }

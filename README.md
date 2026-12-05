@@ -42,6 +42,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - The guide has three tabs: *Concepts* (what each rule is about, with schematic diagrams), *Laws* (the instruments, their clauses and status; the draft 4th revision is shown as not in force) and *A–Z* (every code, alias and open question).
   - The panel header shows the coverage: Bangkok · Comprehensive Plan 2556 · ย.10, researched from primary texts. Other zones say "not covered".
 - **Undo/redo** (↶ ↷ in the panel header, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z): dragging, adding or deleting a corner, drawing a new plot, reset, import, road width, frontage, building type and design parameters. One drag is one step; typing a value is one step. Inside the editor the same keys undo design edits.
+- **Plots outside ย.10:** the zone is named in plain words (for example "ย.9 · high-density residential") and the result is NOT ASSESSED. *Move to a ย.10 plot nearby* moves the plot, same shape, to the nearest spot fully inside ย.10 and the mapped area (one undo step); *Move into the mapped area* does the same for a ย.10 plot outside the 3D data. *Show ย.10 areas* (on by itself while the plot is outside) draws where ย.10 is.
 - **A bin for deleted designs:** deleting one of *My designs* moves it to the bin; the message offers Undo, and the bin (under the design list) restores it or deletes it for good. Designs are kept in the bin for 30 days.
 - **Share and export:**
   - the URL always encodes the current plot and settings;

@@ -39,6 +39,9 @@ try {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
     if (msg.method === 'Runtime.exceptionThrown') errors.push('exception: ' + (msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text).split('\n')[0]);
+    // leaving the editor with unsaved edits (section M → N) raises the browser's leave-page dialog, which blocks every
+    // later CDP call: accept it, as a user leaving the page would
+    if (msg.method === 'Page.javascriptDialogOpening' && msg.params.type === 'beforeunload') ws.send(JSON.stringify({ id: 1e9 + Math.floor(Math.random() * 1e6), method: 'Page.handleJavaScriptDialog', params: { accept: true } }));
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push('console.error: ' + msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]);
   });
   const send = (method, params = {}) => new Promise((r) => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -367,6 +370,54 @@ try {
   await keyPress('Enter', 'Enter');
   check('N a typed road width is one undo step and the prompt goes', await until(`window.__gm.work().w === 12 && !document.querySelector('.road-prompt.fails')`, 4000) && /^Road width .* → 12 m$/.test((await evaluate('window.__gm.work()')).undoLabel ?? ''),
     JSON.stringify(await evaluate('window.__gm.work().undoLabel')));
+
+  // ---- P. plots outside ย.10 (undo-bin-rotate spec §10.5): the zone named in words, "Move to a ย.10 plot nearby" as one
+  // undo step, the ย.10 areas layer on while outside; Cmd+Z puts the plot back in ย.9
+  await go('?onboarding=0');
+  await libReady();
+  await sleep(1000);
+  const zoneOf = `(async () => { const z = (await (await fetch('/data/bkk-zoning-2556.geojson')).json()).features; window.__zf = z;
+    const { checkZone } = await import('/src/data/site.ts'); return checkZone(window.__gm.work().plot, z); })()`;
+  const in9 = await evaluate(`(async () => { const z = (await (await fetch('/data/bkk-zoning-2556.geojson')).json()).features, bb = (await (await fetch('/data/osm-meta.json')).json()).bbox;
+    const { placeInZone } = await import('/src/data/placeInZone.ts'); return placeInZone(window.__gm.work().plot, z, 'ย.9', bb); })()`);
+  check('P the default plot can be shifted into ย.9', Array.isArray(in9) && in9.length === 4);
+  check('P the ย.10 areas layer is off on a ย.10 plot', !(await evaluate('window.__gm.zoneAreas()')).shown && !(await evaluate('window.__gm.zoneAreas()')).line);
+  await evaluate(`window.__gm.placeImported(${JSON.stringify(in9)})`);
+  check('P the panel names "ย.9 · high-density residential" (badge, zone section) and the headline says it in words',
+    await until(`(() => { const t = document.querySelector('.panel')?.textContent ?? ''; return /Zone ย\\.9 · high-density residential: not covered/.test(document.querySelector('.jur-badge')?.textContent ?? '')
+      && /ย\\.9 · high-density residential/.test(document.querySelector('.zone')?.textContent ?? '') && /NOT ASSESSED: this plot is in ย\\.9 \\(high-density residential\\)\\. The rules are encoded for ย\\.10 only/.test(t); })()`, 8000),
+    await evaluate(`document.querySelector('.zone')?.textContent + ' | ' + document.querySelector('.jur-badge')?.textContent`));
+  check('P outside ย.10 the ย.10 areas layers are on, with a legend row', await until(`(() => { const z = window.__gm.zoneAreas(); return z.shown && z.fill && z.line && document.querySelector('.zone-areas-chk')?.checked
+    && /ย\\.10 areas \\(2013 plan, unofficial digitisation\\)/.test(document.querySelector('.map-legend')?.textContent ?? ''); })()`, 5000), JSON.stringify(await evaluate('window.__gm.zoneAreas()')));
+  await sleep(1200);
+  await shot('11-outside-y10');
+  const steps9 = (await evaluate('window.__gm.work()')).steps;
+  const plot9 = JSON.stringify((await evaluate('window.__gm.work()')).plot);
+  check('P the "Move to a ย.10 plot nearby" button shows', await click('.zone-move-btn', 'Move to a ย.10 plot nearby'));
+  await until(`JSON.stringify(window.__gm.work().plot) !== ${JSON.stringify(plot9)}`, 5000);
+  await sleep(800);
+  const wm = await evaluate('window.__gm.work()');
+  const zm = await evaluate(zoneOf);
+  check('P after the move the plot is in ย.10 with no boundary crossing, one step "Move plot into ย.10"',
+    zm.zone === 'ย.10' && !zm.crossesBoundary && wm.steps === steps9 + 1 && wm.undoLabel === 'Move plot into ย.10', JSON.stringify({ zm, steps: wm.steps, steps9, label: wm.undoLabel }));
+  check('P it is assessed again, with the "check them" note; the layer goes back to off',
+    await until(`!/NOT ASSESSED/.test(document.querySelector('.panel')?.textContent ?? '') && /estimated again: check them/.test(document.querySelector('.zone-move.done')?.textContent ?? '') && !window.__gm.zoneAreas().line`, 8000));
+  await shot('12-moved-into-y10');
+  await evaluate('document.activeElement?.blur()');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  check('P Cmd/Ctrl+Z puts it back in ย.9', await until(`JSON.stringify(window.__gm.work().plot) === ${JSON.stringify(plot9)}`, 3000) && (await evaluate(zoneOf)).zone === 'ย.9'
+    && await until(`!!document.querySelector('.zone-move-btn')`, 3000));
+  // the user can switch the layer off while outside; inside again it follows their own choice (off)
+  await evaluate(`document.querySelector('.zone-areas-chk').click()`);
+  check('P the checkbox switches the layer off while outside', await until('!window.__gm.zoneAreas().line', 2000));
+  // in ย.10 but east of the building and road extract: "Move into the mapped area"
+  await evaluate(`window.__gm.placeImported(${JSON.stringify(JSON.parse(plot0).map(([x, y]) => [x + 0.012, y]))})`);
+  check('P a ย.10 plot outside the mapped area offers "Move into the mapped area", with the line about Thong Lo and Ekkamai',
+    await until(`/mapped around Thong Lo and Ekkamai only/.test(document.querySelector('.zone-move')?.textContent ?? '') && /Move into the mapped area/.test(document.querySelector('.zone-move-btn')?.textContent ?? '')`, 5000));
+  await click('.zone-move-btn');
+  check('P after it the plot is inside the mapped area and in ย.10', await until(`!document.querySelector('.zone-move-btn') && window.__gm.work().undoLabel === 'Move plot into the mapped area'`, 5000)
+    && (await evaluate(zoneOf)).zone === 'ย.10' && await evaluate(`(async () => { const bb = (await (await fetch('/data/osm-meta.json')).json()).bbox; return window.__gm.work().plot.every(([x, y]) => x >= bb.w && x <= bb.e && y >= bb.s && y <= bb.n); })()`));
 
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {

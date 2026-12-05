@@ -17,7 +17,7 @@ import type { SiteResult } from '../engine/types';
 import { RULE_COLORS } from '../rules/y10';
 import { ThreeLayer, SCENE_COLORS, type DesignView, type SceneVisibility } from './ThreeLayer';
 import { PALETTE_A, PALETTE_B } from './massing';
-import type { RoadFeature } from '../data/site';
+import type { RoadFeature, ZoneFeature } from '../data/site';
 import type { MapApi } from '../onboarding/controls';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -73,6 +73,10 @@ interface Props {
   onRotatePointer?: (p: LngLat, shift: boolean) => void;
   /** confirm (left click) or cancel (right click) */
   onRotateEnd?: (confirm: boolean) => void;
+  /** zoning polygons; the "zone areas" layers draw the ones of `areasZone` (undo-bin-rotate spec §10.5) */
+  zoning?: ZoneFeature[];
+  areasZone?: string;
+  showZoneAreas?: boolean;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -88,6 +92,8 @@ const BUILDING_LAYERS = [
 ] as const;
 
 const FRONTAGE_COLOR = '#e11d48';
+const ACCENT = '#ff8a00';
+const ZONE_AREA_LAYERS = ['zone-areas-fill', 'zone-areas-line'] as const;
 
 export function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -127,6 +133,12 @@ export function MapView(p: Props) {
           map.setLayoutProperty(l.id, 'visibility', 'none');
         }
       }
+      // where the supported zone is (spec §10.5): a faint fill and a dashed accent outline, under everything else.
+      // No zone labels: the basemap's fonts may lack Thai glyphs.
+      map.addSource('zoning', { type: 'geojson', data: EMPTY });
+      const inZone: maplibregl.FilterSpecification = ['==', ['get', 'zone'], cb.current.areasZone ?? ''];
+      map.addLayer({ id: 'zone-areas-fill', type: 'fill', source: 'zoning', filter: inZone, layout: { visibility: 'none' }, paint: { 'fill-color': ACCENT, 'fill-opacity': 0.08 } });
+      map.addLayer({ id: 'zone-areas-line', type: 'line', source: 'zoning', filter: inZone, layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': ACCENT, 'line-width': 2, 'line-dasharray': [3, 2] } });
       map.addSource('osm-buildings', { type: 'geojson', data: EMPTY, attribution: '© OpenStreetMap contributors' });
       // fill-extrusion opacity is per layer, so one layer per height source
       for (const b of BUILDING_LAYERS) {
@@ -357,6 +369,7 @@ export function MapView(p: Props) {
       },
       plotCenter: () => centreOf(cb.current.plot),
       stopCamera: () => map.stop(),
+      layerShown: (id) => !!map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none',
       onUserInteract: (f) => {
         const evs = ['mousedown', 'touchstart', 'wheel'] as const;
         for (const e of evs) map.on(e, f);
@@ -541,6 +554,8 @@ export function MapView(p: Props) {
 
   // ---- data sync
   function syncAll() {
+    syncZoning();
+    syncZoneAreas();
     syncBuildings();
     syncHidden();
     syncGround();
@@ -552,6 +567,16 @@ export function MapView(p: Props) {
   }
   function siteInfo() {
     return { roadLabel: cb.current.roadLabel, wEstimated: cb.current.wEstimated };
+  }
+  function syncZoning() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    (map.getSource('zoning') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: (cb.current.zoning ?? []) as unknown as Feature[] });
+  }
+  function syncZoneAreas() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    for (const id of ZONE_AREA_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', cb.current.showZoneAreas ? 'visible' : 'none');
   }
   function syncBuildings() {
     const map = mapRef.current;
@@ -585,6 +610,8 @@ export function MapView(p: Props) {
     (map.getSource('plot-edges') as maplibregl.GeoJSONSource)?.setData({ type: 'FeatureCollection', features: edges });
   }
 
+  useEffect(syncZoning, [p.zoning]);
+  useEffect(syncZoneAreas, [p.showZoneAreas]);
   useEffect(syncBuildings, [p.buildings]);
   useEffect(syncHidden, [p.hiddenBuildingIds]);
   useEffect(syncRoad, [p.governingRoad]);
@@ -659,12 +686,12 @@ export function MapView(p: Props) {
   return (
     <div className="map-wrap">
       <div ref={el} className="map" />
-      <MapLegend counts={counts} />
+      <MapLegend counts={counts} zoneAreas={p.showZoneAreas ? p.areasZone ?? null : null} />
     </div>
   );
 }
 
-function MapLegend({ counts }: { counts: Record<string, number> }) {
+function MapLegend({ counts, zoneAreas }: { counts: Record<string, number>; zoneAreas: string | null }) {
   const sw = (bg: string, opacity = 1, border?: string) => <i style={{ background: bg, opacity, borderColor: border ?? 'rgba(0,0,0,.15)' }} />;
   return (
     <div className="map-legend">
@@ -680,6 +707,7 @@ function MapLegend({ counts }: { counts: Record<string, number> }) {
       <div><i style={{ background: '#ffcf56', borderColor: '#15181c' }} />plot · <span style={{ color: FRONTAGE_COLOR, fontWeight: 700 }}>━</span> frontage</div>
       <div>{sw(SCENE_COLORS.low, 0.45, SCENE_COLORS.lowEdge)}LOW envelope{sw(SCENE_COLORS.high, 0.4, SCENE_COLORS.highEdge)}HIGH</div>
       <div>{sw(SCENE_COLORS.sky, 0.3, SCENE_COLORS.skyEdge)}sky plane 2:1</div>
+      {zoneAreas && <div className="lg-zone"><i className="zone-area" />{zoneAreas} areas (2013 plan, unofficial digitisation)</div>}
     </div>
   );
 }
