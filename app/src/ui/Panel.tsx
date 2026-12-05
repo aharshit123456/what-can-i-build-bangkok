@@ -68,6 +68,8 @@ interface Props {
   onRenameMine: (id: string, name: string) => void;
   onDeleteMine: (id: string) => void;
   onOpenGuide: () => void;
+  /** open the guided editor on a copy of a design (a design of yours: on the design itself), or blank */
+  onEdit: (id: string | null) => void;
   /** the plot's zone has researched rules (or there is no zone check yet) */
   zoneCovered: boolean;
   zoneName: string | null;
@@ -255,7 +257,10 @@ export function Panel(p: Props) {
 
       <Section title="8 · Designs">
         <div className="hint">Starter designs, each placed on this plot and checked against every rule. The best low-rise and high-rise designs that pass are pinned first. Click a card, a row or a building on the map to see its checklist.</div>
-        <button className="open-gallery" onClick={p.onOpenGallery}>▦ Open the design gallery <span>see all {p.library.length} side by side</span></button>
+        <div className="design-entry">
+          <button className="open-gallery" onClick={p.onOpenGallery}>▦ Open the design gallery <span>see all {p.library.length} side by side</span></button>
+          <button className="open-gallery new-design" onClick={() => p.onEdit(null)} data-guide="new-design">✎ Draw your own <span>guided editor, checked live</span></button>
+        </div>
         {(() => {
           const card = (e: LibEntry | null, note?: string | null) => e?.view ? (
             <DesignCard key={e.id} entry={e} note={note ?? null} actions={<DesignActions e={e} p={p} />} view={e.view} selected={p.selected === e.id} onSelect={() => p.onSelect(p.selected === e.id ? null : e.id)} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />
@@ -381,6 +386,7 @@ function DesignActions({ e, p }: { e: LibEntry; p: Props }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="design-actions">
+      <button className="edit-copy" onClick={() => p.onEdit(e.id)} title="Open the guided editor: change the bands, see every check live, apply fixes">✎ {e.source === 'mine' ? 'Edit' : 'Edit a copy'}</button>
       <button onClick={() => p.onDownloadDesign(e.id)} title="The design as bands of floors, in lng/lat, with this plot. Edit it, give it to an agent, or import it again.">⬇ Design file (.bkk-design.json)</button>
       {e.source === 'mine' && (
         <>

@@ -192,6 +192,43 @@ try {
   check('J it opens the gallery', await until(`document.querySelectorAll('.g-card').length >= 20`, 5000));
   await shot('06-gallery-from-tour');
 
+  // ---- K. guided editor: edit a copy, drag a corner outside the plot → G1 fails → apply the fix → passes; undo; save
+  await go('?onboarding=0&w=12&sel=A');
+  await libReady();
+  check('K "Edit a copy" opens the editor', await until(`!!document.querySelector('.edit-copy')`, 15000) && await click('.edit-copy') && await until(`!!document.querySelector('.panel.editor') && !!window.__gm.editor().view`, 8000));
+  const ed0 = await evaluate(`window.__gm.editor().view`);
+  check('K the copy checks like the original (no fails)', ed0 && ed0.fails.length === 0, JSON.stringify(ed0));
+  await sleep(800);
+  // the selected band's outline is on the map: drag its first corner 120 px away from the plot's middle
+  const px = await evaluate(`(() => { const g = window.__gm, b = g.editor().design.bands[g.editor().session.band]; const c = g.controls.map;
+    const pts = b.outline.map(p => c.project(g.toLngLat(p))); const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    return { x: pts[0][0], y: pts[0][1], cx, cy }; })()`);
+  const dl = Math.hypot(px.x - px.cx, px.y - px.cy) || 1;
+  const to = { x: px.x + ((px.x - px.cx) / dl) * 120, y: px.y + ((px.y - px.cy) / dl) * 120 };
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px.x, y: px.y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: px.x, y: px.y, button: 'left', clickCount: 1 });
+  for (let k = 1; k <= 12; k++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px.x + ((to.x - px.x) * k) / 12, y: px.y + ((to.y - px.y) * k) / 12, button: 'left', buttons: 1 }); await sleep(30); }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: to.x, y: to.y, button: 'left', clickCount: 1 });
+  check('K dragging a corner outside the plot fails G1', await until(`(window.__gm.editor().view?.fails ?? []).includes('G1')`, 5000), JSON.stringify(await evaluate(`window.__gm.editor().view`)));
+  await click('.ed-steps button', 'Check');
+  await shot('07-editor-check-fail');
+  check('K the G1 row offers a fix', await until(`[...document.querySelectorAll('.ed-fix')].some(f => /Clip/.test(f.textContent))`, 3000));
+  await evaluate(`[...document.querySelectorAll('.ed-fix')].find(f => /Clip/.test(f.textContent)).querySelector('button.primary').click()`);
+  check('K after "Apply" G1 passes', await until(`!(window.__gm.editor().view?.fails ?? ['x']).includes('G1')`, 5000), JSON.stringify(await evaluate(`window.__gm.editor().view`)));
+  await shot('08-editor-fixed');
+  await evaluate(`document.activeElement?.blur()`);
+  await key('z', 'KeyZ'); // without modifiers: nothing
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  check('K Cmd/Ctrl+Z undoes the fix', await until(`(window.__gm.editor().view?.fails ?? []).includes('G1')`, 3000));
+  await click('.ed-actions button[aria-label="Redo"]');
+  check('K redo re-applies it', await until(`!(window.__gm.editor().view?.fails ?? ['x']).includes('G1')`, 3000));
+  const nMine = (await evaluate('window.__gm.mine()')).length;
+  await click('.ed-actions button.primary', 'Save');
+  check('K save adds it to My designs', await until(`window.__gm.mine().length === ${nMine + 1}`, 3000));
+  await click('.ed-actions button', 'Close');
+  check('K closing shows the saved design selected', await until(`!document.querySelector('.panel.editor') && /^my-/.test(window.__gm.controls.snapshot().selected ?? '')`, 4000));
+
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2));

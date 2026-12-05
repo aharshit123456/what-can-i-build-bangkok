@@ -18,6 +18,10 @@ export interface MapApi {
   /** fade the plot fill / outline / frontage: 0..1 */
   setPlotOpacity(t: number): void;
   plotCenter(): [number, number];
+  /** lng/lat → screen pixels (tests drag map handles with it) */
+  project(p: [number, number]): [number, number];
+  /** the drawing tool's features (tests) */
+  drawn(): { id: string; selected: boolean; ring: [number, number][] }[];
   stopCamera(): void;
   /** call `f` when the user grabs the map; returns an unsubscribe */
   onUserInteract(f: () => void): () => void;

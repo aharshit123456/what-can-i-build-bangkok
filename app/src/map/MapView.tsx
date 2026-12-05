@@ -59,6 +59,9 @@ interface Props {
   camera: { preset: CameraPreset; token: number };
   /** filled with an imperative handle once the map is ready (onboarding tour, tests) */
   apiRef?: MutableRefObject<MapApi | null>;
+  /** guided editor: while set, the drawing tool edits this band outline instead of the plot (the plot stays locked) */
+  bandEdit?: { ring: LngLat[]; token: number } | null;
+  onBandChange?: (ring: LngLat[]) => void;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -79,6 +82,7 @@ export function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const drawRef = useRef<TerraDraw | null>(null);
+  const bandModeRef = useRef(false);
   const layerRef = useRef<ThreeLayer | null>(null);
   const readyRef = useRef(false);
   const cb = useRef(p);
@@ -210,7 +214,9 @@ export function MapView(p: Props) {
         const f = draw.getSnapshot().find((x) => x.geometry.type === 'Polygon');
         if (!f) return;
         const ring = openRing((f.geometry.coordinates as number[][][])[0]) as LngLat[];
-        if (ring.length >= 3) cb.current.onPlotChange(ring);
+        if (ring.length < 3) return;
+        if (bandModeRef.current) cb.current.onBandChange?.(ring);
+        else cb.current.onPlotChange(ring);
       };
       draw.on('change', () => {
         // ignore the half-drawn polygon while in polygon mode; 'finish' emits the closed one
@@ -276,6 +282,8 @@ export function MapView(p: Props) {
       flyTo: (o) => { const w = settled(o.duration); setFov(DEFAULT_FOV); map.flyTo({ ...o, essential: true }); return w; },
       preset: (kind, duration = 1200) => { const w = settled(duration); applyPreset(kind, duration); return w; },
       setReveal: (r) => layer.setReveal(r),
+      project: (q) => { const pt = map.project(q); return [pt.x, pt.y]; },
+      drawn: () => (drawRef.current?.getSnapshot() ?? []).filter((f) => f.geometry.type === 'Polygon').map((f) => ({ id: String(f.id), selected: !!f.properties?.selected, ring: (f.geometry.coordinates as [number, number][][])[0] })),
       getReveal: () => layer.getReveal(),
       trace: (t) => {
         const src = map.getSource('onb-trace') as maplibregl.GeoJSONSource | undefined;
@@ -399,6 +407,30 @@ export function MapView(p: Props) {
     cb.current.onPlotChange(ring);
     fitPlot(ring, duration);
   }
+
+  // ---- guided editor: the drawing tool holds the selected band's outline; the plot comes back when editing ends
+  useEffect(() => {
+    const d = drawRef.current;
+    if (!readyRef.current || !d) return;
+    const showRing = (ring0: LngLat[]) => {
+      // terra-draw refuses coordinates with more than 9 decimals (lng/lat converted back from metres have ~15)
+      const ring = ring0.map(([x, y]) => [Math.round(x * 1e8) / 1e8, Math.round(y * 1e8) / 1e8] as LngLat);
+      d.clear();
+      d.setMode('select');
+      const id = crypto.randomUUID();
+      const res = d.addFeatures([{ id, type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } }]);
+      if (res[0]?.valid) d.selectFeature(id);
+      else console.warn('band outline not editable on the map:', res[0]?.reason);
+    };
+    if (p.bandEdit && p.bandEdit.ring.length >= 3) {
+      bandModeRef.current = true;
+      showRing(p.bandEdit.ring);
+    } else if (bandModeRef.current) {
+      bandModeRef.current = false;
+      showRing(cb.current.plot);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.bandEdit?.token, !!p.bandEdit]);
 
   // ---- "Zoom to plot"
   useEffect(() => {

@@ -9,7 +9,10 @@ import { designA, designB, type DesignParams } from './engine/designs';
 import { runPresetsSliced, bandsFromFloors, type PresetResult } from './design/presets';
 import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
-import { fromLocalBands, lngLatOf } from './design/convert';
+import { fromLocalBands, lngLatOf, toLocalBands } from './design/convert';
+import { Editor } from './editor/Editor';
+import { useEditor } from './editor/useEditor';
+import { blankDesign, editBandsOf, editDesignOf, evaluateEdit, updateBand, validOutline, type EditDesign } from './editor/editorState';
 import { toBandSpecs } from './design/bands';
 import { presetEntries, pinnedPair, rankEntries, type LibEntry } from './design/library';
 import { explainRules } from './engine/explain';
@@ -236,6 +239,14 @@ export default function App() {
     if (cmpView) return selLow || cmpView.d.regime === 'HIGH' ? [selView, other] : [other, selView];
     return selLow ? [selView, other] : [other, selView];
   }, [selView, cmpView, pinned, viewA, viewB]);
+  // ---- guided editor (design-library spec §5)
+  const editor = useEditor();
+  const [editorNotice, setEditorNotice] = useState<string | null>(null);
+  const editView: DesignView | null = useMemo(() => {
+    if (!site || !editor.design) return null;
+    try { const d = evaluateEdit(site, editor.design, true); return { d, v: designVerdict(d, site, wEstimated, ctx) }; } catch (e) { console.error(e); return null; }
+  }, [site, editor.design, wEstimated, ctx]);
+  const [drawA, drawB] = editView ? (editView.d.regime === 'HIGH' ? [null, editView] : [editView, null]) : [slotA, slotB];
   // OSM buildings/roads are pre-fetched for one bbox only (scripts/fetch-osm.mjs). Warn if the plot leaves it.
   const outsideData = useMemo(
     () => !!dataBbox && plot.some(([x, y]) => x < dataBbox.w || x > dataBbox.e || y < dataBbox.s || y > dataBbox.n),
@@ -341,6 +352,79 @@ export default function App() {
     setCompare((c) => (c === id ? null : c));
   }, []);
 
+  // ---- guided editor: open, start from, import, save, close; the selected band's outline is edited on the map
+  const editDesignFor = useCallback((id: string): EditDesign | null => {
+    const e = byId(id);
+    const m = mine.find((x) => x.id === id);
+    if (m) return { ...editDesignOf(m.file.name, `mine:${id}`, [], m.file.unitSize ?? dp.unitSize, m.file.basementParking), bands: editBandsOf(toLocalBands(m.file, frame).bands) };
+    if (!e?.view || !e.view.d.floors.length) return null;
+    return editDesignOf(`${e.name} (my copy)`, `preset:${e.id}`, bandsFromFloors(e.view.d.floors, (f) => f.band ?? f.use), dp.unitSize, e.view.d.basementSpec);
+  }, [byId, mine, dp.unitSize, frame]);
+  const openEditor = useCallback((id: string | null) => {
+    if (!site) return;
+    const d = id ? editDesignFor(id) : blankDesign(site, dp.ftfLow, dp.unitSize);
+    if (!d) return;
+    setGalleryOpen(false);
+    setCompare(null);
+    setShowDesigns(true);
+    editor.open(d, id ? 2 : 1);
+    if (id && mine.some((m) => m.id === id)) editor.markSaved(id);
+  }, [site, editDesignFor, dp.ftfLow, dp.unitSize, editor, mine]);
+  const editorImport = useCallback((text: string, from: string) => {
+    let json: unknown;
+    try { json = JSON.parse(text); } catch (e) { setEditorNotice(`${from}: not valid JSON (${(e as Error).message})`); return; }
+    const r = validateDesignFile(json);
+    if (!r.ok) { setEditorNotice(`${from}: ${r.errors.slice(0, 3).join('; ')}`); return; }
+    setEditorNotice(null);
+    editor.set({ ...editDesignOf(r.file.name, 'import', [], r.file.unitSize ?? dp.unitSize, r.file.basementParking), bands: editBandsOf(toLocalBands(r.file, frame).bands) });
+  }, [editor, dp.unitSize, frame]);
+  const saveEdit = useCallback(() => {
+    const d = editor.design, sess = editor.session;
+    if (!d || !sess) return;
+    const file = fromLocalBands(d.bands.map(({ auto: _a, ...b }) => b), plotLocal, frame, {
+      name: d.name.trim() || 'My design', source: d.from.startsWith('preset:') ? `editor (from ${d.from})` : 'editor', use: options.use, unitSize: d.unitSize, basementParking: d.basementParking,
+    });
+    const existing = sess.savedId && mine.some((m) => m.id === sess.savedId) ? sess.savedId : null;
+    const id = existing ?? nextId(mine);
+    setMine((all) => (existing ? all.map((m) => (m.id === id ? { ...m, file } : m)) : [...all, { id, plot: plotHashOf(plot), file, added: new Date().toISOString() }]));
+    editor.markSaved(id);
+  }, [editor, plotLocal, frame, options.use, mine, plot]);
+  const closeEditor = useCallback(() => {
+    const id = editor.session?.savedId ?? null;
+    editor.close();
+    if (id) { setSelected(id); setShowDesigns(true); }
+  }, [editor]);
+  // the selected band's outline on the map: re-placed when the band or its outline changes from the panel, not from a drag
+  const edBand = editor.session && editor.session.step === 2 && editor.session.band !== null ? editor.design?.bands[editor.session.band] ?? null : null;
+  const fromMap = useRef<unknown>(null);
+  const [bandTok, setBandTok] = useState(0);
+  useEffect(() => { if (edBand && edBand.outline !== fromMap.current) setBandTok((t) => t + 1); }, [edBand?.outline, editor.session?.band]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bandEdit = useMemo(() => (edBand ? { ring: edBand.outline.map((p) => frame.toLngLat(p as [number, number])), token: bandTok } : null), [bandTok, !!edBand]); // eslint-disable-line react-hooks/exhaustive-deps
+  const edRef = useRef(editor);
+  edRef.current = editor;
+  const edLive = useRef<{ fails: string[]; status: string } | null>(null);
+  edLive.current = editView ? { fails: editView.d.checklist.filter((r) => r.status === 'fail').map((r) => r.id), status: editView.v.status } : null;
+  const dragAt = useRef(0);
+  const pendingRing = useRef<LngLat[] | null>(null);
+  const onBandChange = useCallback((ring: LngLat[]) => {
+    pendingRing.current = ring;
+    const flush = () => {
+      const ed = edRef.current, r = pendingRing.current;
+      pendingRing.current = null;
+      if (!r || !ed.design || ed.session?.band == null) return;
+      const local = r.map((p) => frame.toLocal(p)) as [number, number][];
+      if (validOutline(local)) return; // terra-draw already refuses self-crossing edits
+      fromMap.current = local;
+      const now = performance.now();
+      const merge = now - dragAt.current < 600; // one undo step per drag
+      dragAt.current = now;
+      ed.set(updateBand(ed.design, ed.session.band, { outline: local }), merge);
+    };
+    // at most every 100 ms while dragging, plus the last position
+    if (performance.now() - dragAt.current > 100) flush();
+    else setTimeout(() => { if (pendingRing.current) flush(); }, 110);
+  }, [frame]);
+
   const onDropFile = useCallback(async (f: File) => {
     const text = await f.text();
     if (/\.json$/i.test(f.name) && /"format"\s*:\s*"bkk-design"/.test(text)) { importDesignText(text, f.name, true); return; }
@@ -426,8 +510,10 @@ export default function App() {
       library: () => libLive.current.library.map((e) => ({ id: e.id, source: e.source, family: e.family, status: e.view?.v.status ?? 'na', regime: e.view?.d.regime ?? null, gfa: e.view?.d.countedGfa ?? 0, floors: e.view?.d.floors.length ?? 0, fails: e.view?.d.checklist.filter((r) => r.status === 'fail').map((r) => `${r.id}: ${r.actual}`) ?? [], headline: e.view?.v.headline ?? '' })),
       designFile: (id: string) => libLive.current.designFileOf(id),
       mine: () => libLive.current.mine,
+      editor: () => ({ session: edRef.current.session, design: edRef.current.design, view: edLive.current }),
+      toLngLat: (q: [number, number]) => frame.toLngLat(q),
     };
-  }, [preset, selectDesign, compareDesign, placeImported, controls, ob]);
+  }, [preset, selectDesign, compareDesign, placeImported, controls, ob, frame]);
 
   return (
     <GuideProvider value={{ ix: GUIDE_INDEX, computed, open: openGuide }}>
@@ -450,10 +536,12 @@ export default function App() {
         buildings={buildings}
         hiddenBuildingIds={hiddenBuildingIds}
         site={site}
-        designA={slotA}
-        designB={slotB}
-        selected={selected}
-        onSelectDesign={selectDesign}
+        designA={drawA}
+        designB={drawB}
+        selected={editView ? 'edit' : selected}
+        onSelectDesign={(id) => { if (!editor.session) selectDesign(id); }}
+        bandEdit={bandEdit}
+        onBandChange={onBandChange}
         governingRoad={governingRoad}
         roadLabel={roadLabel ?? 'no road found'}
         wEstimated={wEstimated}
@@ -464,6 +552,12 @@ export default function App() {
         onOrbitStop={() => setOrbit(false)}
         apiRef={mapApi}
       />
+      {editor.session && site ? (
+        <Editor site={site} ed={editor} view={editView} starts={library} options={options} onOptions={setOptions}
+          onStartPreset={(id) => { const d = editDesignFor(id); if (d) editor.set(d); }}
+          onStartBlank={() => editor.set(blankDesign(site, dp.ftfLow, dp.unitSize))}
+          onImportText={editorImport} onSave={saveEdit} onDiscard={closeEditor} notice={editorNotice} onNotice={() => setEditorNotice(null)} />
+      ) : (
       <Panel
         site={site}
         zone={zone}
@@ -524,8 +618,10 @@ export default function App() {
         onOpenGuide={() => openGuide()}
         zoneCovered={!zone || zone.zone === DEFAULT_JURISDICTION.zone}
         zoneName={zone?.zone ?? null}
+        onEdit={openEditor}
       />
-      {site && library.length > 0 && ob.phase !== 'tour' && ob.phase !== 'welcome' && (
+      )}
+      {site && library.length > 0 && !editor.session && ob.phase !== 'tour' && ob.phase !== 'welcome' && (
         <button className="gallery-fab" onClick={() => setGalleryOpen(true)} data-guide="gallery" title="See every design on this plot as a picture">
           <span className="gf-grid" aria-hidden>▦</span> Browse {library.length} designs
           <span className="gf-sub">{library.filter((e) => e.family !== 'lesson' && e.view?.v.status === 'pass').length} pass here</span>

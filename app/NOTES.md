@@ -282,6 +282,20 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - `scripts/onboarding.mjs`: 41/41.
   - `scripts/breakit.mjs`: 19/19.
 
+## Guided editor (2026-12-05, design-library spec §5)
+
+- **Code:** `src/editor/`.
+  - `editorState.ts`: the design as bands with an `auto` flag (sits on the band below), band operations and a capped undo history.
+  - `fixes.ts`: one deterministic fix per failing row kind. `useEditor.ts`: the session. `Editor.tsx` and `BandList.tsx`: the panel.
+- **Checked by the same `evaluateDesign`** as the library (design id `edit`), so a preset opened in the editor gets exactly the preset's statuses (tested for all 20).
+- **Fixes:** clip to the design base (G1, B1, L1–L3, H3, H4); remove top floors or trim back to the sky plane (B2), the option that keeps more area listed first; remove top floors to fit a cap (Z1, Z2, C2, H1 30,000 m², Z6); shrink every band to the largest footprint that leaves the planting (Z4); basement parking to auto (B6).
+  - H1 on a road under 10 m has no fix, only an explanation and *Start from a passing low-rise design*.
+  - Each fix is checked in tests to turn its row from fail to pass.
+- **Deviation:** the spec asked for a second terra-draw instance for band outlines. The editor reuses the one instance instead: while a band is selected, its outline replaces the plot in terra-draw, and the plot comes back when editing ends. Two instances on one map would compete for the same pointer events and layers. While the editor is open the plot is locked.
+- **Gotcha:** terra-draw rejects coordinates with more than 9 decimals, and lng/lat converted back from local metres have about 15. The band ring is rounded to 1e-8° (about 1 mm) before it goes in.
+- **One drag = one undo step:** changes within 600 ms of the previous one replace the present step instead of pushing a new one, and map updates are throttled to every 100 ms.
+- **Browser check** (`scripts/library.mjs` K): Edit a copy → drag a corner 120 px outside the plot → G1 (and 6 other rows) fail → Apply "Clip" → all pass → Cmd+Z → G1 fails again → redo → save → close shows the saved design selected.
+
 ## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
 
 ### Registries

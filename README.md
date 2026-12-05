@@ -32,6 +32,11 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - Select any design to see it in 3D with its checklist; compare two side by side (only the differing checks are listed).
   - Each design comes with a checklist; the rule that binds and the reason for any failure are shown in words. An infeasible design is never shown as compliant.
 - **Bring your own design:** every design downloads as a `.bkk-design.json` file (bands of identical floors, lng/lat). Import one (Import → Design, or drop it on the map) and it is checked like the starters and kept under *My designs* for that plot.
+- **Guided editor:** *Edit a copy* on any design (or *Draw your own*) opens it as bands of floors.
+  - Four steps: start from a starter, a design of yours, a blank or a file; shape the bands; units and parking; check.
+  - Drag a band's corners on the map; set floors, floor height and use; fit a band to the envelope, inset it, copy the outline from below, add, reorder or delete bands.
+  - Every rule is re-checked live. A failing row offers a fix with its numbers (clip to the envelope, remove top floors, trim back to the sky plane, shrink to leave room for planting, size the parking) and *Apply* makes it one undo step. Undo/redo with Cmd/Ctrl+Z.
+  - *Save to My designs* keeps it with the plot; the browser warns before leaving with unsaved changes.
 - **Rule guide:** every rule code in the app (Z4, B2, H4, G1, OQ R18…) is a chip. Hover or focus it for a one-line card with this plot's value; click it to open the guide at that entry.
   - The guide has three tabs: *Concepts* (what each rule is about, with schematic diagrams), *Laws* (the instruments, their clauses and status; the draft 4th revision is shown as not in force) and *A–Z* (every code, alias and open question).
   - The panel header shows the coverage: Bangkok · Comprehensive Plan 2556 · ย.10, researched from primary texts. Other zones say "not covered".

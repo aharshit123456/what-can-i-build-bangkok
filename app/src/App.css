@@ -245,3 +245,7 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
   .g-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .gallery-scrim, .gallery { animation: none; } .g-card { transition: none; } }
+.design-entry { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.design-entry .open-gallery { margin: 6px 0 10px; }
+.open-gallery.new-design { background: #fff; color: #1f2933; }
+.open-gallery.new-design span { color: #4a5563; }
