@@ -69,7 +69,7 @@ export function ShareExport({ onCopy, onGLB, onCSV }: { onCopy: () => Promise<vo
     setTimeout(() => setState(null), 2500);
   };
   return (
-    <div className="share row small">
+    <div className="share row small" data-guide="share">
       <button onClick={() => run('Link copied', onCopy)} title="The link opens this plot with the same road width, frontage, assumptions and selection">🔗 Copy link</button>
       <button onClick={() => run('GLB', onGLB)} title="3D: plot, envelopes, designs A/B and nearby buildings, in metres (opens in Blender, SketchUp, Rhino)">⬇ 3D (.glb)</button>
       <button onClick={() => run('CSV', onCSV)} title="Every number: site, envelopes, designs, checklists, open space, assumptions">⬇ Checklist (.csv)</button>

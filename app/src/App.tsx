@@ -20,6 +20,10 @@ import { decodeShare, encodeShare, type ViewMode } from './share';
 import { MAX_VERTICES, parsePlotFile } from './geo/importPlot';
 import { PlotImport, ShareExport, importMessage, type ImportMsg } from './ui/ImportExport';
 import { exportCSV, exportGLB, download } from './export/exporters';
+import type { Controls, MapApi } from './onboarding/controls';
+import { nextFrames } from './onboarding/controls';
+import { Onboarding, HelpMenu, useOnboarding } from './onboarding/Onboarding';
+import { plotKeyOf, type Watch } from './onboarding/guideSteps';
 import './App.css';
 
 // Thong Lo / Ekkamai. The map opens on the default plot (≈ 450 m north of 13.7242, 100.5785).
@@ -229,11 +233,50 @@ export default function App() {
     download(exportCSV({ site, plot, designA: viewA, designB: viewB, zone: zone?.zone ?? null, roadName: roadLabel, wSource: wOverride !== null ? 'user value' : estimate ? `estimated (${estimate.detail})` : 'default', computed, shareUrl }), `plot-${stamp()}.csv`);
   }, [site, plot, viewA, viewB, zone, roadLabel, wOverride, estimate, computed, shareUrl]);
 
+  // ---- onboarding: one typed control surface for the tour, the guide and the test scripts
+  const ob = useOnboarding();
+  const mapApi = useRef<MapApi | null>(null);
+  const live = useRef({ wOverride, selected, view, showSky, showDesigns, showLabels, planView, options, site, viewA, viewB, roadLabel, wEstimated, dataReady: false });
+  live.current = { wOverride, selected, view, showSky, showDesigns, showLabels, planView, options, site, viewA, viewB, roadLabel, wEstimated, dataReady: !!buildings && roads.length > 0 && zoning.length > 0 };
+  const controls = useMemo<Controls>(() => ({
+    get map() {
+      if (!mapApi.current) throw new Error('map not ready');
+      return mapApi.current;
+    },
+    ready: () => { const l = live.current; return !!mapApi.current && l.dataReady && !!l.site && !!l.viewA && !!l.viewB; },
+    setW: setWOverride,
+    select: selectDesign,
+    setView,
+    setShow: (s) => {
+      if (s.showSky !== undefined) setShowSky(s.showSky);
+      if (s.showDesigns !== undefined) setShowDesigns(s.showDesigns);
+      if (s.showLabels !== undefined) setShowLabels(s.showLabels);
+    },
+    setOrbit,
+    setPlanView,
+    setOptions,
+    openImport: (open) => { const d = document.querySelector<HTMLDetailsElement>('details.import'); if (d) d.open = open; },
+    snapshot: () => {
+      const l = live.current;
+      return { w: l.wOverride, selected: l.selected, view: l.view, showSky: l.showSky, showDesigns: l.showDesigns, showLabels: l.showLabels, planView: l.planView, options: l.options };
+    },
+    restore: (s) => {
+      setWOverride(s.w); setSelected(s.selected); setView(s.view); setShowSky(s.showSky); setShowDesigns(s.showDesigns);
+      setShowLabels(s.showLabels); setPlanView(s.planView); setOptions(s.options); setOrbit(false);
+    },
+    read: () => { const l = live.current; return { site: l.site, A: l.viewA, B: l.viewB, roadName: l.roadLabel, wEstimated: l.wEstimated }; },
+    settle: () => nextFrames(3),
+  }), [selectDesign]);
+  const watch: Watch = useMemo(() => {
+    const { use: _u, nearStation: _n, ...rest } = options;
+    return { use: options.use, plotKey: plotKeyOf(plot as [number, number][]), w: W, selected, assumptionsKey: JSON.stringify(rest) };
+  }, [options, plot, W, selected]);
+
   // dev-only hook for scripted checks (headless screenshots): window.__gm.preset('street') etc.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __gm: unknown }).__gm = { preset, select: selectDesign, setW: setWOverride, setView, setShowDesigns, setShowSky, setShowLabels, setDp, setOrbit, setPlanView, setOptions, placeImported };
-  }, [preset, selectDesign, placeImported]);
+    (window as unknown as { __gm: unknown }).__gm = { preset, select: selectDesign, setW: setWOverride, setView, setShowDesigns, setShowSky, setShowLabels, setDp, setOrbit, setPlanView, setOptions, placeImported, controls, ob };
+  }, [preset, selectDesign, placeImported, controls, ob]);
 
   return (
     <div
@@ -267,6 +310,7 @@ export default function App() {
         planView={planView}
         orbit={orbit}
         onOrbitStop={() => setOrbit(false)}
+        apiRef={mapApi}
       />
       <Panel
         site={site}
@@ -316,7 +360,9 @@ export default function App() {
         onDp={setDp}
         importSlot={<PlotImport onImport={placeImported} msg={importMsg} setMsg={setImportMsg} />}
         exportSlot={<ShareExport onCopy={onCopy} onGLB={onGLB} onCSV={onCSV} />}
+        helpSlot={<HelpMenu ob={ob} />}
       />
+      <Onboarding ob={ob} c={controls} watch={watch} />
     </div>
   );
 }

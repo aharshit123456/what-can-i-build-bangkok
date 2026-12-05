@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre finds its worker with `new URL('./maplibre-gl-worker.mjs', import.meta.url)`.
@@ -18,6 +18,7 @@ import { RULE_COLORS } from '../rules/y10';
 import { ThreeLayer, SCENE_COLORS, type DesignView, type SceneVisibility } from './ThreeLayer';
 import { PALETTE_A, PALETTE_B } from './massing';
 import type { RoadFeature } from '../data/site';
+import type { MapApi } from '../onboarding/controls';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
@@ -55,6 +56,8 @@ interface Props {
   onOrbitStop: () => void;
   /** bump `token` to fly to a camera preset */
   camera: { preset: CameraPreset; token: number };
+  /** filled with an imperative handle once the map is ready (onboarding tour, tests) */
+  apiRef?: MutableRefObject<MapApi | null>;
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -141,6 +144,10 @@ export function MapView(p: Props) {
       map.addLayer({ id: 'plot-line', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'edge'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#15181c', 'line-width': 3 } });
       map.addLayer({ id: 'frontage-casing', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'frontage'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 12 } });
       map.addLayer({ id: 'frontage-line', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'frontage'], layout: { 'line-cap': 'round' }, paint: { 'line-color': FRONTAGE_COLOR, 'line-width': 7 } });
+      // onboarding: an accent line that traces the plot outline
+      map.addSource('onb-trace', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'onb-trace-glow', type: 'line', source: 'onb-trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 14, 'line-opacity': 0.25, 'line-blur': 4 } });
+      map.addLayer({ id: 'onb-trace', type: 'line', source: 'onb-trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff8a00', 'line-width': 5 } });
       map.addSource('plot-edges', { type: 'geojson', data: EMPTY });
       map.addLayer({ id: 'plot-edges-hit', type: 'line', source: 'plot-edges', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0.01 } });
       map.on('click', 'plot-edges-hit', (e) => {
@@ -222,6 +229,7 @@ export function MapView(p: Props) {
         }
       });
       readyRef.current = true;
+      if (p.apiRef) p.apiRef.current = makeApi(map, layer);
       placePlot(draw, cb.current.initialPlot, 0);
       syncAll();
       // a preset requested before the map was ready (e.g. ?cam=street)
@@ -252,6 +260,63 @@ export function MapView(p: Props) {
   function setFov(fov: number) {
     const map = mapRef.current;
     if (map && Math.abs(map.getVerticalFieldOfView() - fov) > 0.01) map.setVerticalFieldOfView(fov);
+  }
+
+  /** Imperative handle for the onboarding tour and test scripts. */
+  function makeApi(map: maplibregl.Map, layer: ThreeLayer): MapApi {
+    const settled = (duration: number) => new Promise<void>((res) => {
+      let done = false;
+      const end = () => { if (!done) { done = true; map.off('moveend', end); res(); } };
+      map.once('moveend', end);
+      setTimeout(end, duration + 400); // a move that changes nothing fires no moveend
+    });
+    let pulse = 0;
+    return {
+      flyTo: (o) => { const w = settled(o.duration); setFov(DEFAULT_FOV); map.flyTo({ ...o, essential: true }); return w; },
+      preset: (kind, duration = 1200) => { const w = settled(duration); applyPreset(kind, duration); return w; },
+      setReveal: (r) => layer.setReveal(r),
+      getReveal: () => layer.getReveal(),
+      trace: (t) => {
+        const src = map.getSource('onb-trace') as maplibregl.GeoJSONSource | undefined;
+        const site = cb.current.site;
+        if (!src) return;
+        if (t === null || !site) { src.setData(EMPTY); return; }
+        src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: partialRing(site.ring, t).map((v) => cb.current.frame.toLngLat(v)) } }] });
+      },
+      pulseFrontage: (on) => {
+        cancelAnimationFrame(pulse);
+        if (!on) { map.setPaintProperty('frontage-line', 'line-width', 7); map.setPaintProperty('frontage-casing', 'line-width', 12); return; }
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const k = 0.5 + 0.5 * Math.sin(((now - t0) / 1000) * Math.PI * 2 * 0.9);
+          map.setPaintProperty('frontage-line', 'line-width', 7 + 7 * k);
+          map.setPaintProperty('frontage-casing', 'line-width', 12 + 9 * k);
+          pulse = requestAnimationFrame(step);
+        };
+        pulse = requestAnimationFrame(step);
+      },
+      setGroundOpacity: (t) => {
+        const k = Math.max(0, Math.min(1, t));
+        map.setPaintProperty('ground-fill', 'fill-opacity', k >= 1 ? ['get', 'opacity'] : ['*', ['get', 'opacity'], k]);
+        map.setPaintProperty('ground-line', 'line-opacity', k);
+        map.setPaintProperty('ground-dash', 'line-opacity', k);
+      },
+      setPlotOpacity: (t) => {
+        const k = Math.max(0, Math.min(1, t));
+        map.setPaintProperty('plot-fill', 'fill-opacity', 0.2 * k);
+        map.setPaintProperty('plot-casing', 'line-opacity', 0.95 * k);
+        map.setPaintProperty('plot-line', 'line-opacity', k);
+        map.setPaintProperty('frontage-casing', 'line-opacity', k);
+        map.setPaintProperty('frontage-line', 'line-opacity', k);
+      },
+      plotCenter: () => centreOf(cb.current.plot),
+      stopCamera: () => map.stop(),
+      onUserInteract: (f) => {
+        const evs = ['mousedown', 'touchstart', 'wheel'] as const;
+        for (const e of evs) map.on(e, f);
+        return () => { for (const e of evs) map.off(e, f); };
+      },
+    };
   }
 
   /** Camera padding scaled to the map size: fixed pixel padding wider than a phone-sized map makes
@@ -517,6 +582,23 @@ function centreOf(ring: LngLat[]): [number, number] {
 /** MapLibre bearing (degrees clockwise from north) of a local direction (x east, y north). */
 function bearingOf(v: Vec2): number {
   return (Math.atan2(v[0], v[1]) * 180) / Math.PI;
+}
+
+/** The first fraction t of a closed ring's perimeter, as an open polyline. */
+function partialRing(ring: Vec2[], t: number): Vec2[] {
+  const n = ring.length;
+  const segs = ring.map((a, i) => { const b = ring[(i + 1) % n]; return { a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
+  const total = segs.reduce((s, g) => s + g.len, 0);
+  let left = Math.max(0, Math.min(1, t)) * total;
+  const out: Vec2[] = [ring[0]];
+  for (const g of segs) {
+    if (left <= 0) break;
+    if (left >= g.len) { out.push(g.b); left -= g.len; continue; }
+    const k = left / g.len;
+    out.push([g.a[0] + (g.b[0] - g.a[0]) * k, g.a[1] + (g.b[1] - g.a[1]) * k]);
+    left = 0;
+  }
+  return out.length > 1 ? out : [ring[0], ring[0]];
 }
 
 function plotFeatures(site: SiteResult, frame: LocalFrame): FeatureCollection {

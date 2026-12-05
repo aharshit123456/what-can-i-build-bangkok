@@ -43,6 +43,7 @@ export const SCENE_COLORS = {
 } as const;
 
 type DesignId = 'A' | 'B';
+export type RevealKey = 'low' | 'high' | 'sky' | 'designA' | 'designB';
 type Group = keyof SceneVisibility;
 
 interface DesignMats {
@@ -83,6 +84,8 @@ interface LabelSpec {
 /** HTML labels pinned to 3D points; positioned every frame from the layer's own projection. */
 class Labels {
   readonly root: HTMLDivElement;
+  /** labels of a group stay hidden while that group is being revealed (onboarding) */
+  revealOf: (g: Group) => number = () => 1;
   private items = new Map<string, { el: HTMLDivElement; pos: THREE.Vector4; group: Group | null; html: string; cls: string; priority: number; w: number; h: number }>();
   private v = new THREE.Vector4();
 
@@ -118,7 +121,7 @@ class Labels {
     const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
     const list = [...this.items.values()].sort((a, b) => b.priority - a.priority);
     for (const it of list) {
-      const shown = vis.labels && (it.group === null || vis[it.group]);
+      const shown = vis.labels && (it.group === null || (vis[it.group] && this.revealOf(it.group) > 0.98));
       if (!shown) { it.el.style.display = 'none'; continue; }
       this.v.copy(it.pos).applyMatrix4(proj);
       if (this.v.w <= 0) { it.el.style.display = 'none'; continue; }
@@ -176,6 +179,13 @@ export class ThreeLayer implements CustomLayerInterface {
     skyContour: new THREE.LineBasicMaterial({ color: SCENE_COLORS.skyEdge, transparent: true, opacity: 0.25 }),
   };
   private dmats: Record<DesignId, DesignMats> = { A: designMats(), B: designMats() };
+  /** Onboarding reveal, 0..1 per group: groups grow upwards (sky plane sweeps in from the road) by clipping. */
+  private reveal: Record<RevealKey, number> = { low: 1, high: 1, sky: 1, designA: 1, designB: 1 };
+  private planes: Record<RevealKey, THREE.Plane> = {
+    low: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6), high: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6),
+    sky: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6),
+    designA: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6), designB: new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6),
+  };
 
   constructor(frame: LocalFrame) {
     // local metres → mercator: translate to origin, scale by metres→mercator (y flipped: north = −y mercator)
@@ -195,13 +205,53 @@ export class ThreeLayer implements CustomLayerInterface {
     sun.position.set(Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el));
     this.root.add(sun);
     this.root.add(new THREE.AmbientLight('#ffffff', 0.25));
+    // one clipping plane per group, shared by that group's materials (world space = local metres here)
+    const clip = (ms: THREE.Material[], k: RevealKey) => { for (const m of ms) m.clippingPlanes = [this.planes[k]]; };
+    clip([this.mats.low, this.mats.lowEdge], 'low');
+    clip([this.mats.high, this.mats.highEdge], 'high');
+    clip([this.mats.sky, this.mats.skyEdge, this.mats.skyContour], 'sky');
+    clip(Object.values(this.dmats.A), 'designA');
+    clip(Object.values(this.dmats.B), 'designB');
+  }
+
+  /** Onboarding: set how much of each group is shown (1 = all, the normal state). Cheap: moves planes only. */
+  setReveal(r: Partial<Record<RevealKey, number>>): void {
+    Object.assign(this.reveal, r);
+    this.updatePlanes();
+    this.map?.triggerRepaint();
+  }
+  getReveal(): Record<RevealKey, number> { return { ...this.reveal }; }
+
+  private updatePlanes(): void {
+    const site = this.site;
+    const up = (k: RevealKey, top: number) => {
+      const r = Math.min(1, Math.max(0, this.reveal[k]));
+      const pl = this.planes[k];
+      pl.normal.set(0, 0, -1);
+      pl.constant = r >= 0.999 ? 1e6 : -0.5 + r * (top + 1);
+    };
+    up('low', site?.low.topHeight ?? 23);
+    up('high', site?.high.topHeight ?? 100);
+    const dTop = (id: DesignId) => { const d = this.views[id]?.d; return d && d.floors.length ? d.topHeight + 6 : 1.5; };
+    up('designA', dTop('A'));
+    up('designB', dTop('B'));
+    // sky plane: sweep from the far road edge into the plot along u (keep u·(p − a) ≤ −W + r·span)
+    const r = Math.min(1, Math.max(0, this.reveal.sky));
+    const pl = this.planes.sky;
+    if (!site || r >= 0.999) { pl.normal.set(0, 0, -1); pl.constant = 1e6; return; }
+    const { a, u, W, dMax } = site.sky;
+    const span = W + dMax + 10;
+    pl.normal.set(-u[0], -u[1], 0);
+    pl.constant = u[0] * a[0] + u[1] * a[1] - W + r * span - 0.5;
   }
 
   onAdd(map: MlMap, gl: WebGLRenderingContext | WebGL2RenderingContext): void {
     this.map = map;
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true });
     this.renderer.autoClear = false;
+    this.renderer.localClippingEnabled = true;
     this.labels = new Labels(map.getContainer());
+    this.labels.revealOf = (g) => (g in this.reveal ? this.reveal[g as RevealKey] : 1);
     this.rebuildSiteLabels();
     this.rebuildDesigns();
   }
@@ -246,12 +296,14 @@ export class ThreeLayer implements CustomLayerInterface {
       this.buildSky(site);
     }
     this.rebuildSiteLabels();
+    this.updatePlanes();
     this.map?.triggerRepaint();
   }
 
   setDesigns(a: DesignView | null, b: DesignView | null): void {
     this.views = { A: a, B: b };
     this.rebuildDesigns();
+    this.updatePlanes();
     this.map?.triggerRepaint();
   }
 

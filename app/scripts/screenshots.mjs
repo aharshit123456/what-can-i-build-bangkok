@@ -2,7 +2,7 @@
 // Real-time waits, so map tiles and the manifold WASM finish loading. (--virtual-time-budget stops too early.)
 // Usage: node scripts/screenshots.mjs [baseUrl] [outDir]
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -22,6 +22,8 @@ const SHOTS = [
   ['09-z4-inspector-w12-selB', '?w=12&cam=iso&sel=B', "document.querySelector('.z4')?.scrollIntoView({block:'start'})"],
 ];
 const ONLY = process.env.ONLY; // e.g. ONLY=09 to capture a subset
+// the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it
+const noOnboarding = (q) => (/[?&](onboarding|tour)=/.test(q) ? q : (q ? q + '&' : '?') + 'onboarding=0');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 mkdirSync(OUT, { recursive: true });
@@ -51,7 +53,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
   for (const [name, query, js] of SHOTS) {
     if (ONLY && !name.startsWith(ONLY)) continue;
-    await send('Page.navigate', { url: BASE + query });
+    await send('Page.navigate', { url: BASE + noOnboarding(query) });
     await sleep(14000); // tiles, buildings, WASM, camera animation
     if (js) { await send('Runtime.evaluate', { expression: js }); await sleep(800); }
     const res = await send('Page.captureScreenshot', { format: 'png' });
@@ -62,4 +64,7 @@ try {
   ws.close();
 } finally {
   chrome.kill();
+  // each run gets a fresh ~200 MB Chrome profile: remove it once Chrome has exited
+  await new Promise((r) => { chrome.once('exit', r); setTimeout(r, 3000); });
+  rmSync(profile, { recursive: true, force: true });
 }

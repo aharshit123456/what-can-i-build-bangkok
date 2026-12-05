@@ -60,13 +60,14 @@ interface Props {
   onDp: (d: DesignParams) => void;
   importSlot?: ReactNode;
   exportSlot?: ReactNode;
+  helpSlot?: ReactNode;
 }
 
 const m2 = (x: number) => `${fmt(x)} m²`;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, guide }: { title: string; children: ReactNode; guide?: string }) {
   return (
-    <section>
+    <section data-guide={guide}>
       <h2>{title}</h2>
       {children}
     </section>
@@ -91,9 +92,10 @@ export function Panel(p: Props) {
     <aside className="panel">
       <header>
         <h1>What can I build here?</h1>
+        {p.helpSlot}
         <div className="sub">Zone {PROFILE.zone} · {PROFILE.planName} · v0.1 learning tool</div>
         <div className="row small usepick">
-          <label>Building type{' '}
+          <label data-guide="type">Building type{' '}
             <select value={o.use} onChange={(e) => { const use = e.target.value as BuildingUse; set({ use }); const u = USES[use].unit; if (u) p.onDp({ ...p.dp, unitSize: u.defaultSize }); }}>
               {USE_ORDER.map((u) => <option key={u} value={u}>{USES[u].label} ({USES[u].thai})</option>)}
             </select>
@@ -110,7 +112,7 @@ export function Panel(p: Props) {
       <DesignStrip a={p.designA} b={p.designB} selected={p.selected} onSelect={p.onSelect} />
       {p.exportSlot}
 
-      <Section title="1 · Plot">
+      <Section title="1 · Plot" guide="plot">
         <div className="row">
           <button onClick={p.onDraw}>Draw new plot</button>
           <button onClick={p.onReset}>Reset to default plot</button>
@@ -149,7 +151,7 @@ export function Panel(p: Props) {
         )}
       </Section>
 
-      <Section title="3 · Governing road & frontage (B1, B2)">
+      <Section title="3 · Governing road & frontage (B1, B2)" guide="road">
         <label className="field">Frontage edge / governing road
           <select value={p.frontEdge} onChange={(e) => p.onEdge(Number(e.target.value))}>
             {s?.ring.map((a, i) => {
@@ -197,7 +199,7 @@ export function Panel(p: Props) {
         <Legend />
       </Section>
 
-      <Section title="5 · Assumptions (open questions)">
+      <Section title="5 · Assumptions (open questions)" guide="assumptions">
         <label className="chk"><input type="checkbox" checked={o.openSpaceBase === 'plot'} onChange={(e) => set({ openSpaceBase: e.target.checked ? 'plot' : 'largestFloor' })} /> R1: 30% open space is of the <b>plot</b> (off = of the largest floor)</label>
         <label className="chk"><input type="checkbox" checked={o.parkingCountsTowardFAR} onChange={(e) => set({ parkingCountsTowardFAR: e.target.checked })} /> R2: parking floor area counts toward FAR</label>
         <label className="chk"><input type="checkbox" checked={o.farBonus > 0} onChange={(e) => set({ farBonus: e.target.checked ? 0.2 : 0 })} /> Z2: FAR bonus +20% (8 → 9.6)</label>
@@ -321,7 +323,7 @@ const stIcon = (st: CheckRow['status']) => (st === 'pass' ? '✓' : st === 'fail
 function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: DesignView | null; selected: DesignId | null; onSelect: (id: DesignId | null) => void }) {
   if (!a && !b) return null;
   return (
-    <div className="design-strip">
+    <div className="design-strip" data-guide="designs">
       {[a, b].filter((x): x is DesignView => !!x).map(({ d, v }) => (
         <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : d.id)}>
           <b>{d.id}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}

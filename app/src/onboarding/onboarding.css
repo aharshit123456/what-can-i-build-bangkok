@@ -1,0 +1,206 @@
+/* Onboarding: welcome card, tour caption bar, end card, guide spotlight, help menu, toast.
+   Transitions and keyframes only; everything calms down under prefers-reduced-motion. */
+:root {
+  --ob-accent: #ff8a00;
+  --ob-ink: #15181c;
+  --ob-glass: rgba(255, 255, 255, 0.9);
+  --ob-panel-w: clamp(340px, 34vw, 480px);
+  --ob-ease: cubic-bezier(.2, .8, .2, 1);
+}
+.ob-toast .primary, .spot-tip .primary, .welcome-card .primary, .tour-end .primary {
+  background: var(--ob-ink); color: #fff; border-color: var(--ob-ink);
+}
+.welcome-card .primary:hover, .tour-end .primary:hover, .spot-tip .primary:hover { background: #2b3138; }
+
+/* the map legend steps aside while the welcome card or the tour is on screen */
+.map-legend { transition: opacity .4s; }
+body.ob-stage .map-legend { opacity: 0; pointer-events: none; }
+
+/* ---------------------------------------------------------------- welcome */
+.welcome-scrim {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+  background:
+    radial-gradient(ellipse 60% 55% at calc((100% - var(--ob-panel-w)) / 2) 50%, rgba(10, 14, 20, 0.05), rgba(10, 14, 20, 0.42) 75%),
+    linear-gradient(to left, rgba(245, 246, 248, 0.55) var(--ob-panel-w), transparent var(--ob-panel-w));
+  padding-right: var(--ob-panel-w);
+  animation: ob-fade .6s ease both;
+}
+.welcome-scrim.leaving { animation: ob-fade-out .32s ease both; }
+.welcome-card {
+  width: min(440px, calc(100vw - 32px));
+  padding: 26px 28px 20px;
+  border-radius: 18px;
+  background: var(--ob-glass);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 24px 60px rgba(10, 14, 20, .28), 0 2px 8px rgba(10,14,20,.12);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  animation: ob-rise .55s .15s var(--ob-ease) both;
+}
+.welcome-card.to-bar { animation: ob-to-bar .32s ease-in both; }
+.welcome-kicker { font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #6a5a40; font-weight: 600; }
+.welcome-card h1 { font-size: 30px; line-height: 1.1; margin: 6px 0 8px; letter-spacing: -.02em; color: var(--ob-ink); }
+.welcome-lede { font-size: 15px; margin: 0 0 14px; color: #39414b; }
+.welcome-points { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 6px; }
+.welcome-points li {
+  position: relative; padding-left: 20px; color: #4a535e; font-size: 13px;
+  animation: ob-slide .5s var(--ob-ease) both;
+}
+.welcome-points li:nth-child(1) { animation-delay: .35s; }
+.welcome-points li:nth-child(2) { animation-delay: .45s; }
+.welcome-points li:nth-child(3) { animation-delay: .55s; }
+.welcome-points li::before {
+  content: ''; position: absolute; left: 2px; top: 5px; width: 9px; height: 9px; border-radius: 3px;
+  background: var(--ob-accent); box-shadow: 0 0 0 3px rgba(255, 138, 0, .18);
+}
+.welcome-points b { color: var(--ob-ink); }
+.welcome-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.welcome-btns button { padding: 9px 14px; border-radius: 10px; font-weight: 600; font-size: 13.5px; transition: transform .15s var(--ob-ease), box-shadow .15s; }
+.welcome-btns button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(10,14,20,.14); }
+.welcome-btns .primary { flex: 1 1 auto; }
+.welcome-explore { margin-top: 12px; font-size: 13px; }
+.welcome-foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.07); font-size: 11.5px; color: #77808b; }
+
+/* ---------------------------------------------------------------- tour caption bar */
+.tour-bar {
+  position: fixed; z-index: 900; left: 16px; right: calc(var(--ob-panel-w) + 16px); bottom: 18px;
+  max-width: 900px; margin: 0 auto;
+  border-radius: 14px; overflow: hidden;
+  background: rgba(17, 21, 27, 0.86); color: #fff;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 44px rgba(0,0,0,.3);
+  animation: ob-bar-in .45s var(--ob-ease) both;
+}
+.tour-progress { height: 3px; background: rgba(255,255,255,.12); }
+.tour-progress i { display: block; height: 100%; background: var(--ob-accent); transform-origin: left; transition: transform .12s linear; }
+.tour-main { display: flex; align-items: center; gap: 12px; padding: 12px 16px 6px; min-height: 44px; }
+.tour-step { font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(255,255,255,.55); flex: none; }
+.tour-caption { margin: 0; flex: 1; font-size: 15.5px; line-height: 1.35; font-weight: 500; animation: ob-caption .5s var(--ob-ease) both; }
+.tour-stat {
+  flex: none; font: 600 12.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 6px 9px; border-radius: 8px;
+  background: rgba(255,255,255,.12); white-space: nowrap; animation: ob-pop .4s var(--ob-ease) both;
+}
+.tour-stat.pass { background: #1f8a4c; }
+.tour-stat.fail { background: #c8323c; }
+.tour-ctl { display: flex; align-items: center; gap: 6px; padding: 4px 12px 10px; }
+.tour-ctl button { background: rgba(255,255,255,.1); border: none; color: #fff; border-radius: 7px; padding: 3px 9px; line-height: 1.4; }
+.tour-ctl button:hover:not(:disabled) { background: rgba(255,255,255,.2); }
+.tour-ctl button:disabled { opacity: .35; cursor: default; }
+.tour-play { min-width: 34px; }
+.tour-dots { display: flex; gap: 5px; margin: 0 8px; }
+.tour-dots button { width: 8px; height: 8px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.25); transition: transform .2s, background .2s; }
+.tour-dots button.past { background: rgba(255,255,255,.6); }
+.tour-dots button.on { background: var(--ob-accent); transform: scale(1.35); }
+.tour-keys { font-size: 11px; color: rgba(255,255,255,.45); margin-left: auto; }
+.tour-bar.paused .tour-keys { color: var(--ob-accent); }
+.tour-ctl .tour-skip { background: none; color: rgba(255,255,255,.75); }
+
+/* ---------------------------------------------------------------- end card */
+.tour-end { position: fixed; inset: 0 var(--ob-panel-w) 0 0; z-index: 950; display: grid; place-items: end center; padding-bottom: 22px; pointer-events: none; }
+.tour-end-card {
+  pointer-events: auto; text-align: center; padding: 22px 26px 16px; border-radius: 18px; width: min(380px, calc(100vw - 32px));
+  background: var(--ob-glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 24px 60px rgba(10, 14, 20, .28); border: 1px solid rgba(255,255,255,.6);
+  animation: ob-rise .5s var(--ob-ease) both;
+}
+.tour-end-card h2 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.02em; }
+.tour-end-card p { margin: 0 0 14px; color: #4a535e; }
+.tour-end-card .welcome-btns { justify-content: center; }
+.tour-end-card .link { margin-top: 10px; }
+
+/* ---------------------------------------------------------------- guide spotlight */
+.spot { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.spot-dim { position: absolute; inset: 0; }
+.spot-fill { fill: rgba(12, 16, 22, 0.5); animation: ob-fade .4s ease both; }
+.spot-ring { fill: none; stroke: var(--ob-accent); stroke-width: 2.5; animation: ob-ring 1.8s ease-in-out infinite; }
+.spot-ring.done { stroke: #1f8a4c; stroke-width: 3.5; animation: none; }
+.spot-tip {
+  position: fixed; left: 0; top: 0; width: 320px; pointer-events: auto;
+  padding: 14px 16px 12px; border-radius: 14px; background: #fff; color: var(--ob-ink);
+  box-shadow: 0 18px 50px rgba(10,14,20,.3), 0 2px 6px rgba(10,14,20,.12);
+  transition: transform .35s var(--ob-ease);
+  animation: ob-tip .35s var(--ob-ease) both;
+}
+.spot-n { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; color: #8a6a3a; text-transform: uppercase; letter-spacing: .05em; }
+.spot-pips { display: inline-flex; gap: 4px; }
+.spot-pips i { width: 14px; height: 3px; border-radius: 2px; background: #e3e6ea; transition: background .3s; }
+.spot-pips i.past { background: #b9c0c8; }
+.spot-pips i.on { background: var(--ob-accent); }
+.spot-tip h3 { margin: 6px 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.spot-tip p { margin: 0 0 8px; color: #3d4650; font-size: 13px; line-height: 1.45; }
+.spot-tick {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #1f8a4c; color: #fff; font-size: 12px;
+  animation: ob-pop .4s var(--ob-ease) both;
+}
+.spot-do { font-size: 12.5px; color: #8a5a00; background: #fff6e8; border-radius: 8px; padding: 6px 9px; margin-bottom: 10px; }
+.spot-do.done { color: #1f6a3c; background: #e8f6ee; }
+.spot-btns { display: flex; align-items: center; gap: 6px; }
+.spot-btns .grow { flex: 1; }
+.spot-btns .link { font-size: 12px; color: #77808b; }
+
+/* ---------------------------------------------------------------- help menu + toast */
+aside.panel > header { padding-right: 36px; }
+.help { position: absolute; top: 10px; right: 0; display: flex; align-items: center; gap: 6px; }
+.help-btn {
+  width: 26px; height: 26px; padding: 0; border-radius: 50%; font-weight: 700; color: #44505c;
+  transition: box-shadow .2s, transform .2s;
+}
+.help-btn:hover:not(:disabled) { box-shadow: 0 0 0 4px rgba(255,138,0,.18); transform: scale(1.05); }
+.help-btn:disabled { opacity: .4; cursor: default; }
+.help-nudge {
+  font-size: 12px; background: #fff6e8; color: #6a4a10; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid #ffd9a3; animation: ob-pop .45s var(--ob-ease) both, ob-glow 2.4s 1s ease-in-out 3;
+}
+.help-nudge .link { color: #a05a00; font-weight: 600; }
+.help-menu {
+  position: absolute; top: 32px; right: 0; z-index: 20; display: grid; min-width: 200px; padding: 6px;
+  background: #fff; border-radius: 12px; box-shadow: 0 14px 36px rgba(10,14,20,.2); border: 1px solid #e6e9ed;
+  animation: ob-tip .22s var(--ob-ease) both; transform-origin: top right;
+}
+.help-menu button { border: none; text-align: left; padding: 8px 10px; border-radius: 8px; display: flex; justify-content: space-between; gap: 10px; }
+.help-menu small { color: #8a939e; }
+.ob-toast {
+  position: fixed; z-index: 1100; left: calc((100% - var(--ob-panel-w)) / 2); bottom: 28px; transform: translateX(-50%);
+  display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-radius: 12px;
+  background: var(--ob-ink); color: #fff; box-shadow: 0 14px 36px rgba(0,0,0,.3);
+  animation: ob-toast .45s var(--ob-ease) both;
+}
+.ob-toast .link { color: #ffc27a; }
+
+/* ---------------------------------------------------------------- phones: stacked layout */
+@media (max-width: 820px) {
+  :root { --ob-panel-w: 0px; }
+  .welcome-scrim { align-items: end; padding: 0; background: linear-gradient(to top, rgba(10,14,20,.45), rgba(10,14,20,.05) 60%); }
+  .welcome-card { width: 100%; border-radius: 18px 18px 0 0; animation-name: ob-sheet; background: rgba(255,255,255,.97); }
+  .tour-end { padding-bottom: 8px; }
+  .tour-end-card { background: rgba(255,255,255,.97); }
+  .welcome-card h1 { font-size: 25px; }
+  .tour-bar { left: 8px; right: 8px; bottom: 8px; }
+  .tour-main { flex-wrap: wrap; }
+  .tour-caption { font-size: 14px; flex-basis: calc(100% - 40px); }
+  .tour-keys { display: none; }
+  .tour-end { inset: 0; }
+  .spot-tip { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; transform: none !important; }
+  .ob-toast { left: 50%; }
+}
+
+/* ---------------------------------------------------------------- keyframes */
+@keyframes ob-fade { from { opacity: 0; } }
+@keyframes ob-fade-out { to { opacity: 0; } }
+@keyframes ob-rise { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes ob-sheet { from { transform: translateY(100%); } }
+@keyframes ob-to-bar { to { opacity: 0; transform: translateY(38vh) scale(.6, .25); } }
+@keyframes ob-slide { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes ob-bar-in { from { opacity: 0; transform: translateY(24px) scale(.98); } }
+@keyframes ob-caption { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
+@keyframes ob-pop { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } }
+@keyframes ob-tip { from { opacity: 0; scale: .94; } }
+@keyframes ob-ring { 50% { stroke-width: 5; stroke-opacity: .55; } }
+@keyframes ob-glow { 50% { box-shadow: 0 0 0 5px rgba(255,138,0,.18); } }
+@keyframes ob-toast { from { opacity: 0; transform: translate(-50%, 16px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-scrim, .welcome-card, .welcome-points li, .tour-bar, .tour-caption, .tour-stat, .tour-end-card,
+  .spot-fill, .spot-ring, .spot-tip, .help-nudge, .help-menu, .ob-toast { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .spot-tip, .tour-progress i, .welcome-btns button { transition: none; }
+}

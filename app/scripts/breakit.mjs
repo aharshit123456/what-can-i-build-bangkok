@@ -2,7 +2,7 @@
 // console errors, check the panel text, and save a screenshot of each.
 // Usage: node scripts/breakit.mjs [baseUrl] [outDir]     (dev server must be running)
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -57,6 +57,8 @@ const SCENARIOS = [
     `(async () => { for (const dp of [{ ftfLow: 0.5, podiumFloors: 0, ftfPodium: 0.5, ftfTower: 0.5, towerPlate: 10, unitSize: 1 }, { ftfLow: 20, podiumFloors: 30, ftfPodium: 10, ftfTower: 10, towerPlate: 100000, unitSize: 1000 }, { ftfLow: 2.9, podiumFloors: 4, ftfPodium: 3, ftfTower: 3.1, towerPlate: 750, unitSize: 45 }]) { window.__gm.setDp(dp); await new Promise(r => setTimeout(r, 300)); } return 'ok'; })()`],
 ];
 
+// the onboarding welcome card would cover every scenario: switch it off unless a scenario asks for it
+const noOnboarding = (q) => (/[?&](onboarding|tour)=/.test(q) ? q : (q ? q + '&' : '?') + 'onboarding=0');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'gm-chrome-'));
@@ -93,7 +95,7 @@ try {
     errors = [];
     const v = vp ?? { width: 1600, height: 1000, mobile: false };
     await send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: v.mobile });
-    await send('Page.navigate', { url: BASE + query });
+    await send('Page.navigate', { url: BASE + noOnboarding(query) });
     await sleep(12000);
     let scriptResult = null;
     if (script) {
@@ -114,5 +116,8 @@ try {
   ws.close();
 } finally {
   chrome.kill();
+  // each run gets a fresh ~200 MB Chrome profile: remove it once Chrome has exited
+  await new Promise((r) => { chrome.once('exit', r); setTimeout(r, 3000); });
+  rmSync(profile, { recursive: true, force: true });
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 }

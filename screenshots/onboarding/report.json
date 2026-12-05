@@ -1,0 +1,202 @@
+[
+  {
+    "name": "A loads",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "A welcome card shown on first visit",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "A envelopes held back behind the welcome",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B chapter 1",
+    "ok": true,
+    "detail": "Thong Lo, Bangkok. Zone ย.10: very-high-density residential."
+  },
+  {
+    "name": "B chapter 2",
+    "ok": true,
+    "detail": "A 40 × 50 m plot. What does the law let you build here? | 2,000 m²"
+  },
+  {
+    "name": "B chapter 3",
+    "ok": true,
+    "detail": "The road it faces decides most of what follows. | Soi Thong Lo 5 · W ≈ 6.0 m (estimated)"
+  },
+  {
+    "name": "B chapter 4",
+    "ok": true,
+    "detail": "Under 23 m and 10,000 m² of floor, a building stays low-rise: lighter rules. | LOW envelope · up to 23 m"
+  },
+  {
+    "name": "B chapter 5",
+    "ok": true,
+    "detail": "Sky plane: no point higher than twice its distance from the far side of the road. | 2 : 1 from the far road edge"
+  },
+  {
+    "name": "B chapter 6",
+    "ok": true,
+    "detail": "Design A: 5 storeys, FAR 4.67. Passes. It stops where storey 6 would take total floor area (incl. 2,820 m² basement parking) to ≥ 10,000 m². | PASS"
+  },
+  {
+    "name": "B chapter 7",
+    "ok": true,
+    "detail": "Design B, a tower: not allowed. A high-rise needs a road at least 10 m wide; this one is about 6 m. | FAIL"
+  },
+  {
+    "name": "B chapter 8",
+    "ok": true,
+    "detail": "What if the road were 12 m wide? | W = 12 m (what-if)"
+  },
+  {
+    "name": "B chapter 9",
+    "ok": true,
+    "detail": "Your turn."
+  },
+  {
+    "name": "B end card",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "B app back to default after the tour",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "B no console errors during the tour",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C guide opens at step 2",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C step 2 target \"plot\" present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C step 3 target \"road\" present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C road step advances when W changes",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C step 4 target \"designs\" present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C step 5 target \"assumptions\" present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C step 6 target \"share\" present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C guide finished with a toast",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C guide left no overlay",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "C no console errors in the guide",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "D no welcome on a return visit",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "E share link skips the welcome",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "E help menu offers tour and guide",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "F Esc in chapter 2 restores the default state",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "F Esc in chapter 5 restores the default state",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "F Esc in chapter 8 restores the default state",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "F Space pauses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "F → jumps a chapter",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "F a dot seeks to chapter 8",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "F state default after seek + Esc",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "F no console errors",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "G no console errors on the phone",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "H reduced motion reaches the end card",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "H default state after a reduced-motion tour",
+    "ok": true,
+    "detail": "{\"w\":null,\"sel\":null,\"view\":\"both\",\"reveal\":true,\"overlay\":false}"
+  },
+  {
+    "name": "H no console errors",
+    "ok": true,
+    "detail": ""
+  }
+]
