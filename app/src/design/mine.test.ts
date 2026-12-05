@@ -10,7 +10,7 @@ import { runPresets, bandsFromFloors } from './presets';
 import { toBandSpecs } from './bands';
 import { fromLocalBands } from './convert';
 import { validateDesignFile } from './format';
-import { evaluateFile, plotHashOf, loadAll, saveAll, nextId, MINE_KEY, trashDesign, untrashDesign, deleteForever, emptyBin, purgeBin, inBin, type MyDesign } from './mine';
+import { evaluateFile, plotHashOf, loadAll, saveAll, nextId, MINE_KEY, trashDesign, untrashDesign, deleteForever, emptyBin, purgeBin, inBin, nearbyDesigns, refileDesign, parsePlotHash, type MyDesign } from './mine';
 
 const frame = new LocalFrame([100.5785, 13.7242]);
 const plot = DEFAULT_PLOT.map((p) => frame.toLocal(p));
@@ -97,5 +97,47 @@ describe('the bin', () => {
     const all = loadAll(st);
     expect(all).toEqual([mk('my-1')]);
     expect(all.filter(inBin)).toEqual([]);
+  });
+});
+
+describe('designs for an earlier shape of the plot (spec §10.2)', () => {
+  const file = { format: 'bkk-design', version: 1, name: 'x', source: 'editor', crs: 'EPSG:4326', anchor: null, plot: null, basementParking: 'auto',
+    bands: [{ name: 'a', outline: [[100.5785, 13.7242], [100.5786, 13.7242], [100.5786, 13.7243]], z0: 0, floors: 2, floorHeight: 3, use: 'residential' }] } as never;
+  const p = DEFAULT_PLOT as LngLat[];
+  const here = plotHashOf(p);
+  // the plot shifted north by `m` metres (110 540 m per degree of latitude)
+  const moved = (m: number) => plotHashOf(p.map(([x, y]) => [x, y + m / 110540] as LngLat));
+  const mk = (id: string, plot: string, extra: Partial<MyDesign> = {}): MyDesign => ({ id, plot, file, added: '2026-12-01T00:00:00Z', ...extra });
+
+  it('parses a hash back', () => {
+    const h = parsePlotHash(here)!;
+    expect(h.lng).toBeCloseTo(100.5785, 2);
+    expect(h.lat).toBeCloseTo(13.7242, 2);
+    expect(h.area).toBeGreaterThan(0);
+    expect(parsePlotHash('none')).toBeNull();
+    expect(parsePlotHash('x')).toBeNull();
+  });
+
+  it('finds a design 25 m away, leaves out one 200 m away, skips the bin and the current plot', () => {
+    const all = [
+      mk('my-1', moved(25)),
+      mk('my-2', moved(200)),
+      mk('my-3', moved(25), { deletedAt: '2026-12-02T00:00:00Z' }),
+      mk('my-4', here),
+      mk('my-5', 'none'),
+    ];
+    expect(moved(25)).not.toBe(here);
+    expect(nearbyDesigns(all, here).map((d) => d.id)).toEqual(['my-1']);
+    expect(nearbyDesigns(all, here, 300).map((d) => d.id)).toEqual(['my-1', 'my-2']);
+    expect(nearbyDesigns(all, 'none')).toEqual([]);
+  });
+
+  it('refileDesign changes only plot', () => {
+    const all = [mk('my-1', moved(25)), mk('my-2', moved(25))];
+    const out = refileDesign(all, 'my-1', here);
+    expect(out[0]).toEqual({ ...all[0], plot: here });
+    expect(out[0].file).toBe(all[0].file);
+    expect(out[1]).toBe(all[1]);
+    expect(nearbyDesigns(out, here).map((d) => d.id)).toEqual(['my-2']);
   });
 });

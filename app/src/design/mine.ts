@@ -103,3 +103,29 @@ export function purgeBin(all: MyDesign[], now = new Date()): MyDesign[] {
   const out = all.filter((d) => !d.deletedAt || !(Date.parse(d.deletedAt) < cut));
   return out.length === all.length ? all : out;
 }
+
+// ------------------------------------------------------------------- designs for an earlier shape of the plot (spec §10.2)
+
+/** a plot hash parsed back: centroid lng/lat (to 4 decimals) and area in m² (to 20 m²); null for 'none' or junk */
+export function parsePlotHash(h: string): { lng: number; lat: number; area: number } | null {
+  const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+)$/.exec(h);
+  return m ? { lng: +m[1], lat: +m[2], area: +m[3] * 20 } : null;
+}
+
+/**
+ * Designs saved for an earlier shape of this plot: not in the bin, not filed under `plotHash`, and with a plot centroid
+ * within `maxDistM` of the current one. The hash keeps the centroid to about 10 m, so the distance is that coarse too.
+ */
+export function nearbyDesigns(all: MyDesign[], plotHash: string, maxDistM = 50): MyDesign[] {
+  const here = parsePlotHash(plotHash);
+  if (!here) return [];
+  const kx = 111320 * Math.cos((here.lat * Math.PI) / 180), ky = 110540;
+  return all.filter((d) => {
+    if (inBin(d) || d.plot === plotHash) return false;
+    const p = parsePlotHash(d.plot);
+    return !!p && Math.hypot((p.lng - here.lng) * kx, (p.lat - here.lat) * ky) <= maxDistM;
+  });
+}
+
+/** file a design under another plot; only `plot` changes */
+export const refileDesign = (all: MyDesign[], id: string, plotHash: string): MyDesign[] => all.map((d) => (d.id === id ? { ...d, plot: plotHash } : d));

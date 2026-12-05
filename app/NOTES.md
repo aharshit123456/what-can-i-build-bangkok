@@ -383,3 +383,14 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - a ย.9 plot shows "not covered";
   - `sel=L-courtyard` still selects the courtyard block.
 
+## Designs for an earlier plot shape (2026-12-05, undo-bin-rotate spec §10.2)
+
+- **Why:** *My designs* are filed by `plotHashOf(plot)` (centroid to about 10 m, area to 20 m²). Moving one corner changes the hash, so designs saved for the old shape left the list without a word.
+- **Pure functions** in `design/mine.ts`, tested: `parsePlotHash` (the hash back into centroid and area), `nearbyDesigns(all, plotHash, maxDistM = 50)` (not in the bin, not filed under `plotHash`, centroid within 50 m; the distance uses the hash's 4-decimal centroid, so it is only good to about 10 m) and `refileDesign(all, id, plotHash)` (changes only `plot`).
+- **UI** (`ui/EarlierShape.tsx`, placed by App as `earlierSlot` and shown by `LibraryList` at the end of *My designs*): "N designs are saved for an earlier shape of this plot. [Show]". Each row:
+  - *Check on this plot*: `refileDesign` to the current hash; toast "Moved ‘X’ to this plot." with Undo (files it back).
+  - *Open its plot*: loads the file's own `file.plot` through `placeImported` as one work-history step, "Load plot of ‘X’", so Cmd+Z returns. Like any plot import it puts frontage and road width back to auto. Hidden when the file has no plot.
+- **Interpretation:** the spec says "when the list is non-empty". It is read as "when there are nearby designs": the line shows even when no design is filed under the current plot (then *My designs* holds just this line), because that is exactly the case after editing the plot of a one-design site. It ignores the library filter (Passing/Failing), since those designs are not checked here.
+- **Not changed:** the bin still lists only the current plot's designs. A design of a neighbouring plot within 50 m also shows here; the spec accepts that.
+- **Browser check** (`scripts/library.mjs` Q): save a design, drag a plot corner 30 m → the line shows; Show → Open its plot is one step "Load plot of ‘…’" and the design is back; Cmd+Z → the moved shape and the line again; Check on this plot → in the list, only `plot` changed, toast with Undo → filed back. `library.mjs` also takes `CDP_PORT` (default 9337) so parallel runs don't clash.
+

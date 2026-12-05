@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const BASE = process.argv[2] ?? 'http://localhost:5180/';
 const OUT = resolve(process.argv[3] ?? '../screenshots/library');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 9337;
+const PORT = Number(process.env.CDP_PORT ?? 9337);
 const ONLY = process.env.ONLY;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -340,6 +340,65 @@ try {
   const wbD = wb0.map((p, i) => [Math.hypot(p[0] - wb0[0][0], p[1] - wb0[0][1]), Math.hypot(wb1[i][0] - wb1[0][0], wb1[i][1] - wb1[0][1])]);
   check('M ↺ 90° on the whole building turns every band together', wb1.some((p, i) => Math.hypot(p[0] - wb0[i][0], p[1] - wb0[i][1]) > 0.5) && wbD.every(([a, b]) => Math.abs(a - b) < 0.05)
     && /^Rotate building \+90°$/.test((await evaluate('window.__gm.editor()')).undoLabel ?? ''), JSON.stringify(wbD));
+
+  // ---- Q. designs for an earlier shape of the plot (undo-bin-rotate spec §10.2): save a design, move a corner 30 m,
+  // the "earlier shape" line shows; Open its plot (one step, Cmd+Z returns); Check on this plot (toast with Undo)
+  // M leaves the editor open with unsaved changes: accept its "leave the page?" prompt instead of stalling on it
+  ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.method === 'Page.javascriptDialogOpening' && m.params.type === 'beforeunload') send('Page.handleJavaScriptDialog', { accept: true }); });
+  await go('?onboarding=0&w=12&sel=A');
+  await libReady();
+  await until(`!!document.querySelector('.edit-copy')`, 15000); await click('.edit-copy');
+  await until(`!!document.querySelector('.panel.editor') && !!window.__gm.editor().view`, 8000);
+  await click('.ed-actions button.primary', 'Save');
+  await until(`window.__gm.mine().length === 1`, 3000);
+  await click('.ed-actions button', 'Close');
+  await until(`!document.querySelector('.panel.editor')`, 4000);
+  const qd = (await evaluate('window.__gm.mine()'))[0];
+  check('Q the saved design is filed under this plot and has its plot in the file', !!qd && Array.isArray(qd.file.plot) && qd.file.plot.length >= 3
+    && await until(`window.__gm.library().some(e => e.id === ${JSON.stringify(qd?.id)})`, 3000) && !(await evaluate(`!!document.querySelector('.earlier')`)), JSON.stringify(qd?.plot));
+  await sleep(1200);
+  // drag the plot's first corner 30 m straight out from the plot's centroid
+  const qc = await evaluate(`(() => { const g = window.__gm, r = g.work().plot, m = g.controls.map;
+    const cx = r.reduce((s, p) => s + p[0], 0) / r.length, cy = r.reduce((s, p) => s + p[1], 0) / r.length;
+    const kx = 111320 * Math.cos(cy * Math.PI / 180), ky = 110540, dx = (r[0][0] - cx) * kx, dy = (r[0][1] - cy) * ky, d = Math.hypot(dx, dy);
+    const to = [r[0][0] + (dx / d) * 30 / kx, r[0][1] + (dy / d) * 30 / ky];
+    const a = m.project(r[0]), b = m.project(to); return { x: a[0], y: a[1], tx: b[0], ty: b[1] }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: qc.x, y: qc.y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: qc.x, y: qc.y, button: 'left', clickCount: 1, buttons: 1 });
+  for (let k = 1; k <= 20; k++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: qc.x + ((qc.tx - qc.x) * k) / 20, y: qc.y + ((qc.ty - qc.y) * k) / 20, button: 'left', buttons: 1 }); await sleep(25); }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: qc.tx, y: qc.ty, button: 'left', clickCount: 1 });
+  await sleep(800);
+  const qMoved = JSON.stringify(await evaluate('window.__gm.work().plot'));
+  check('Q moving a corner 30 m is one step and the design leaves the list', (await evaluate('window.__gm.work()')).undoLabel === 'Move corner'
+    && await until(`!window.__gm.library().some(e => e.id === ${JSON.stringify(qd.id)})`, 4000));
+  check('Q the "earlier shape" line shows at the end of My designs', await until(`/1 design is saved for an earlier shape of this plot/.test(document.querySelector('.library .earlier')?.textContent ?? '')`, 4000),
+    await evaluate(`document.querySelector('.library')?.textContent.slice(0, 200)`));
+  await click('.earlier-toggle', 'Show');
+  check('Q Show lists it with both actions', await until(`[...document.querySelectorAll('.earlier-list li')].some(li => li.textContent.includes(${JSON.stringify(qd.file.name)}) && li.querySelector('.earlier-here') && li.querySelector('.earlier-plot'))`, 2000));
+  await shot('11-earlier-shape');
+  // Open its plot: one work step "Load plot of ‘X’"; the design is back; Cmd+Z returns to the moved shape
+  await click('.earlier-plot');
+  check('Q Open its plot loads it as one step ("Load plot of ‘…’") and the design is back in the list',
+    await until(`window.__gm.work().undoLabel === ${JSON.stringify(`Load plot of ‘${qd.file.name}’`)}`, 3000)
+    && await until(`window.__gm.library().some(e => e.id === ${JSON.stringify(qd.id)}) && !document.querySelector('.earlier')`, 4000),
+    JSON.stringify((await evaluate('window.__gm.work()')).undoLabel));
+  await sleep(600);
+  await evaluate('document.activeElement?.blur()');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
+  check('Q Cmd/Ctrl+Z returns to the moved shape and the line again', await until(`JSON.stringify(window.__gm.work().plot) === ${JSON.stringify(qMoved)}`, 3000)
+    && await until(`!!document.querySelector('.library .earlier')`, 3000));
+  await sleep(600);
+  // Check on this plot: refiled (only `plot` changes), back in the list, toast with Undo
+  await click('.earlier-toggle', 'Show');
+  await until(`!!document.querySelector('.earlier-here')`, 2000);
+  await click('.earlier-here');
+  const qHere = await until(`window.__gm.mine()[0].plot !== ${JSON.stringify(qd.plot)} && window.__gm.library().some(e => e.id === ${JSON.stringify(qd.id)}) && !document.querySelector('.earlier')`, 4000);
+  const qAfter = (await evaluate('window.__gm.mine()'))[0];
+  check('Q Check on this plot files it here and it is checked in the list', qHere && JSON.stringify({ ...qAfter, plot: qd.plot }) === JSON.stringify(qd), JSON.stringify({ was: qd.plot, now: qAfter.plot }));
+  check('Q the toast says "Moved ‘…’ to this plot." with Undo', await until(`(document.querySelector('.toast')?.textContent ?? '').includes(${JSON.stringify(`Moved ‘${qd.file.name}’ to this plot.`)}) && /Undo/.test(document.querySelector('.toast-act')?.textContent ?? '')`, 2000));
+  await click('.toast-act', 'Undo');
+  check('Q Undo files it back under the earlier shape', await until(`window.__gm.mine()[0].plot === ${JSON.stringify(qd.plot)} && !!document.querySelector('.library .earlier')`, 3000));
 
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {
