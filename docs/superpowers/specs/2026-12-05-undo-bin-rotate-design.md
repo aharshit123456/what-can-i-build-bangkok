@@ -14,7 +14,8 @@ Work in the tool should never be lost by accident, and the editor should be able
    - a warning when a share link points at a design saved only in this browser;
    - showing designs saved for an earlier shape of the plot;
    - a clearer prompt when tower feasibility rests on an estimated road width;
-   - a plain message when the browser has no WebGL.
+   - a plain message when the browser has no WebGL;
+   - for a plot outside ย.10 (or outside the mapped area): the zone named in plain words, a button that moves the plot to the nearest ย.10 spot, and a map layer showing where ย.10 is (§10.5).
 
 ## Decisions (from the user)
 
@@ -276,6 +277,7 @@ rotating → Esc / right-click → idle
 | `app/src/map/MapView.tsx` | End-of-drag signal; reload without camera fit or re-emit; rotate overlay layer; map drag paused while rotating; terra-draw rotate and scale keys off |
 | *My designs* list (wherever it lives today, e.g. `ui/Panel.tsx`) | Delete to bin; bin disclosure |
 | `app/src/ui/Toast.tsx` (new) | Toast |
+| `app/src/data/zoneLabel.ts`, `app/src/data/placeInZone.ts` (new) | Zone names from the data's category; move the plot into ย.10 (§10.5) |
 
 ## 7. Priorities and cut lines
 
@@ -287,10 +289,11 @@ Time at writing: 2026-12-05 about 12:00 UTC. All items are P0. (By 12:30 UTC ite
 | 2 | §3 bin, toast with Undo | ~1 h | 2026-12-06 07:30 |
 | 3 | §4 rotate: selection, ±90° buttons, typed angle, then R with mouse and Shift snap | 2–3 h | 2026-12-06 11:00 |
 | 4 | §10.1 local-design link warning; §10.3 road-width prompt | ~45 min | straight after item 3 |
-| 5 | §10.4 no-WebGL message; §10.2 designs for an earlier plot shape | ~1.5 h | after item 4; everything by 2026-12-06 12:00 |
+| 5 | §10.5 outside ย.10: zone named, "Move to a ย.10 plot nearby", ย.10 areas layer | ~1 h | after item 4 |
+| 6 | §10.4 no-WebGL message; §10.2 designs for an earlier plot shape | ~1.5 h | after item 5; everything by 2026-12-06 12:00 |
 
 - **Cut line:** if item 3 runs late, ship the ±90° buttons and the typed angle (both through the same `rotateBands`), and drop the R-and-mouse mode.
-- The gap fixes are small and independent. If time is short, do them in the order 10.1, 10.3, 10.4, 10.2; each is worth more to a reviewer than the R-and-mouse part of rotate.
+- The gap fixes are small and independent. If time is short, do them in the order 10.1, 10.3, 10.5, 10.4, 10.2; each is worth more to a reviewer than the R-and-mouse part of rotate.
 - **Stop all feature work by 2026-12-06 12:00 UTC.** The rest of the day is for tests, the deploy and the write-up.
 
 ## 8. Tests (write them; run only when the user allows)
@@ -353,7 +356,15 @@ Time at writing: 2026-12-05 about 12:00 UTC. All items are P0. (By 12:30 UTC ite
 - `scripts/breakit.mjs`:
   - select a saved design, press Copy link: the warning shows;
   - save a design, move a corner 30 m: the "earlier shape" line shows, and Move to this plot works;
-  - launch Chrome with `--disable-webgl`: the message shows and the panel still works.
+  - launch Chrome with `--disable-webgl`: the message shows and the panel still works;
+  - draw a plot in ย.9: the panel names "ย.9 · high-density residential"; *Move to a ย.10 plot nearby* moves it, and the result is assessed with no boundary crossing; Cmd+Z puts it back in ย.9.
+- `data/placeInZone.test.ts`:
+  - the default plot shifted into ย.9 is moved back into ย.10 with no crossing;
+  - the shape is kept (same area and edge lengths);
+  - the nearest spot wins;
+  - a plot too big to fit returns null;
+  - a plot in ย.10 but outside the data area is moved inside it.
+- `data/zoneLabel.test.ts`: every zone code in the zoning file gets a label; an unknown code falls back to the code itself.
 
 **New `scripts/breakit.mjs` scenarios**
 
@@ -413,6 +424,48 @@ Without WebGL the map is blank, with no message. If the graphics context is lost
   - The panel works as usual: the site is computed from the plot without the map, and the default plot or a plot from a link still loads.
 - **During use:** listen for `webglcontextlost` on the map canvas. Show over the map: "The 3D view stopped (the graphics card reset it). [Reload the view]". The button calls `location.reload()`; the URL holds the state, so nothing is lost except the undo history.
 - Pure helper `hasWebGL(doc = document): boolean` in `map/webgl.ts`.
+
+### 10.5 Plots outside ย.10, or outside the mapped area
+
+A reviewer will draw a plot somewhere else. Today they get "NOT ASSESSED … for illustration only", and the header says "Zone ย.9: not covered". That's correct, but it's a dead end and can read as "the tool doesn't work".
+
+Facts this rests on (checked on 2026-12-05 against `public/data`):
+- The zoning file covers the whole 2013 plan: 25 zone codes, each with a `category` (`residential_low`, `residential_medium`, `residential_high`, `commercial`, `industrial`, `warehouse`, `agriculture`, `conservation`).
+- The building and road extract (`osm-meta.json` bbox: 13.717–13.7315 N, 100.571–100.587 E, around Thong Lo and Ekkamai) overlaps only ย.10 (4 polygons) and ย.9 (3 polygons).
+
+**1. Name the zone in plain words.**
+- Add a pure helper, `zoneLabel(code, category)`, in `data/zoneLabel.ts`. It returns, for example, "ย.9 · high-density residential" or "พ.3 · commercial". The words come from the `category` property only, not from a hand-written list of zone meanings, so nothing is claimed that hasn't been checked.
+- Use it in the jurisdiction badge, the zone section of the panel and the verdict headline: "NOT ASSESSED: this plot is in ย.9 (high-density residential). The rules are encoded for ย.10 only; the figures below use ย.10 rules for illustration."
+
+**2. "Move to a ย.10 plot nearby."**
+- When the zone isn't ย.10, or the plot crosses into another zone, show a button under the headline: **Move to a ย.10 plot nearby**.
+- When the plot is in ย.10 but outside the building and road data, show **Move into the mapped area** instead, with the line "3D buildings and roads are mapped around Thong Lo and Ekkamai only."
+- Pure function in `data/placeInZone.ts`:
+  ```ts
+  placeInZone(plot: LngLat[], zoning: ZoneFeature[], zone: string, bbox): LngLat[] | null
+  ```
+  It moves the plot without changing its shape or turning it:
+  - it tries target points on a 20 m grid inside `bbox`, nearest to the current centroid first;
+  - for each, it moves the plot's centroid there and runs `checkZone`;
+  - it returns the first position where the zone is `zone` and nothing crosses a boundary;
+  - it returns null if nothing fits.
+
+  Use the zone index from 3a8183e so the search stays fast (well under 100 ms).
+- **Apply:**
+  - it is one work-history step, "Move plot into ย.10", so Cmd+Z returns it;
+  - the camera flies to the new plot;
+  - the frontage and road width are estimated again, as after an import, with the same "check them" note.
+- **If it returns null** (the plot is larger than any ย.10 area in the data), say: "This plot is too large to fit inside a ย.10 area here. [Use the default plot]".
+
+**3. "Show ย.10 areas" layer.**
+- A checkbox in the View section adds two map layers from the zoning data, filtered to `zone == 'ย.10'`:
+  - a faint fill (opacity about 0.08);
+  - a dashed outline in the accent colour.
+- It is also switched on automatically while the plot is outside ย.10, and goes back to the user's choice once the plot is inside.
+- Add a legend row: "ย.10 areas (2013 plan, unofficial digitisation)".
+- No zone labels on the map: the basemap's fonts may not include Thai glyphs.
+
+**Not in scope:** rules for any other zone. Those stay "not covered", by the brief's "one zone, done properly".
 
 ## 11. Documentation to update
 
