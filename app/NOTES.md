@@ -544,3 +544,65 @@ Research notes for undo-bin-rotate spec §10.6. Nothing here ships: no preset, l
 - **"Show ย.10 areas"** (View section): two MapLibre layers on one `zoning` source holding the whole zoning file, filtered to `zone == 'ย.10'`: a fill (accent #ff8a00, opacity 0.08) and a dashed accent outline, added first so they sit under the buildings and overlays. No labels. While the plot is outside ย.10 (other zone or crossing a boundary) the layer is on by itself; unticking it there holds only until the plot is back inside, which then shows the user's own choice again. The map legend gets a row "ย.10 areas (2013 plan, unofficial digitisation)" while the layer is shown.
 - **Test hooks:** `MapApi.layerShown(id)`; `__gm.zoneAreas()` → `{ shown, fill, line }`.
 - **Tests:** `engine/breakit.test.ts` checks the headline wording. `scripts/library.mjs` P: the default plot shifted into ย.9 (with `placeInZone`) shows the zone in words in the badge, zone section and headline, the layer and legend row are on; *Move to a ย.10 plot nearby* gives a ย.10 plot with no crossing as one step "Move plot into ย.10", assessed again with the note, layer back off; Cmd+Z puts it back in ย.9; the checkbox turns the layer off while outside; a ย.10 plot 1.3 km east of the extract offers *Move into the mapped area* and ends inside the bbox in ย.10.
+
+## Performance pass (2026-12-05)
+
+From the perf audit (M2, Chrome CPU throttled 4×): a corner drag ran at 15–43 fps, and the road-width slider and building-type select took 92–162 ms from input to a painted frame. No result changes: every number, design, checklist and verdict is the same.
+
+**What changed**
+- **Map overlays** (`map/MapView.tsx`):
+  - `plot`, `plot-edges` and `ground` are written at most once per frame, and only when their GeoJSON differs from what was last sent.
+  - Those sources get `maxzoom: 17, tolerance: 0, buffer: 16`. A z17 tile unit is about 3.6 cm here, under a pixel up to z22. Tolerance 0 keeps every vertex. The buffer keeps the 12 px lines whole at tile edges.
+    - Screenshots at z17, z19 and z21 match the old ones. At z23 the plot's frontage line sits about 1 px off terra-draw's outline.
+    - A lower maxzoom (14–15) would round vertices to 15–29 cm. That is up to 7–15 cm, or 2–4 px, off at z21.
+  - The hidden-buildings filter is sent only when the list of ids changes. Before, it was re-sent on every move with the same list, and each send re-laid out every building tile.
+  - Release also listens to `pointercancel`.
+- **Designs A and B are built once per (site, design parameters)** (`engine/designs.ts`). They are memoised per site object, keyed by the parameter values. The library's presets `A`, `B` and `mistake-over-far` reuse the app's builds. A meshless request returns the meshed result with `mesh: null`: the mesh is the only field `withMesh` changes.
+- **The Z4 "smaller footprint" fix is lazy** (`engine/check.ts`). `openSpace.fixFootprint` is a getter: its 32-step bisection runs the first time the inspector or the CSV export reads it, from a copy of the footprint outline.
+- **G1 and H4 per-plate subtractions are memoised by plate value** (`perPlateValue`, `engine/check.ts`). Design B builds a separate but equal plate array for every storey. The union inputs (`plates()`) and the band grouping are unchanged.
+- **The heavy recompute follows the input after it is painted** (`useAfterPaint.ts`, used in `App.tsx`).
+  - The plot, frontage, W, options and design parameters feed the site through a value that changes at most once per frame, in a task after the frame that shows the input. This covers the site, designs, library, `mineChecked` and the 3D view.
+  - The slider, the number and the select move at once. When the input stops, everything is computed from the latest values, as before.
+  - `controls.read()` returns the lagged site, about one frame behind.
+- **The presets' background re-check waits while a pointer is held on the map**: the effect skips, and a running sliced run pauses (`runPresetsSliced(..., paused)`). It starts on release. A release after a pan, with no change, doesn't re-run it.
+- **Site context:** `ctx` is a new object only when the zone answer changes. Before, every corner move made a new zone check, which re-judged both designs and rebuilt their 3D massing even though the designs hadn't changed.
+- **`buildMassing`** keeps its last result per design, for the same sky and palette (`map/massing.ts`).
+
+**Measured** with the audit's `perf.mjs` (rate 4, CDP 9381, `vite preview` on 5195, the build with the `__gm` / `__map` hook). Before and after runs alternated, because the machine was heavily loaded (load average 50–170 from other work). Medians are pooled over all runs: 8 before, 3 after.
+
+| at CPU rate 4 | before | after |
+|---|---|---|
+| corner drag: fps | 32.9 | 31.2 |
+| corner drag: p95 frame | 117 ms | 100 ms |
+| corner drag: input ack (CDP move → handled), median | 67 ms | 45 ms |
+| road-width slider, discrete steps: input → painted frame, median | 201 ms | 38 ms |
+| road-width slider: until quiet, median | 215 ms | 148 ms |
+| slider sweep 4 → 40 → 4 at 60 Hz: fps / p95 frame | 15.6 / 250 ms | 16.8 / 167 ms |
+| building-type change: input → painted frame, median | 202 ms | 68 ms |
+| building-type change: until quiet, median | 218 ms | 160 ms |
+
+**One 80-step corner drag** (the audit's `count.mjs`):
+
+| | before | after |
+|---|---|---|
+| `setData` per source (plot / plot-edges / ground) | 111 / 111 / 111 | 28 / 28 / 28 |
+| tile `data` events, those three sources | 4,928 | 840 |
+| building filters set | 162 | 3 |
+| `triggerRepaint` | 8,086 | 3,295 |
+
+`breakit.mjs` 09-rapid-w-sweep (120 road widths, one per frame, SwiftShader), base and this branch back to back: 98.6 s → 72.8 s.
+
+**What the profile shows now:**
+- During a drag the main thread is idle 57% of the sampled time. App code is under 6% (`ThreeLayer.render` 5%). Frame rate is now limited by drawing (MapLibre + three) and by terra-draw's own two sources, which are re-tiled on every move (1,122 data events each). So drag fps barely moved: the work that was removed was not what held the frames back on this loaded machine.
+- After a slider step, what remains is one designB build (7.6%), meshes (5.4%), the 3D massing (5.4%) and the presets' re-check (11.6%, after a 150 ms pause, in 8 ms slices).
+
+**Not done:**
+- **(e), a cheaper designB storey loop.** Every storey needs its own plate, and `evaluateDesign` unions the plates.
+  - Reusing one plate for the storeys the sky plane doesn't cut would hand the union fewer, shared inputs. Clipper's output vertex order, and so the last bits of areas, could then differ.
+  - Bisecting on height still needs every storey's plate.
+  - Neither can be shown bit-identical without a broader proof, so the loop is unchanged. After this pass, designB runs once per change instead of twice.
+- **terra-draw's sources** (`td-point`, `td-polygon`): their options belong to the adapter.
+
+**Tests:** `engine/perf-equivalence.test.ts` checks that the old and new paths give the same results:
+- the old path (eager Z4 fix, per-array plate memo) and the new one give identical JSON for A, B and all 20 presets, on 34 plots (default at five widths, every building type, other design parameters, seeded fuzz plots);
+- a memoised design (meshed, meshless, either order, other parameters) equals a fresh build.
