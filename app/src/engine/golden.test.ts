@@ -63,10 +63,14 @@ function snapshot(): Record<string, { A: Summary | string; B: Summary | string }
 
 /**
  * Differences the refactor is allowed to make, each with its reason. Return a reason string to accept a
- * difference at `path` (e.g. "B.rows.H4.actual"), or null to fail the test.
+ * difference at `path` (e.g. "B.rows.H4.actual"), or null to fail the test. `was` is the case's pre-refactor snapshot.
  */
-function expectedChange(_case: string, path: string, _before: unknown, _after: unknown): string | null {
-  void path;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function expectedChange(path: string, before: unknown, after: unknown, was: any): string | null {
+  if (/^[AB]\.rows\.P1$/.test(path) && before === undefined) return 'new row P1: every floor inside the plot (spec §2.3)';
+  if (path === 'B.rows.H1.actual' && was.B?.areas?.retail > 0) return 'H1 total floor area now includes ground-floor retail (it was left out for mixed use)';
+  if (path.startsWith('B.') && was.B?.rows?.C1?.status === 'flag') return 'a B design below 23 m and 10,000 m² is now checked as LOW: the regime follows from the design (spec §2.2)';
+  if (path === 'B.stats.parkingNote' && after === 'no parking provided' && was.B?.stats?.parkingArea === 0) return 'the note no longer claims podium parking when there are no parking floors';
   return null;
 }
 
@@ -91,9 +95,9 @@ describe('golden A/B regression', () => {
         return;
       }
       if (JSON.stringify(a) === JSON.stringify(b)) return;
-      if (!expectedChange(c, path, a, b)) unexplained.push(`${c} · ${path}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+      if (!expectedChange(path, a, b, before[c])) unexplained.push(`${c} · ${path}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
     };
     for (const c of Object.keys(before)) walk(c, '', before[c], now[c]);
-    expect(unexplained, unexplained.slice(0, 40).join('\n')).toEqual([]);
+    expect(unexplained, unexplained.slice(0, 400).join('\n')).toEqual([]);
   });
 });

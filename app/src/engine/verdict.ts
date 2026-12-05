@@ -8,7 +8,7 @@ import { Y10 } from '../rules/y10';
 export type VerdictStatus = 'pass' | 'conditional' | 'fail';
 
 export interface Verdict {
-  id: 'A' | 'B';
+  id: string;
   status: VerdictStatus;
   /** the engine produced at least one floor */
   generated: boolean;
@@ -24,12 +24,12 @@ export interface Verdict {
 const rank = (r: CheckRow) => (r.status === 'fail' ? 0 : r.status === 'flag' && r.id !== 'B7' ? 1 : 2);
 
 /** Why the HIGH regime is closed, in words, from the engine's own inputs (H1 gate, H3 inset). */
-export function accessExplanation(site: SiteResult, wEstimated: boolean): string {
+export function accessExplanation(site: SiteResult, wEstimated: boolean, subject = 'Design B'): string {
   const parts: string[] = [];
   if (site.W < Y10.h1MinRoad) parts.push(`road ${site.W.toFixed(1)} m (${wEstimated ? 'estimated' : 'user value'}) < ${Y10.h1MinRoad} m required for a high-rise`);
   if (site.frontageLength < Y10.h1MinFrontage) parts.push(`frontage ${site.frontageLength.toFixed(1)} m < ${Y10.h1MinFrontage} m`);
   if (!parts.length && site.high.reason) parts.push(site.high.reason.replace(/^H1 fails: /, ''));
-  let s = `Design B not permitted: ${parts.join('; ')} (H1, MR 33 ข้อ 2).`;
+  let s = `${subject} not permitted: ${parts.join('; ')} (H1, MR 33 ข้อ 2).`;
   if (site.W < Y10.h1MinRoad) s += ` Widen W to ≥ ${Y10.h1MinRoad} m only if the actual right-of-way is that wide.`;
   return s;
 }
@@ -73,8 +73,8 @@ export function designVerdict(d: DesignResult, site: SiteResult, wEstimated: boo
   if (zoneBad) {
     headline = `NOT ASSESSED: the plot is in ${ctx!.zone ?? 'no mapped zone'}, and only ${ctx!.supportedZone} rules are encoded. The figures use ${ctx!.supportedZone} rules for illustration only.`;
     status = 'fail';
-  } else if (d.id === 'B' && !site.high.allowed) {
-    headline = accessExplanation(site, wEstimated);
+  } else if (d.regime === 'HIGH' && !site.high.allowed) {
+    headline = accessExplanation(site, wEstimated, d.id === 'B' ? 'Design B' : 'A high-rise');
     status = 'fail';
   } else if (!generated) {
     headline = `Design ${d.id} not generated: ${d.bindingNote || 'no floor fits the envelope'}`;
@@ -84,7 +84,7 @@ export function designVerdict(d: DesignResult, site: SiteResult, wEstimated: boo
   } else if (open.length) {
     headline = `CONDITIONAL: ${open.map((r) => r.id).join(', ')} open (${open[0].label.replace(/\s*\([^)]*\)\s*$/, '')})`;
   } else {
-    headline = `Passes the modelled checks · binding ${d.bindingRule}`;
+    headline = d.bindingRule && d.bindingRule !== '—' ? `Passes the modelled checks · binding ${d.bindingRule}` : 'Passes the modelled checks';
   }
   return { id: d.id, status, generated, failing, open, headline, rows };
 }

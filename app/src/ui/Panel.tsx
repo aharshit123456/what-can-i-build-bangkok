@@ -325,7 +325,7 @@ function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: De
   return (
     <div className="design-strip" data-guide="designs">
       {[a, b].filter((x): x is DesignView => !!x).map(({ d, v }) => (
-        <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : d.id)}>
+        <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : (d.id as DesignId))}>
           <b>{d.id}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
           {v.generated ? <span>{d.floors.length} storeys · {d.slabHeight.toFixed(1)} m · FAR {d.stats.far.toFixed(2)}</span> : null}
           {v.status !== 'pass' ? <div className="why">{v.headline}</div> : null}
