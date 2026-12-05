@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; color: #1b1f24; background: #f5f6f8; }
+.boot { padding: 2rem; font-size: 15px; }
+button { font: inherit; padding: 4px 10px; border: 1px solid #c9ced6; background: #fff; border-radius: 6px; cursor: pointer; }
+button:hover { background: #f0f2f5; }
+button.link { border: none; background: none; color: #1d70a2; padding: 0; text-decoration: underline; }
+select { font: inherit; width: 100%; padding: 3px; }

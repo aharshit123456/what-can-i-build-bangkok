@@ -1,0 +1,563 @@
+import { useEffect, useMemo, useRef } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre finds its worker with `new URL('./maplibre-gl-worker.mjs', import.meta.url)`.
+// Vite's dependency pre-bundling moves maplibre-gl.mjs to node_modules/.vite/deps, where that
+// sibling file doesn't exist, so the worker fails to load and the map stays black. The worker is a
+// self-contained ES module, so let Vite emit it as an asset and point MapLibre at it explicitly.
+// This works in both dev and build.
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
+import { TerraDraw, TerraDrawPolygonMode, TerraDrawSelectMode, ValidateNotSelfIntersecting } from 'terra-draw';
+import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+import type { FeatureCollection, Feature } from 'geojson';
+import type { LngLat, LocalFrame, Vec2 } from '../geo/projection';
+import { openRing, pointInRing } from '../geo/polygon';
+import type { SiteResult } from '../engine/types';
+import { RULE_COLORS } from '../rules/y10';
+import { ThreeLayer, SCENE_COLORS, type DesignView, type SceneVisibility } from './ThreeLayer';
+import { PALETTE_A, PALETTE_B } from './massing';
+import type { RoadFeature } from '../data/site';
+
+export const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
+
+export type CameraPreset = 'top' | 'iso' | 'street' | 'fit';
+export type DesignId = 'A' | 'B';
+
+interface Props {
+  frame: LocalFrame;
+  center: LngLat;
+  initialPlot: LngLat[];
+  /** bump `token` to replace the drawn plot with `ring` (reset, import) */
+  load: { ring: LngLat[]; token: number };
+  drawToken: number;
+  /** bump to re-frame the camera on the current plot ("Zoom to plot" button) */
+  fitToken: number;
+  /** the current plot ring (lng/lat), used to frame the camera */
+  plot: LngLat[];
+  onPlotChange: (ring: LngLat[]) => void;
+  onEdgeClick: (edge: number) => void;
+  onDrawState: (s: string) => void;
+  buildings: FeatureCollection | null;
+  hiddenBuildingIds: string[];
+  site: SiteResult | null;
+  designA: DesignView | null;
+  designB: DesignView | null;
+  selected: DesignId | null;
+  onSelectDesign: (id: DesignId) => void;
+  governingRoad: RoadFeature | null;
+  roadLabel: string;
+  wEstimated: boolean;
+  visibility: SceneVisibility;
+  planView: boolean;
+  /** turntable: spin the camera 360° around the plot until the user grabs the map */
+  orbit: boolean;
+  onOrbitStop: () => void;
+  /** bump `token` to fly to a camera preset */
+  camera: { preset: CameraPreset; token: number };
+}
+
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const DEFAULT_FOV = 36.87; // MapLibre's default vertical field of view
+const STREET_FOV = 68;
+const STREET_EYE = 1.7; // m above the road
+
+/** Existing OSM buildings: neutral greys; height confidence by treatment (darker + solid = surer). */
+const BUILDING_LAYERS = [
+  { id: 'osm-bld-height', src: 'height', color: '#858c96', opacity: 0.97, label: 'height tag (known)' },
+  { id: 'osm-bld-levels', src: 'levels', color: '#a9afb7', opacity: 0.82, label: 'from building:levels × 3.3 m' },
+  { id: 'osm-bld-default', src: 'default', color: '#d2d5d9', opacity: 0.5, label: 'estimated by type' },
+] as const;
+
+const FRONTAGE_COLOR = '#e11d48';
+
+export function MapView(p: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const drawRef = useRef<TerraDraw | null>(null);
+  const layerRef = useRef<ThreeLayer | null>(null);
+  const readyRef = useRef(false);
+  const cb = useRef(p);
+  cb.current = p;
+
+  // ---- map + draw setup (once)
+  useEffect(() => {
+    if (!el.current) return;
+    const map = new maplibregl.Map({
+      container: el.current,
+      style: STYLE_URL,
+      center: p.center,
+      zoom: 17.2,
+      pitch: 60,
+      bearing: -20,
+      // the street-level preset uses 87°
+      maxPitch: 89,
+      maxZoom: 24,
+      canvasContextAttributes: { antialias: true },
+    });
+    mapRef.current = map;
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+
+    map.on('load', () => {
+      // hide the basemap's own building extrusions (we draw OSM buildings with our height chain)
+      for (const l of map.getStyle().layers ?? []) {
+        if (l.type === 'fill-extrusion' || (('source-layer' in l) && (l as { 'source-layer'?: string })['source-layer'] === 'building')) {
+          map.setLayoutProperty(l.id, 'visibility', 'none');
+        }
+      }
+      map.addSource('osm-buildings', { type: 'geojson', data: EMPTY, attribution: '© OpenStreetMap contributors' });
+      // fill-extrusion opacity is per layer, so one layer per height source
+      for (const b of BUILDING_LAYERS) {
+        map.addLayer({
+          id: b.id,
+          type: 'fill-extrusion',
+          source: 'osm-buildings',
+          filter: ['==', ['get', 'hsrc'], b.src],
+          paint: {
+            'fill-extrusion-color': b.color,
+            'fill-extrusion-height': ['get', 'h'],
+            'fill-extrusion-opacity': b.opacity,
+            'fill-extrusion-vertical-gradient': true,
+          },
+        });
+      }
+      map.addSource('ground', { type: 'geojson', data: EMPTY });
+      map.addSource('gov-road', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'gov-road', type: 'line', source: 'gov-road', paint: { 'line-color': FRONTAGE_COLOR, 'line-width': 5, 'line-opacity': 0.28 } });
+      map.addLayer({ id: 'ground-fill', type: 'fill', source: 'ground', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'opacity'] } });
+      map.addLayer({
+        id: 'ground-line', type: 'line', source: 'ground', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 'dash'], true]],
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'] },
+      });
+      map.addLayer({
+        id: 'ground-dash', type: 'line', source: 'ground', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'dash'], true]],
+        paint: { 'line-color': ['get', 'color'], 'line-width': ['get', 'width'], 'line-dasharray': [3, 2] },
+      });
+      // the plot: subtle fill, cased outline, and a heavier frontage edge
+      map.addSource('plot', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'plot-fill', type: 'fill', source: 'plot', filter: ['==', ['get', 'kind'], 'fill'], paint: { 'fill-color': '#ffcf56', 'fill-opacity': 0.2 } });
+      map.addLayer({ id: 'plot-casing', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'edge'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.95 } });
+      map.addLayer({ id: 'plot-line', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'edge'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#15181c', 'line-width': 3 } });
+      map.addLayer({ id: 'frontage-casing', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'frontage'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 12 } });
+      map.addLayer({ id: 'frontage-line', type: 'line', source: 'plot', filter: ['==', ['get', 'kind'], 'frontage'], layout: { 'line-cap': 'round' }, paint: { 'line-color': FRONTAGE_COLOR, 'line-width': 7 } });
+      map.addSource('plot-edges', { type: 'geojson', data: EMPTY });
+      map.addLayer({ id: 'plot-edges-hit', type: 'line', source: 'plot-edges', paint: { 'line-color': '#000', 'line-width': 16, 'line-opacity': 0.01 } });
+      map.on('click', 'plot-edges-hit', (e) => {
+        if (!e.originalEvent.altKey) return; // alt/option-click an edge to make it the frontage
+        const f = e.features?.[0];
+        if (f) cb.current.onEdgeClick(Number(f.properties?.edge));
+      });
+
+      const layer = new ThreeLayer(p.frame);
+      layerRef.current = layer;
+      map.addLayer(layer);
+
+      // click a design (3D ray hit, else its ground footprint) to select it
+      map.on('click', (e) => {
+        if (e.originalEvent.altKey || drawRef.current?.getMode() === 'polygon') return;
+        const id = layer.pick(e.point.x, e.point.y) ?? footprintHit(e.lngLat);
+        if (id) cb.current.onSelectDesign(id);
+      });
+      let hover = false;
+      map.on('mousemove', (e) => {
+        if (drawRef.current?.getMode() === 'polygon') return;
+        const h = !!layer.pick(e.point.x, e.point.y);
+        if (h !== hover) {
+          hover = h;
+          map.getCanvas().style.cursor = h ? 'pointer' : '';
+        }
+      });
+
+      const draw = new TerraDraw({
+        adapter: new TerraDrawMapLibreGLAdapter({ map }),
+        modes: [
+          new TerraDrawPolygonMode({
+            validation: (f) => ValidateNotSelfIntersecting(f),
+            styles: { fillColor: '#ffbe0b', fillOpacity: 0.15, outlineColor: '#111111', outlineWidth: 2 },
+          }),
+          new TerraDrawSelectMode({
+            flags: {
+              polygon: {
+                feature: {
+                  draggable: false,
+                  validation: (f) => ValidateNotSelfIntersecting(f),
+                  coordinates: { midpoints: true, draggable: true, deletable: true },
+                },
+              },
+            },
+            styles: {
+              selectedPolygonColor: '#ffbe0b', selectedPolygonFillOpacity: 0.05, selectedPolygonOutlineColor: '#111111', selectedPolygonOutlineWidth: 1,
+              selectionPointColor: '#111111', selectionPointWidth: 5, midPointColor: '#888888', midPointWidth: 3,
+            },
+          }),
+        ],
+      });
+      draw.start();
+      drawRef.current = draw;
+
+      let raf = 0;
+      const emit = () => {
+        raf = 0;
+        const f = draw.getSnapshot().find((x) => x.geometry.type === 'Polygon');
+        if (!f) return;
+        const ring = openRing((f.geometry.coordinates as number[][][])[0]) as LngLat[];
+        if (ring.length >= 3) cb.current.onPlotChange(ring);
+      };
+      draw.on('change', () => {
+        // ignore the half-drawn polygon while in polygon mode; 'finish' emits the closed one
+        if (draw.getMode() !== 'select') return;
+        if (!raf) raf = requestAnimationFrame(emit);
+      });
+      draw.on('finish', (id, ctx) => {
+        if (ctx.mode === 'polygon') {
+          const others = draw.getSnapshot().filter((x) => x.id !== id).map((x) => x.id!);
+          if (others.length) draw.removeFeatures(others);
+          draw.setMode('select');
+          draw.selectFeature(id);
+          cb.current.onDrawState('edit');
+          emit();
+          const f = draw.getSnapshot().find((x) => x.id === id);
+          if (f && f.geometry.type === 'Polygon') fitPlot(openRing((f.geometry.coordinates as number[][][])[0]) as LngLat[]);
+        }
+      });
+      readyRef.current = true;
+      placePlot(draw, cb.current.initialPlot, 0);
+      syncAll();
+      // a preset requested before the map was ready (e.g. ?cam=street)
+      if (cb.current.camera.token > 0) setTimeout(() => applyPreset(cb.current.camera.preset, 0), 50);
+    });
+
+    return () => {
+      readyRef.current = false;
+      drawRef.current?.stop();
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Ground hit-test fallback: the click point inside a visible design's footprint. */
+  function footprintHit(ll: maplibregl.LngLat): DesignId | null {
+    const { frame, designA, designB, visibility, site } = cb.current;
+    const q = frame.toLocal([ll.lng, ll.lat]);
+    for (const [id, view, vis] of [['A', designA, visibility.designA], ['B', designB, visibility.designB]] as const) {
+      if (!view || !vis) continue;
+      const polys = view.d.floors.length ? view.d.floors.flatMap((f) => f.polys) : site?.high.designBase ?? [];
+      if (polys.some((r) => pointInRing(q, r))) return id;
+    }
+    return null;
+  }
+
+  function setFov(fov: number) {
+    const map = mapRef.current;
+    if (map && Math.abs(map.getVerticalFieldOfView() - fov) > 0.01) map.setVerticalFieldOfView(fov);
+  }
+
+  /** Camera padding scaled to the map size: fixed pixel padding wider than a phone-sized map makes
+   *  MapLibre refuse to fit at all (cameraForBounds → undefined). Tuned at a ~1100 × 1000 map. */
+  function pad(n: number): number {
+    const c = mapRef.current?.getContainer();
+    const s = c ? Math.min(1, c.clientWidth / 1100, c.clientHeight / 1000) : 1;
+    return Math.round(n * s);
+  }
+
+  /** Frame the camera on a plot, keeping the current pitch and bearing. */
+  function fitPlot(ring: LngLat[], duration = 800) {
+    const map = mapRef.current;
+    if (!map || ring.length < 3) return;
+    setFov(DEFAULT_FOV);
+    const pitch = Math.min(map.getPitch(), 75);
+    map.fitBounds(boundsOf(ring), {
+      padding: { top: pad(140), bottom: pad(140), left: pad(140), right: pad(140) },
+      maxZoom: 18.2,
+      pitch,
+      bearing: map.getBearing(),
+      duration,
+    });
+  }
+
+  /** Highest visible proposed massing (falls back to the 23 m LOW cap). */
+  function visibleTop(): number {
+    const { designA, designB, visibility, site } = cb.current;
+    return Math.max(
+      visibility.designA && designA?.d.floors.length ? designA.d.topHeight : 0,
+      visibility.designB && designB?.d.floors.length ? designB.d.topHeight : 0,
+      site?.low.topHeight ?? 23,
+    );
+  }
+
+  /** Camera presets. All of them leave the orbit and plan-view toggles usable afterwards. */
+  function applyPreset(kind: CameraPreset, duration = 1000) {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const { site, plot, frame } = cb.current;
+    map.stop();
+    if (kind === 'fit' || !site) { fitPlot(plot, duration); return; }
+    const s = site.sky;
+    const facing = bearingOf(s.u); // looking from the road into the plot
+    if (kind === 'top') {
+      setFov(DEFAULT_FOV);
+      map.fitBounds(boundsOf(plot), { pitch: 0, bearing: facing, padding: pad(170), maxZoom: 19.6, duration });
+    } else if (kind === 'iso') {
+      setFov(DEFAULT_FOV);
+      // pull back for tall massing so the top stays in frame
+      const H = visibleTop();
+      const [[x0, y0], [x1, y1]] = boundsOf(plot);
+      const diag = Math.max(10, Math.hypot((x1 - x0) * 111320 * Math.cos((y0 * Math.PI) / 180), (y1 - y0) * 110540));
+      const cam = map.cameraForBounds(boundsOf(plot), { pitch: 58, bearing: facing - 35, padding: { top: pad(300), bottom: pad(120), left: pad(200), right: pad(200) }, maxZoom: 19.2 });
+      if (cam) map.easeTo({ ...cam, zoom: (cam.zoom ?? 18) - Math.log2((diag + 0.9 * H) / (diag + 0.9 * 23)) * (H > 23 ? 1 : 0), pitch: 58, bearing: facing - 35, duration });
+    } else {
+      // street level: stand on the governing road near its far edge, a little ahead of the plot, and
+      // look at the frontage from eye height. Pitch stays below 90° (the view ray must meet the ground,
+      // or MapLibre re-clamps the centre and moves the camera); the wide street FOV shows the facade.
+      const at = (t: number, d: number): Vec2 => [s.a[0] + s.t[0] * t + s.u[0] * d, s.a[1] + s.t[1] * t + s.u[1] * d];
+      const L = site.frontageLength;
+      const eye = at(-(0.6 * L + 6), -Math.max(0.6, s.W - 0.8));
+      const target = at(0.55 * L, site.b1 + 6);
+      const dx = target[0] - eye[0], dy = target[1] - eye[1];
+      const bearing = (Math.atan2(dx, dy) * 180) / Math.PI;
+      const pitch = 88;
+      setFov(STREET_FOV);
+      const opts = map.calculateCameraOptionsFromCameraLngLatAltRotation(frame.toLngLat(eye), STREET_EYE, bearing, pitch);
+      map.easeTo({ ...opts, duration });
+    }
+  }
+
+  function placePlot(draw: TerraDraw, ring: LngLat[], duration = 800) {
+    draw.clear();
+    draw.setMode('select');
+    const id = crypto.randomUUID();
+    const res = draw.addFeatures([{ id, type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } }]);
+    if (res[0]?.valid) draw.selectFeature(id);
+    cb.current.onPlotChange(ring);
+    fitPlot(ring, duration);
+  }
+
+  // ---- "Zoom to plot"
+  useEffect(() => {
+    if (readyRef.current && p.fitToken > 0) fitPlot(cb.current.plot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.fitToken]);
+
+  // ---- reset / draw-new requests
+  useEffect(() => {
+    if (readyRef.current && drawRef.current && p.load.token > 0) {
+      placePlot(drawRef.current, p.load.ring);
+      cb.current.onDrawState('edit');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.load.token]);
+  useEffect(() => {
+    const d = drawRef.current;
+    if (readyRef.current && d && p.drawToken > 0) {
+      d.clear();
+      d.setMode('polygon');
+      cb.current.onDrawState('drawing');
+    }
+  }, [p.drawToken]);
+
+  // ---- data sync
+  function syncAll() {
+    syncBuildings();
+    syncHidden();
+    syncGround();
+    syncRoad();
+    layerRef.current?.setSite(cb.current.site, siteInfo());
+    layerRef.current?.setDesigns(cb.current.designA, cb.current.designB);
+    layerRef.current?.setSelected(cb.current.selected);
+    layerRef.current?.setVisibility(cb.current.visibility);
+  }
+  function siteInfo() {
+    return { roadLabel: cb.current.roadLabel, wEstimated: cb.current.wEstimated };
+  }
+  function syncBuildings() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    (map.getSource('osm-buildings') as maplibregl.GeoJSONSource)?.setData(cb.current.buildings ?? EMPTY);
+  }
+  function syncHidden() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    const ids = cb.current.hiddenBuildingIds;
+    for (const b of BUILDING_LAYERS) {
+      const bySrc: maplibregl.FilterSpecification = ['==', ['get', 'hsrc'], b.src];
+      map.setFilter(b.id, ids.length ? ['all', bySrc, ['!', ['in', ['get', 'id'], ['literal', ids]]]] : bySrc);
+    }
+  }
+  function syncRoad() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    const r = cb.current.governingRoad;
+    (map.getSource('gov-road') as maplibregl.GeoJSONSource)?.setData(r ? { type: 'FeatureCollection', features: [r as unknown as Feature] } : EMPTY);
+  }
+  function syncGround() {
+    const map = mapRef.current;
+    if (!readyRef.current || !map) return;
+    const { site, frame, visibility } = cb.current;
+    (map.getSource('ground') as maplibregl.GeoJSONSource)?.setData(site ? groundFeatures(site, frame, visibility) : EMPTY);
+    (map.getSource('plot') as maplibregl.GeoJSONSource)?.setData(site ? plotFeatures(site, frame) : EMPTY);
+    const edges: Feature[] = site
+      ? site.ring.map((a, i) => ({ type: 'Feature', properties: { edge: i }, geometry: { type: 'LineString', coordinates: [frame.toLngLat(a), frame.toLngLat(site.ring[(i + 1) % site.ring.length])] } }))
+      : [];
+    (map.getSource('plot-edges') as maplibregl.GeoJSONSource)?.setData({ type: 'FeatureCollection', features: edges });
+  }
+
+  useEffect(syncBuildings, [p.buildings]);
+  useEffect(syncHidden, [p.hiddenBuildingIds]);
+  useEffect(syncRoad, [p.governingRoad]);
+  useEffect(() => {
+    syncGround();
+    // designs depend on the site, so the designs effect below rebuilds them in the same commit
+    layerRef.current?.setSite(p.site, siteInfo());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.site, p.roadLabel, p.wEstimated]);
+  useEffect(() => {
+    layerRef.current?.setDesigns(p.designA, p.designB);
+  }, [p.designA, p.designB]);
+  useEffect(() => {
+    layerRef.current?.setSelected(p.selected);
+  }, [p.selected]);
+  useEffect(() => {
+    syncGround();
+    layerRef.current?.setVisibility(p.visibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.visibility]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setFov(DEFAULT_FOV);
+    // coming back from a street-level view: also step back out to a site-scale zoom
+    map.easeTo({ pitch: p.planView ? 0 : 60, ...(map.getZoom() > 19.5 ? { zoom: 18.2, center: centreOf(cb.current.plot) } : {}), duration: 600 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.planView]);
+
+  // ---- camera presets (declared after the plan-view effect so a preset wins when both change)
+  useEffect(() => {
+    if (p.camera.token > 0) applyPreset(p.camera.preset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.camera.token]);
+
+  // ---- 360° orbit around the plot centroid
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !p.orbit) return;
+    const centre = centreOf(cb.current.plot);
+    setFov(DEFAULT_FOV);
+    if (map.getPitch() < 45 || map.getPitch() > 80) map.setPitch(60);
+    map.jumpTo({ center: centre, ...(map.getZoom() > 19.5 ? { zoom: 18.2 } : {}) });
+
+    const DEG_PER_SEC = 360 / 30; // one full turn every 30 s
+    let raf = 0;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000); // clamp after a hidden tab
+      last = now;
+      map.setBearing((map.getBearing() + DEG_PER_SEC * dt) % 360);
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+
+    // any direct manipulation hands control back to the user
+    const stop = () => cb.current.onOrbitStop();
+    const events = ['mousedown', 'touchstart', 'wheel', 'dragstart'] as const;
+    for (const ev of events) map.on(ev, stop);
+    return () => {
+      cancelAnimationFrame(raf);
+      for (const ev of events) map.off(ev, stop);
+    };
+  }, [p.orbit]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { height: 0, levels: 0, default: 0 };
+    for (const f of p.buildings?.features ?? []) c[String(f.properties?.hsrc)] = (c[String(f.properties?.hsrc)] ?? 0) + 1;
+    return c;
+  }, [p.buildings]);
+
+  return (
+    <div className="map-wrap">
+      <div ref={el} className="map" />
+      <MapLegend counts={counts} />
+    </div>
+  );
+}
+
+function MapLegend({ counts }: { counts: Record<string, number> }) {
+  const sw = (bg: string, opacity = 1, border?: string) => <i style={{ background: bg, opacity, borderColor: border ?? 'rgba(0,0,0,.15)' }} />;
+  return (
+    <div className="map-legend">
+      <div className="lg-h">Existing (OSM) · height confidence</div>
+      {BUILDING_LAYERS.map((b) => (
+        <div key={b.id}>{sw(b.color, b.opacity)}{b.label} <span className="n">{counts[b.src] ?? 0}</span></div>
+      ))}
+      <div className="lg-h">Proposed</div>
+      <div><i className="split"><b style={{ background: PALETTE_A.spandrel }} /><b style={{ background: PALETTE_A.glass }} /><b style={{ background: PALETTE_A.slab }} /></i>A low-rise block</div>
+      <div><i className="split"><b style={{ background: PALETTE_B.podium }} /><b style={{ background: PALETTE_B.glass }} /><b style={{ background: PALETTE_B.slab }} /></i>B podium + tower</div>
+      <div><i className="hatch" />fails a check: not permitted</div>
+      <div className="lg-h">Site</div>
+      <div><i style={{ background: '#ffcf56', borderColor: '#15181c' }} />plot · <span style={{ color: FRONTAGE_COLOR, fontWeight: 700 }}>━</span> frontage</div>
+      <div>{sw(SCENE_COLORS.low, 0.45, SCENE_COLORS.lowEdge)}LOW envelope{sw(SCENE_COLORS.high, 0.4, SCENE_COLORS.highEdge)}HIGH</div>
+      <div>{sw(SCENE_COLORS.sky, 0.3, SCENE_COLORS.skyEdge)}sky plane 2:1</div>
+    </div>
+  );
+}
+
+function boundsOf(ring: LngLat[]): [[number, number], [number, number]] {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return [[x0, y0], [x1, y1]];
+}
+
+function centreOf(ring: LngLat[]): [number, number] {
+  let cx = 0, cy = 0;
+  for (const [x, y] of ring) { cx += x; cy += y; }
+  return [cx / ring.length, cy / ring.length];
+}
+
+/** MapLibre bearing (degrees clockwise from north) of a local direction (x east, y north). */
+function bearingOf(v: Vec2): number {
+  return (Math.atan2(v[0], v[1]) * 180) / Math.PI;
+}
+
+function plotFeatures(site: SiteResult, frame: LocalFrame): FeatureCollection {
+  const ll = (v: Vec2) => frame.toLngLat(v);
+  const n = site.ring.length;
+  const F: Feature[] = [
+    { type: 'Feature', properties: { kind: 'fill' }, geometry: { type: 'Polygon', coordinates: [[...site.ring, site.ring[0]].map(ll)] } },
+  ];
+  for (let i = 0; i < n; i++) {
+    if (i === site.frontEdge) continue;
+    F.push({ type: 'Feature', properties: { kind: 'edge' }, geometry: { type: 'LineString', coordinates: [ll(site.ring[i]), ll(site.ring[(i + 1) % n])] } });
+  }
+  F.push({ type: 'Feature', properties: { kind: 'frontage' }, geometry: { type: 'LineString', coordinates: [ll(site.ring[site.frontEdge]), ll(site.ring[(site.frontEdge + 1) % n])] } });
+  return { type: 'FeatureCollection', features: F };
+}
+
+function groundFeatures(site: SiteResult, frame: LocalFrame, vis: SceneVisibility): FeatureCollection {
+  const F: Feature[] = [];
+  const ll = (v: Vec2) => frame.toLngLat(v);
+  const line = (pts: Vec2[], color: string, width: number, dash = false, kind = '') =>
+    F.push({ type: 'Feature', properties: { color, width, dash, kind }, geometry: { type: 'LineString', coordinates: pts.map(ll) } });
+  const poly = (rings: Vec2[][], color: string, opacity: number) =>
+    F.push({ type: 'Feature', properties: { color, opacity }, geometry: { type: 'Polygon', coordinates: rings.map((r) => [...r, r[0]].map(ll)) } });
+
+  const s = site.sky;
+  const a = site.ring[site.frontEdge], b = site.ring[(site.frontEdge + 1) % site.ring.length];
+  // road reserve strip: frontage → far road boundary (neutral: it is the road, not a rule)
+  poly([[a, b, s.farEdge[1], s.farEdge[0]]], '#7d8a9c', 0.16);
+  // far road boundary, extended a little
+  const ext = 15;
+  const f0: Vec2 = [s.farEdge[0][0] - s.t[0] * ext, s.farEdge[0][1] - s.t[1] * ext];
+  const f1: Vec2 = [s.farEdge[1][0] + s.t[0] * ext, s.farEdge[1][1] + s.t[1] * ext];
+  line([f0, f1], RULE_COLORS.far, 2.5, true, 'far');
+
+  const segs = (list: { a: Vec2; b: Vec2; rule: string }[]) => {
+    for (const sg of list) line([sg.a, sg.b], RULE_COLORS[sg.rule] ?? '#666', 2);
+  };
+  if (vis.low) segs(site.low.outline);
+  if (vis.high) {
+    segs(site.high.outline);
+    if (site.high.corridor?.length) poly(site.high.corridor, RULE_COLORS.H2, 0.22);
+  }
+  return { type: 'FeatureCollection', features: F };
+}

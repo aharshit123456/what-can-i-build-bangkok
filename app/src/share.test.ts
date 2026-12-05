@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { decodeShare, encodeShare } from './share';
+import { DEFAULT_OPTIONS } from './engine/types';
+import { DEFAULT_DESIGN_PARAMS } from './engine/designs';
+import { DEFAULT_PLOT } from './defaultPlot';
+
+describe('share link', () => {
+  it('round-trips plot, frontage, W, assumptions, design parameters and selection', () => {
+    const state = { plot: DEFAULT_PLOT, edge: 2, w: 12.5, options: { ...DEFAULT_OPTIONS, farBonus: 0.2, plantedBase: 'required' as const }, dp: { ...DEFAULT_DESIGN_PARAMS, towerPlate: 600 }, sel: 'B' as const, view: 'HIGH' as const };
+    const q = encodeShare(state);
+    expect(q).toContain('plot=100.');
+    expect(q).not.toMatch(/%2C|%3B/);
+    const d = decodeShare(q);
+    expect(d.plotError).toBeNull();
+    expect(d.plot!.flat().every((v, i) => Math.abs(v - DEFAULT_PLOT.flat()[i]) < 1e-7)).toBe(true);
+    expect(d.edge).toBe(2);
+    expect(d.w).toBe(12.5);
+    expect(d.options).toEqual(state.options);
+    expect(d.dp).toEqual(state.dp);
+    expect(d.sel).toBe('B');
+    expect(d.view).toBe('HIGH');
+  });
+  it('defaults are not written; junk is ignored', () => {
+    const q = encodeShare({ plot: DEFAULT_PLOT, edge: null, w: null, options: DEFAULT_OPTIONS, dp: DEFAULT_DESIGN_PARAMS, sel: null, view: 'both' });
+    expect(q).toMatch(/^\?plot=[^&]+$/);
+    const d = decodeShare('?plot=1,2;3&edge=99&w=-4&opt=nope,fb20&dp=1,2&sel=Q&view=sideways');
+    expect(d.plot).toBeNull();
+    expect(d.plotError).toMatch(/ignored/);
+    expect(d.edge).toBeNull();
+    expect(d.w).toBeNull();
+    expect(d.options).toEqual({ ...DEFAULT_OPTIONS, farBonus: 0.2 });
+    expect(d.dp).toEqual(DEFAULT_DESIGN_PARAMS);
+    expect(d.sel).toBeNull();
+    expect(d.view).toBe('both');
+  });
+});

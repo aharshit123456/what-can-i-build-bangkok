@@ -1,0 +1,444 @@
+import type { ReactNode } from 'react';
+import type { SiteResult, EngineOptions, RegimeResult } from '../engine/types';
+import type { DesignParams, CheckRow, OpenSpaceBreakdown } from '../engine/designs';
+import { SCENE_COLORS, type DesignView } from '../map/ThreeLayer';
+import type { CameraPreset, DesignId } from '../map/MapView';
+import { PLANT_BOX_HEIGHT } from '../map/massing';
+import { Y10 } from '../rules/y10';
+import { fmt } from '../engine/limits';
+import { RULES, RULE_COLORS, PROFILE, type RuleDef } from '../rules/y10';
+import { USES, USE_ORDER, type BuildingUse } from '../rules/uses';
+import type { FrontageCandidate, WidthEstimate, ZoneCheck } from '../data/site';
+import { roadName } from '../data/site';
+import type { ViewMode } from '../App';
+
+interface Props {
+  site: SiteResult | null;
+  zone: ZoneCheck | null;
+  plotError: string | null;
+  loadError: string | null;
+  candidates: FrontageCandidate[];
+  frontEdge: number;
+  edgeIsAuto: boolean;
+  onEdge: (e: number) => void;
+  onEdgeAuto: () => void;
+  estimate: WidthEstimate | null;
+  roadName: string | null;
+  roadClass: string | null;
+  roadDist: number | null;
+  W: number;
+  wIsUser: boolean;
+  onW: (w: number) => void;
+  onWReset: () => void;
+  options: EngineOptions;
+  onOptions: (o: EngineOptions) => void;
+  view: ViewMode;
+  onView: (v: ViewMode) => void;
+  showSky: boolean;
+  onShowSky: (b: boolean) => void;
+  showDesigns: boolean;
+  onShowDesigns: (b: boolean) => void;
+  showLabels: boolean;
+  onShowLabels: (b: boolean) => void;
+  onPreset: (p: CameraPreset) => void;
+  cameraPreset: CameraPreset | null;
+  selected: DesignId | null;
+  onSelect: (id: DesignId | null) => void;
+  planView: boolean;
+  orbit: boolean;
+  onOrbit: (v: boolean) => void;
+  onPlanView: (b: boolean) => void;
+  drawState: string;
+  onDraw: () => void;
+  onFit: () => void;
+  outsideData: boolean;
+  onReset: () => void;
+  computed: Record<string, string>;
+  designA: DesignView | null;
+  designB: DesignView | null;
+  dp: DesignParams;
+  onDp: (d: DesignParams) => void;
+  importSlot?: ReactNode;
+  exportSlot?: ReactNode;
+}
+
+const m2 = (x: number) => `${fmt(x)} m²`;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function wTier(W: number): { text: string; cls: string } {
+  if (W < 10) return { text: 'W < 10 m: B1 = 6 m from centreline · HIGH-rise not allowed (H1)', cls: 'bad' };
+  if (W < 18) return { text: '10 ≤ W < 18 m: B1 = W/10 · HIGH allowed up to 30,000 m² (H1)', cls: 'ok' };
+  if (W <= 20) return { text: '18 ≤ W ≤ 20 m: B1 = W/10 · HIGH allowed, any GFA', cls: 'good' };
+  return { text: 'W > 20 m: B1 = 2 m · HIGH allowed, any GFA', cls: 'good' };
+}
+
+export function Panel(p: Props) {
+  const s = p.site;
+  const o = p.options;
+  const set = (patch: Partial<EngineOptions>) => p.onOptions({ ...o, ...patch });
+  const tier = wTier(p.W);
+  const isY10 = p.zone?.zone === PROFILE.zone;
+
+  return (
+    <aside className="panel">
+      <header>
+        <h1>What can I build here?</h1>
+        <div className="sub">Zone {PROFILE.zone} · {PROFILE.planName} · v0.1 learning tool</div>
+        <div className="row small usepick">
+          <label>Building type{' '}
+            <select value={o.use} onChange={(e) => { const use = e.target.value as BuildingUse; set({ use }); const u = USES[use].unit; if (u) p.onDp({ ...p.dp, unitSize: u.defaultSize }); }}>
+              {USE_ORDER.map((u) => <option key={u} value={u}>{USES[u].label} ({USES[u].thai})</option>)}
+            </select>
+          </label>
+          {o.use !== 'condo' && o.use !== 'apartment' && (
+            <label className="chk" title="Plan ข้อ 37: measured from the BTS/MRT platform edge. The app has no station data yet, so you confirm it.">
+              <input type="checkbox" checked={o.nearStation} onChange={(e) => set({ nearStation: e.target.checked })} /> within 500 m of a station platform
+            </label>
+          )}
+        </div>
+        <div className="hint">{USES[o.use].summary}</div>
+      </header>
+      {p.loadError && <div className="warn">Data failed to load: {p.loadError}</div>}
+      <DesignStrip a={p.designA} b={p.designB} selected={p.selected} onSelect={p.onSelect} />
+      {p.exportSlot}
+
+      <Section title="1 · Plot">
+        <div className="row">
+          <button onClick={p.onDraw}>Draw new plot</button>
+          <button onClick={p.onReset}>Reset to default plot</button>
+          <button onClick={p.onFit}>Zoom to plot</button>
+          <label className="chk"><input type="checkbox" checked={p.planView} onChange={(e) => p.onPlanView(e.target.checked)} /> plan view</label>
+          <button onClick={() => p.onOrbit(!p.orbit)}>{p.orbit ? '■ Stop orbit' : '⟳ Orbit 360°'}</button>
+        </div>
+        <div className="hint">
+          {p.drawState === 'drawing' ? 'Click to add vertices, click the first vertex to close.' : 'Drag vertices to edit; drag a grey midpoint to add one; right-click a vertex to delete. Option/Alt-click an edge to make it the frontage. Rotate by hand: right-drag or Ctrl-drag; "Orbit 360°" spins around the plot and stops when you touch the map.'}
+        </div>
+        {p.importSlot}
+        {p.plotError && <div className="warn">{p.plotError}</div>}
+        {p.outsideData && (
+          <div className="warn">
+            This plot is outside the area with pre-loaded OSM buildings and roads (Thong Lo to Ekkamai). Nearby buildings, the
+            frontage road and its width will be missing or wrong. Re-run <code>scripts/fetch-osm.mjs</code> with a wider bbox to cover it.
+          </div>
+        )}
+        {s && (
+          <div className="kv">
+            <span>Area</span><b>{m2(s.plotArea)}</b>
+            <span>Perimeter</span><b>{s.perimeter.toFixed(1)} m · {s.ring.length} vertices</b>
+            <span>Engine</span><b>{s.ms.toFixed(1)} ms per rebuild</b>
+          </div>
+        )}
+      </Section>
+
+      <Section title="2 · Zone (2013 plan)">
+        {!p.zone ? <div className="hint">loading zoning…</div> : (
+          <>
+            <div className={`zone ${isY10 ? 'good' : 'bad'}`}>{p.zone.zone ?? 'outside the zoning data'} {p.zone.category ? `(${p.zone.category})` : ''}</div>
+            {!isY10 && <div className="warn">Rules only encoded for ย.10. The numbers below still use ย.10 rules.</div>}
+            {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). Using the zone at the centroid (P6).</div>}
+            <div className="hint">Point-in-polygon of the plot centroid. Zoning polygons: Kanesuan/KNS.MAP (unofficial, S2).</div>
+          </>
+        )}
+      </Section>
+
+      <Section title="3 · Governing road & frontage (B1, B2)">
+        <label className="field">Frontage edge / governing road
+          <select value={p.frontEdge} onChange={(e) => p.onEdge(Number(e.target.value))}>
+            {s?.ring.map((a, i) => {
+              const b = s.ring[(i + 1) % s.ring.length];
+              const c = p.candidates.find((x) => x.edge === i);
+              return <option key={i} value={i}>Edge {i + 1} · {Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(1)} m{c ? ` · ${roadName(c.road.props)} (${c.distance.toFixed(0)} m)` : ''}</option>;
+            })}
+          </select>
+        </label>
+        <div className="row small">
+          {p.edgeIsAuto ? <span className="tag">auto: nearest & most parallel road</span> : <button className="link" onClick={p.onEdgeAuto}>back to auto-select</button>}
+        </div>
+        <div className="kv">
+          <span>Governing road</span><b>{p.roadName ?? 'none found within 80 m'}{p.roadClass ? ` · ${p.roadClass}` : ''}</b>
+          <span>Width source</span><b>{p.wIsUser ? 'user value' : p.estimate ? `estimated — ${p.estimate.detail}` : 'no road: default 6 m (estimated)'}</b>
+        </div>
+        <label className="field">Road right-of-way W = <b>{p.W.toFixed(1)} m</b> {p.wIsUser ? <span className="tag user">user</span> : <span className="tag est">estimated</span>}
+          <input type="range" min={4} max={40} step={0.5} value={p.W} list="w-ticks" onChange={(e) => p.onW(Number(e.target.value))} />
+          <datalist id="w-ticks"><option value="10" /><option value="18" /><option value="20" /></datalist>
+          <div className="ticks"><span style={{ left: `${((10 - 4) / 36) * 100}%` }}>10</span><span style={{ left: `${((18 - 4) / 36) * 100}%` }}>18</span><span style={{ left: `${((20 - 4) / 36) * 100}%` }}>20</span></div>
+        </label>
+        <div className={`tier ${tier.cls}`}>{tier.text}</div>
+        {p.wIsUser && <button className="link" onClick={p.onWReset}>use the OSM estimate</button>}
+        <div className="hint">One governing road for the whole building (B2, bylaw ข้อ 49). Corner / parallel-road relief (MR 55 ข้อ 45–46) is not applied in v1.</div>
+      </Section>
+
+      <Section title="4 · View">
+        <div className="row">
+          {(['LOW', 'HIGH', 'both'] as ViewMode[]).map((v) => (
+            <label key={v} className="chk"><input type="radio" name="view" checked={p.view === v} onChange={() => p.onView(v)} /> {v === 'both' ? 'both' : `${v} envelope`}</label>
+          ))}
+        </div>
+        <div className="row">
+          <label className="chk"><input type="checkbox" checked={p.showSky} onChange={(e) => p.onShowSky(e.target.checked)} /> sky plane</label>
+          <label className="chk"><input type="checkbox" checked={p.showDesigns} onChange={(e) => p.onShowDesigns(e.target.checked)} /> designs A / B</label>
+          <label className="chk"><input type="checkbox" checked={p.showLabels} onChange={(e) => p.onShowLabels(e.target.checked)} /> 3D labels</label>
+        </div>
+        <div className="row presets">
+          <span className="hint">Camera</span>
+          {([['top', 'Top-down'], ['iso', 'Isometric'], ['street', 'Street level'], ['fit', 'Fit plot']] as [CameraPreset, string][]).map(([k, t]) => (
+            <button key={k} className={p.cameraPreset === k ? 'on' : ''} onClick={() => p.onPreset(k)}>{t}</button>
+          ))}
+        </div>
+        <div className="hint">Street level stands on the far side of the governing road at eye height, looking at the frontage. Click a design on the map (or its card) to select it.</div>
+        <Legend />
+      </Section>
+
+      <Section title="5 · Assumptions (open questions)">
+        <label className="chk"><input type="checkbox" checked={o.openSpaceBase === 'plot'} onChange={(e) => set({ openSpaceBase: e.target.checked ? 'plot' : 'largestFloor' })} /> R1: 30% open space is of the <b>plot</b> (off = of the largest floor)</label>
+        <label className="chk"><input type="checkbox" checked={o.parkingCountsTowardFAR} onChange={(e) => set({ parkingCountsTowardFAR: e.target.checked })} /> R2: parking floor area counts toward FAR</label>
+        <label className="chk"><input type="checkbox" checked={o.farBonus > 0} onChange={(e) => set({ farBonus: e.target.checked ? 0.2 : 0 })} /> Z2: FAR bonus +20% (8 → 9.6)</label>
+        <label className="field">B6 condo spaces (N_condo)
+          <select value={o.condoUnitInterpretation} onChange={(e) => set({ condoUnitInterpretation: e.target.value as EngineOptions['condoUnitInterpretation'] })}>
+            <option value="units_ge_60">1 per unit ≥ 60 m² (default)</option>
+            <option value="all_units">1 per unit, all sizes (literal ข้อ 84(3))</option>
+          </select>
+        </label>
+        <label className="field">B6 area basis for 1 per 120 m²
+          <select value={o.areaBasis} onChange={(e) => set({ areaBasis: e.target.value as EngineOptions['areaBasis'] })}>
+            <option value="total_gfa">total floor area incl. parking (default, circular: N = A/(120 − 30))</option>
+            <option value="gfa_excluding_parking">GFA excluding parking</option>
+          </select>
+        </label>
+        <label className="field">Z4 planted-area base (R18)
+          <select value={o.plantedBase} onChange={(e) => set({ plantedBase: e.target.value as EngineOptions['plantedBase'] })}>
+            <option value="provided">50% of the open space provided (default)</option>
+            <option value="required">50% of the required open space</option>
+          </select>
+        </label>
+        <div className="hint">30 m² of floor per car is a planning estimate, not a legal test. LOW neighbour offsets are a uniform 3 m (L1, R19).</div>
+      </Section>
+
+      {s && (
+        <Section title="6 · The two regimes">
+          <div className="regimes">
+            <RegimeCard r={s.low} title="LOW (slab < 23 m, < 10,000 m²)" />
+            <RegimeCard r={s.high} title="HIGH (high-rise or ≥ 10,000 m²)" />
+          </div>
+        </Section>
+      )}
+
+      <Section title="7 · Rules for this plot">
+        <RulesTable computed={p.computed} />
+      </Section>
+
+      <Section title="8 · Concept designs (milestone 2)">
+        <div className="hint">Parametric massings placed inside each envelope (spec §5); they regenerate live as you move a slider. Click a card or a building on the map to select it.</div>
+        {p.designB && !p.designB.v.generated && <div className="verdict-banner fail">{p.designB.v.headline}</div>}
+        <Slider label="A floor-to-floor" unit="m" min={2.7} max={3.5} step={0.05} v={p.dp.ftfLow} on={(v) => p.onDp({ ...p.dp, ftfLow: v })} />
+        <Slider label="B podium floors (parking)" unit="" min={0} max={6} step={1} v={p.dp.podiumFloors} on={(v) => p.onDp({ ...p.dp, podiumFloors: v })} />
+        <Slider label="B tower floor-to-floor" unit="m" min={2.8} max={3.6} step={0.05} v={p.dp.ftfTower} on={(v) => p.onDp({ ...p.dp, ftfTower: v })} />
+        <Slider label="B tower plate" unit="m²" min={300} max={1500} step={25} v={p.dp.towerPlate} on={(v) => p.onDp({ ...p.dp, towerPlate: v })} />
+        {USES[o.use].unit && <Slider label={USES[o.use].unit!.sizeLabel} unit="m²" min={25} max={120} step={5} v={p.dp.unitSize} on={(v) => p.onDp({ ...p.dp, unitSize: v })} />}
+        {p.designA && <DesignCard view={p.designA} selected={p.selected === 'A'} onSelect={() => p.onSelect(p.selected === 'A' ? null : 'A')} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />}
+        {p.designB && <DesignCard view={p.designB} selected={p.selected === 'B'} onSelect={() => p.onSelect(p.selected === 'B' ? null : 'B')} plotArea={s?.plotArea ?? 0} unitSize={p.dp.unitSize} plantedBase={p.options.plantedBase} onPlantedBase={(v) => p.onOptions({ ...p.options, plantedBase: v })} />}
+      </Section>
+
+      <footer>
+        Map © OpenFreeMap, © OpenMapTiles, buildings & roads © OpenStreetMap contributors (pre-baked). Existing buildings: dark solid = OSM height tag, mid = levels × 3.3 m, light translucent = default by type (estimated). Not legal advice; see research/00-rules-spec.md.
+      </footer>
+    </aside>
+  );
+}
+
+function Slider({ label, unit, min, max, step, v, on }: { label: string; unit: string; min: number; max: number; step: number; v: number; on: (v: number) => void }) {
+  return (
+    <label className="field slider">{label}: <b>{v}{unit ? ` ${unit}` : ''}</b>
+      <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => on(Number(e.target.value))} />
+    </label>
+  );
+}
+
+function RegimeCard({ r, title }: { r: RegimeResult; title: string }) {
+  const l = r.limits;
+  return (
+    <div className={`card ${r.regime === 'LOW' ? 'low' : 'high'}`}>
+      <h3>{title}</h3>
+      {r.regime === 'HIGH' && !r.allowed ? <div className="warn">Envelope empty — {r.reason}</div> : null}
+      <div className="kv">
+        {r.bands.map((b, i) => (
+          <FragmentKV key={i} k="Footprint" v={m2(b.area)} />
+        ))}
+        <FragmentKV k="Envelope top" v={r.allowed && r.mesh ? `${r.topHeight.toFixed(1)} m${r.heightCap ? ` (slab cap ${r.heightCap} m)` : ''}` : '—'} />
+        <FragmentKV k="GFA cap" v={`${m2(l.gfaCap)} (${l.gfaCapBy})`} />
+        <FragmentKV k="Open space req." v={`${m2(l.openReq)} — ${l.openBinding} binds (B3 ${fmt(l.openReqB3)} vs Z3 ${fmt(l.openReqZ3)})`} />
+        <FragmentKV k="Coverage max" v={`${m2(l.coverageEffective)} — ${l.coverageBinding === 'geometry' ? 'setbacks bind' : `${l.coverageBinding} binds`}`} />
+      </div>
+      <div className="hint">{l.gfaCapNote}</div>
+    </div>
+  );
+}
+
+function FragmentKV({ k, v }: { k: string; v: string }) {
+  return (<><span>{k}</span><b>{v}</b></>);
+}
+
+function RulesTable({ computed }: { computed: Record<string, string> }) {
+  const groups: [string, RuleDef[]][] = [
+    ['Classification', RULES.filter((r) => r.scope === 'class')],
+    ['Comprehensive plan (ย.10)', RULES.filter((r) => r.scope === 'plan')],
+    ['Building control — both regimes', RULES.filter((r) => r.scope === 'both')],
+    ['LOW regime only', RULES.filter((r) => r.scope === 'LOW')],
+    ['HIGH regime only', RULES.filter((r) => r.scope === 'HIGH')],
+    ['Overlays (flags)', RULES.filter((r) => r.scope === 'overlay')],
+  ];
+  return (
+    <table className="rules">
+      <thead><tr><th>ID</th><th>Rule & value</th><th>For this plot</th></tr></thead>
+      <tbody>
+        {groups.map(([g, rs]) => [
+          <tr key={g} className="grp"><td colSpan={3}>{g}</td></tr>,
+          ...rs.map((r) => (
+            <tr key={r.id}>
+              <td className="id">{r.id}<span className={`conf c${r.conf}`} title="T = legal text, S = secondary, A = assumption">{r.conf}</span></td>
+              <td><b>{r.title}</b><div>{r.value}</div><div className="src">{r.source}{r.oq ? ` · OQ ${r.oq}` : ''}</div></td>
+              <td className="calc">{computed[r.id] ?? '—'}</td>
+            </tr>
+          )),
+        ])}
+      </tbody>
+    </table>
+  );
+}
+
+const VERDICT_TEXT = { pass: 'PASS', conditional: 'CONDITIONAL', fail: 'FAIL' } as const;
+const stIcon = (st: CheckRow['status']) => (st === 'pass' ? '✓' : st === 'fail' ? '✗' : st === 'flag' ? '!' : 'i');
+
+/** Always-visible status of both designs, right under the header. */
+function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: DesignView | null; selected: DesignId | null; onSelect: (id: DesignId | null) => void }) {
+  if (!a && !b) return null;
+  return (
+    <div className="design-strip">
+      {[a, b].filter((x): x is DesignView => !!x).map(({ d, v }) => (
+        <button key={d.id} className={`ds ${v.status}${selected === d.id ? ' sel' : ''}`} onClick={() => onSelect(selected === d.id ? null : d.id)}>
+          <b>{d.id}</b> <span className="badge">{VERDICT_TEXT[v.status]}</span>{' '}
+          {v.generated ? <span>{d.floors.length} storeys · {d.slabHeight.toFixed(1)} m · FAR {d.stats.far.toFixed(2)}</span> : null}
+          {v.status !== 'pass' ? <div className="why">{v.headline}</div> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function DesignCard({ view, selected, onSelect, plotArea, unitSize, plantedBase, onPlantedBase }: { view: DesignView; selected: boolean; onSelect: () => void; plotArea: number; unitSize: number; plantedBase: EngineOptions['plantedBase']; onPlantedBase: (v: EngineOptions['plantedBase']) => void }) {
+  const { d, v } = view;
+  const st = d.stats;
+  const useId = d.useId;
+  const storeys = st.podiumFloors ? `${d.floors.length} = ${st.podiumFloors} podium (parking) + ${st.towerFloors} tower` : `${d.floors.length}`;
+  return (
+    <div className={`card design v-${v.status}${selected ? ' selected' : ''}`}>
+      <button className="card-head" onClick={onSelect} aria-pressed={selected}>
+        <span className="title">{d.name}</span> <span className="tag">{d.regime}</span>
+        <span className={`verdict ${v.status}`}>{VERDICT_TEXT[v.status]}</span>
+        <span className="sel-hint">{selected ? 'selected ▾' : 'select ▸'}</span>
+      </button>
+      <div className={`verdict-line ${v.status}`}>{v.headline}</div>
+      {v.failing.length > 0 && (
+        <ul className="failing">
+          {v.failing.map((r, i) => <li key={i}><b>{r.id}</b> {r.label}: {r.actual} (limit {r.limit})</li>)}
+        </ul>
+      )}
+      {v.generated && (
+        <div className="kv">
+          <FragmentKV k="Footprint" v={`${m2(d.coverage)} (${((d.coverage / (plotArea || 1)) * 100).toFixed(0)}% of plot)`} />
+          <FragmentKV k="Storeys" v={storeys} />
+          <FragmentKV k="Height" v={`H_slab ${d.slabHeight.toFixed(2)} m · H_top ${d.topHeight.toFixed(2)} m (incl. ${Y10.parapet} m parapet)`} />
+          {selected && <>
+            <FragmentKV k={`GFA ${USES[useId].label.toLowerCase()}`} v={m2(d.residential)} />
+            {d.retail > 0 && <FragmentKV k="GFA retail (ground floor)" v={m2(d.retail)} />}
+            <FragmentKV k="GFA parking" v={`${m2(st.parkingArea)} (${st.podiumFloors ? 'podium' : 'basement'})`} />
+            <FragmentKV k="GFA total" v={`${m2(d.totalFloorArea)} · counted for FAR ${m2(d.countedGfa)}`} />
+            <FragmentKV k="FAR" v={`${st.far.toFixed(2)} (GFA limit ${d.checklist.find((r) => r.label.startsWith('FAR'))?.limit.replace('≤ ', '') ?? '—'})`} />
+            <FragmentKV k="Parking" v={`required ${st.parkingRequired} · provided ${st.parkingProvided} (${st.parkingNote})`} />
+            {USES[useId].unit && <FragmentKV k={USES[useId].unit!.plural.replace(/^./, (c) => c.toUpperCase())} v={`~${st.units} @ ${unitSize} m² (uniform size)`} />}
+            <FragmentKV k="Binding" v={`${d.bindingRule}: ${d.bindingNote}`} />
+          </>}
+        </div>
+      )}
+      {selected && d.openSpace && <OpenSpacePanel o={d.openSpace} base={plantedBase} onBase={onPlantedBase} />}
+      {selected && (
+        <>
+          <table className="check">
+            <tbody>
+              {v.rows.map((r: CheckRow, i) => {
+                const vacuous = !v.generated && r.status !== 'fail';
+                return (
+                  <tr key={i} className={`${vacuous ? 'na' : r.status}${r.binding ? ' binding' : ''}`}>
+                    <td className="st">{vacuous ? '–' : stIcon(r.status)}</td>
+                    <td>{r.label}{r.binding ? <span className="tag bind">binding</span> : null}</td>
+                    <td>{vacuous ? 'not evaluated: no building generated' : r.actual}</td>
+                    <td className="lim">{r.limit}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {v.generated && <div className="hint">3D: slabs, spandrels and glazing are drawn inside the engine's floor plates. The roof plant box ({PLANT_BOX_HEIGHT} m) is clipped to stay under the sky plane; H_top above is the engine's slab + {Y10.parapet} m parapet.</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function OpenSpacePanel({ o, base: sel, onBase }: { o: OpenSpaceBreakdown; base: EngineOptions['plantedBase']; onBase: (v: EngineOptions['plantedBase']) => void }) {
+  const base = o.plantedBase === 'provided' ? 'open space provided' : 'required open space';
+  return (
+    <div className={`z4 ${o.passes ? 'ok' : 'bad'}`}>
+      <h3>Open space & planting (Z4) {o.passes ? <span className="verdict pass">PASS</span> : <span className="verdict fail">FAIL · short {m2(o.shortfall)}</span>}</h3>
+      <div className="z4base" role="radiogroup" aria-label="Z4 planted-area base (R18)">
+        <span>50% of the…</span>
+        <button role="radio" aria-checked={sel === 'required'} className={sel === 'required' ? 'on' : ''} onClick={() => onBase('required')}>required open space</button>
+        <button role="radio" aria-checked={sel === 'provided'} className={sel === 'provided' ? 'on' : ''} onClick={() => onBase('provided')}>open space provided (literal)</button>
+        <span className="tag">R18: the text says "ของพื้นที่ว่าง"; which base is meant is ambiguous</span>
+      </div>
+      <table className="z4t">
+        <tbody>
+          <tr><td>Required open space</td><td>{m2(o.openRequired)}</td><td className="lim">max(Z3 4% of GFA = {m2(o.openReqZ3)}, B3 30% = {m2(o.openReqB3)}) → {o.openBinding} binds</td></tr>
+          <tr><td>Open space provided</td><td>{m2(o.openProvided)}</td><td className="lim">plot {m2(o.plotArea)} − footprint {m2(o.footprint)}</td></tr>
+          {o.paved > 0 && <tr><td>…of which paved fire road</td><td>{m2(o.paved)}</td><td className="lim">6 m traffic surface round the building (MR 33 ข้อ 3), not permeable</td></tr>}
+          <tr><td>Required planted / permeable</td><td>{m2(o.plantedRequired)}</td><td className="lim">50% of the {base} (R18 base)</td></tr>
+          <tr><td>Planted / permeable provided</td><td>{m2(o.permeable)}</td><td className="lim">open space − paved</td></tr>
+          <tr className={o.passes ? 'pass' : 'fail'}><td><b>Shortfall</b></td><td><b>{o.passes ? '0 m²' : m2(o.shortfall)}</b></td><td className="lim">{o.passes ? 'requirement met' : 'planted area needed beyond what this layout allows'}</td></tr>
+        </tbody>
+      </table>
+      {!o.passes && (
+        <ul className="z4fix">
+          <li><b>More landscaping?</b> {o.fixLandscaping.resolves ? 'Yes. ' : 'No. '}{o.fixLandscaping.note}</li>
+          <li><b>Smaller footprint?</b> {o.fixFootprint.resolves ? 'Yes. ' : 'No. '}{o.fixFootprint.note}</li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Legend() {
+  const items: [string, string][] = [
+    [RULE_COLORS.B1, 'B1 road setback line'],
+    [RULE_COLORS.L1, 'L1/L3 neighbour 3 m (LOW)'],
+    [RULE_COLORS.H3, 'H3 6 m from every boundary'],
+    [RULE_COLORS.H2, 'H2 12 m access corridor'],
+    ['#1d3557', 'far road boundary (sky plane origin)'],
+  ];
+  return (
+    <div className="legend">
+      {items.map(([c, t]) => (<div key={t}><i style={{ background: c }} />{t}</div>))}
+      <div><i style={{ background: SCENE_COLORS.low, opacity: 0.6 }} />LOW envelope</div>
+      <div><i style={{ background: SCENE_COLORS.high, opacity: 0.6 }} />HIGH envelope</div>
+      <div><i style={{ background: SCENE_COLORS.sky, opacity: 0.5 }} />sky plane 2:1</div>
+      <div><i style={{ background: '#e11d48' }} />frontage (governing road edge)</div>
+    </div>
+  );
+}

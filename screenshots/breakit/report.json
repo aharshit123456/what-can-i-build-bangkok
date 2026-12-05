@@ -1,0 +1,154 @@
+[
+  {
+    "name": "01-zone-y9",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "02-crosses-zone-boundary",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "03-outside-osm-data",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "04-bowtie-plot-in-link",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "05-garbage-plot-in-link",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "06-w-negative",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "07-w-huge",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "08-w-text",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "09-rapid-w-sweep",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": 174680
+  },
+  {
+    "name": "10-options-thrash",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": "ok"
+  },
+  {
+    "name": "11-orbit-then-presets",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": "ok"
+  },
+  {
+    "name": "12-mobile-390",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "14-mobile-iso-preset",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "15-import-utm-paste",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": "?plot=100.5804000,13.7242000;100.5808500,13.7242000;100.5808"
+  },
+  {
+    "name": "16-export-glb-csv",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": "clicked"
+  },
+  {
+    "name": "17-type-hotel-w10",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "18-type-retail-w12",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "19-type-mixed-share",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": null
+  },
+  {
+    "name": "13-design-params-extreme",
+    "ok": true,
+    "missing": [],
+    "forbidden": [],
+    "errors": [],
+    "scriptResult": "ok"
+  }
+]
