@@ -11,6 +11,10 @@ describe('roadPrompt', () => {
     expect(p?.kind).toBe('fails');
     expect(p?.text).toMatch(/estimated \(6 m, from the road class, residential\)\. A tower needs at least 10 m/);
   });
+  it('the prompt also when no tower fits at all (design B has no floors: H1 removes them)', () => {
+    const empty = { d: { floors: [], regime: 'HIGH', checklist: [{ id: 'H1', status: 'fail' }] }, v: { status: 'fail' } } as unknown as DesignView;
+    expect(roadPrompt(empty, 6, false, null)?.kind).toBe('fails');
+  });
   it('nothing for a typed W', () => {
     expect(roadPrompt(view('fail', 'fail'), 6, true, null)).toBeNull();
     expect(roadPrompt(view('pass', 'pass'), 12, true, null)).toBeNull();
