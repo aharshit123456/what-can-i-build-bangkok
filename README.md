@@ -25,11 +25,12 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - open space and planting;
   - the high-rise access gate;
   - parking and the plan's use gates.
-- **Designs:**
-  - A is a low-rise block in the LOW envelope;
-  - B is a tower on a podium in the HIGH envelope.
-
-  Each design comes with a checklist; the rule that binds and the reason for any failure are shown in words. An infeasible design is never shown as compliant.
+- **Designs: a library of 20 starters, checked on your plot.**
+  - Low-rise blocks (slab, terraced, courtyard, twin bars, L, over shops), high-rise options (tower on podium, point and slab towers, terraced, tallest, most floor area, mid-rise, retail podium) and 4 common mistakes, each built for the plot loaded and checked against every rule.
+  - The best passing low-rise and high-rise designs are pinned; if no tower can pass, the card says why.
+  - Select any design to see it in 3D with its checklist; compare two side by side (only the differing checks are listed).
+  - Each design comes with a checklist; the rule that binds and the reason for any failure are shown in words. An infeasible design is never shown as compliant.
+- **Bring your own design:** every design downloads as a `.bkk-design.json` file (bands of identical floors, lng/lat). Import one (Import → Design, or drop it on the map) and it is checked like the starters and kept under *My designs* for that plot.
 - **Share and export:**
   - the URL always encodes the current plot and settings;
   - GLB export of the 3D shapes;
@@ -41,6 +42,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
 |---|---|
 | `app/` | Vite + React + TypeScript. MapLibre GL (OpenFreeMap basemap), three.js custom layer, manifold-3d (WASM CSG) for the envelope geometry, terra-draw for editing |
 | `app/src/engine/` | The rules engine: envelopes, designs, verdicts. Pure functions, unit- and fuzz-tested |
+| `app/src/design/` | The design file format (`bkk-design` v1), the 20 starter presets, the library ranking and *My designs* |
 | `app/src/rules/` | Rule values with their legal sources (`y10.ts`) and building-type differences (`uses.ts`) |
 | `research/` | Rules spec (`00-rules-spec.md`), research notes, the ย.10 deep dive, building types, and the open-questions log (`OPEN-QUESTIONS.md`) |
 | `docs/` | Primary legal texts (Gazette PDFs, ministerial regulations, Bangkok bylaw 2544, EIA notifications) and targeted Thai–English translations of ambiguous clauses |

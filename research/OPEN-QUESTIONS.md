@@ -102,3 +102,11 @@ Record every case where an AI claim was corrected, and how it was caught.
 | R22 | Hotel parking: bylaw 84(2) room bands vs MR 64's hall + commercial-area rule; which governs? | room bands; 1/120 usually binds anyway | 🟡 open |
 | R23 | Z6 station test: must the whole plot, part of it, or the building be within 500 m of the platform edge (ข้อ 37)? | user-confirmed checkbox | 🟡 open |
 | R24 | Z6 retail and office thresholds use operating area (พื้นที่ประกอบการ, incl. ancillary and outdoor areas), not floor area | engine uses floor area of that use | 🟡 open |
+
+### Added 2026-12-05 (design library: any design checked from its geometry)
+
+| ID | Question | Working assumption | Status |
+|---|---|---|---|
+| R25 | Coverage (B3 open space, Z4 planted base): is the building footprint the **ground floor** or the **projection of every floor** (overhangs, cantilevers, upper-floor bridges)? | Projection of all floors: the open ground under an overhang is not counted as open space | 🟡 open |
+| R26 | Two buildings on one plot at the same height (twin bars): does B8 (front open space, > 2 storeys) and the storey count apply per building or to the whole outline? | Storeys counted once per level; B8 tested on the union outline | 🟡 open |
+| R27 | A design between 23 m and the HIGH thresholds that the designer meant as LOW (for example a tall single storey) — the regime is taken from the design's slab height and total floor area, not from intent | Regime from geometry (C1/C2 as written) | ✅ decided |

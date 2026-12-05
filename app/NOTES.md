@@ -190,3 +190,74 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - Per-use parking is compared with 1/120 m² (max).
 - Gated uses are **capped** by the generator (binding Z6), not shown as failing.
 - The station distance is a user-confirmed checkbox; there is no station data yet.
+
+## Design library (2026-12-05, spec `docs/superpowers/specs/2026-12-05-design-library-editor-import-agent-design.md`)
+
+### One checker for any design (`engine/check.ts`)
+- `evaluateDesign(site, input)` checks placed floors, whoever placed them. Designs A and B now only generate floors and call it.
+- **The regime comes from the design:** HIGH if the slab is ≥ 23 m or the total floor area is ≥ 10,000 m², otherwise LOW. The generator's regime is only a hint, used when there are no floors.
+- **Stricter rows, computed from geometry:**
+  - **P1, building inside the plot:** each floor minus the plot must be ≤ 0.01 m². Offending floors are grouped by band, with their z range.
+  - **H4, fire road:** computed against `inset(P, 6)` for every HIGH floor, so a podium built out over the ring fails.
+  - **Coverage:** the union of every floor projected to the ground, so overhangs count (R25).
+  - **H1:** checks the total floor area including retail.
+- **Basement parking:** `'auto'` sizes it to the requirement (as A does), a number is a stall count, `0` means none. With parking floors, `'auto'` tops them up to the requirement.
+- **Golden regression** (`engine/golden.test.ts`, 40 plots × A/B, snapshot from the pre-refactor engine). Every difference is listed in `expectedChange` with its reason:
+  - new row P1;
+  - H1 total now includes retail;
+  - a B lower than 23 m and below 10,000 m² is now checked as LOW (1 fuzz plot);
+  - B's parking note no longer claims podium parking that isn't there;
+  - `shrinkTo` used to stop at a 40 m inset, so on very large plots A or B came out empty (once as 150 zero-area floors marked feasible). It now widens its search.
+- **Performance:** geometry is computed once per distinct plate. A 40-floor design checks in about 1–2 ms without a mesh.
+
+### Starter library (`design/presets.ts`, `design/library.ts`)
+- **20 deterministic presets:** 6 low-rise, 10 high-rise and 4 lessons. Each is built from engine shapes (`engine/shapes.ts`) and checked with `evaluateDesign`.
+- **Stacking:** the stacking helper adds storeys until a cap (Z1/Z2, C1/C2, H1, Z6) or the sky plane would be broken, using the same arithmetic as the checker.
+- **Not applicable:** a preset that can't be built here says why and is shown greyed out, for example "high-rise not allowed here: road 6 m < 10 m (H1)".
+- **Results on the default plot:**
+  - At W = 12, 11 real designs pass: 6 LOW and 5 HIGH.
+  - At W = 6, the low-rise presets pass and the HIGH presets are not applicable.
+  - Each lesson fails its rule:
+
+    | Lesson | Fails |
+    |---|---|
+    | no setbacks | B1/H3/H4/B2 |
+    | narrow soi | H1 below 10 m; the card says it doesn't apply at ≥ 10 m |
+    | podium over the fire lane | H4 |
+    | over FAR | Z1 |
+- **Ranking:**
+  - Real designs come before lessons; then pass, conditional, fail, not applicable; then counted GFA, largest first.
+  - The pinned cards are the best passing LOW and the best passing HIGH.
+  - If no tower passes, the second card is the next low-rise design, with the reason, H1 first and otherwise the most common failing rule.
+- **Debouncing:** presets are rechecked 150 ms after an edit. A and B are taken from the live designs, so the tour and the pinned cards are never stale.
+
+### Panel, 3D, My designs, design files
+- **Designs section:** pinned cards, then the selected design's card, the compare diff (only the rows that differ) and the library list with All / Passing / Failing / Mistakes filters. Shift-click or "compare" picks the compare design.
+- **3D:** ThreeLayer keeps two slots: the low-rise side and the high-rise side.
+  - Nothing selected: the pinned pair. If no tower passes, B's hatched ghost explains why.
+  - A design selected: it goes in its regime's slot, next to its partner (A↔B, or the other pinned card) or the compare design.
+- **My designs:** `localStorage` key `bkk-designs-v1`, scoped by a plot key (centroid ≈ 10 m and area ≈ 20 m²), so they don't attach to another plot. They are ranked with the presets and can be renamed, deleted or downloaded.
+- **Design files (`.bkk-design.json`):**
+  - The validator and conversions are in `design/format.ts` and `convert.ts` (EPSG:4326 / 32647 / 24047 / local + anchor).
+  - Any design exports with the current plot.
+  - Import through Import → Design, or drop the file on the map. Errors name the band and the point.
+  - "Also load its plot" is skipped when it's the same plot, because re-placing it would reset the frontage and road width.
+- **`sel=`** accepts any id, including presets and `my-<n>`.
+- **CSV:** the column `design` became `design_id`, and a `source` row was added.
+- **GLB:** builds a mesh for designs checked without one.
+
+### Deviations from the spec
+- **The containment row is P1, not P0:** P0 already exists, as the zone row.
+- **Export uses 9 decimals, not 7 (≈ 0.1 mm).** With 7, a design sitting exactly on a limit (A on B3, a tower on the H3/H4 line) failed after a round trip.
+- **Area limits (Z1/Z2 FAR, Z3, Z4, B3) are checked to 0.05 m² (`AREA_TOL`)** instead of 1e-6. They are shown to 1 m². The golden test is unchanged.
+- **Bands side by side at the same level form one storey (several parts).** Otherwise twin bars would count 14 storeys, not 7 (storeys, B8).
+- **`H-max-gfa` sweeps the tower plate (5 sizes) and keeps the largest GFA that passes every check.** It does not bisect podium and tower separately.
+- **`X-no-setback`:** the spec says it fails P0, but extruding the plot itself stays inside the plot, so P1 passes. It fails B1/H3/H4/B2/Z3/B3 instead.
+- **Presets are evaluated on the main thread.** About 150–400 ms for all 20 in Node, mostly in A's own generator on 120-vertex plots; the default plot is much faster. The Web Worker (P2) is not done.
+
+### Tests
+- **Unit tests:** `check.test.ts` (rows), `golden.test.ts`, `presets.test.ts` (20 presets, lessons, W = 6/12 passing counts, all uses, 25-plot fuzz, ranking/pinning), `mine.test.ts` (every preset exports → validates → re-checks to the same statuses; store), `format.test.ts` / `convert.test.ts` (59).
+- **Browser:**
+  - `scripts/library.mjs`: 23 checks, all passing.
+  - `scripts/onboarding.mjs`: 41/41.
+  - `scripts/breakit.mjs`: 19/19.
