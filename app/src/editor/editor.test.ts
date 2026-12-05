@@ -8,9 +8,10 @@ import { LocalFrame } from '../geo/projection';
 import { DEFAULT_PLOT } from '../defaultPlot';
 import { runPresets, type PresetResult } from '../design/presets';
 import {
-  addBandAbove, blankDesign, copyOutlineFromBelow, evaluateEdit, editDesignOf, insetBand, moveBand, push, redo, removeBand,
-  restack, startHistory, undo, updateBand, validOutline, withBands, HISTORY_CAP, type EditBand, type EditDesign,
+  addBandAbove, blankDesign, copyOutlineFromBelow, evaluateEdit, editDesignOf, insetBand, moveBand, removeBand,
+  restack, updateBand, validOutline, withBands, HISTORY_CAP, type EditBand, type EditDesign,
 } from './editorState';
+import { push, redo, startHistory, undo } from '../history/history';
 import { suggestFixes } from './fixes';
 
 const frame = new LocalFrame([100.5785, 13.7242]);
@@ -80,14 +81,15 @@ describe('editor state', () => {
 
   it('undo / redo, capped', () => {
     const d0 = blankDesign(site12, 3, 45);
-    let h = startHistory(d0);
+    let h = startHistory(d0, HISTORY_CAP);
     const d1 = updateBand(d0, 0, { floors: 2 });
-    h = push(h, d1);
+    h = push(h, d1, 'Floors of Floors: 2');
     h = undo(h);
-    expect(h.present).toBe(d0);
+    expect(h.present.state).toBe(d0);
     h = redo(h);
-    expect(h.present).toBe(d1);
-    for (let k = 0; k < 80; k++) h = push(h, updateBand(h.present, 0, { floors: 3 + k }));
+    expect(h.present.state).toBe(d1);
+    expect(h.present.label).toBe('Floors of Floors: 2');
+    for (let k = 0; k < 80; k++) h = push(h, updateBand(h.present.state, 0, { floors: 3 + k }), 'floors', { now: k * 10_000 });
     expect(h.past.length).toBe(HISTORY_CAP);
   });
 });

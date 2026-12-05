@@ -249,3 +249,12 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
 .design-entry .open-gallery { margin: 6px 0 10px; }
 .open-gallery.new-design { background: #fff; color: #1f2933; }
 .open-gallery.new-design span { color: #4a5563; }
+/* ---- toast (undo-bin-rotate spec §3.3) */
+.toast-region { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; background: #1f2933; color: #fff; border-radius: 10px; padding: 9px 10px 9px 14px; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.25); animation: toast-in .18s ease-out; max-width: min(92vw, 560px); }
+.toast-act { background: none; border: 0; color: #ffbe0b; font-weight: 800; cursor: pointer; font-size: 13px; padding: 2px 4px; }
+.toast-x { background: none; border: 0; color: #c9ced6; cursor: pointer; font-size: 17px; line-height: 1; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+.undo-btns { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
+.undo-btns button { font-size: 15px; line-height: 1; padding: 3px 8px; }

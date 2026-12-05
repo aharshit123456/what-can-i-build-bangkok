@@ -6,6 +6,10 @@ import { LocalFrame, type LngLat } from './geo/projection';
 import { isSelfIntersecting, pointInRing } from './geo/polygon';
 import { computeSite } from './engine/envelope';
 import { designA, designB, type DesignParams } from './engine/designs';
+import { sameRing, useWorkHistory, type PlotHow, type RoadOf } from './history/useWorkHistory';
+import { routeKey } from './history/routeKey';
+import { Toast, useToast } from './ui/Toast';
+import { USES } from './rules/uses';
 import { runPresetsSliced, bandsFromFloors, type PresetResult } from './design/presets';
 import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
@@ -62,17 +66,31 @@ function sourceLabel(src: string): string {
   return src || 'imported';
 }
 
+const fmtW = (x: number) => String(Math.round(x * 100) / 100);
+const changedKey = <T extends object>(a: T, b: T): string | null => (Object.keys(b) as (keyof T)[]).find((k) => a[k] !== b[k]) as string ?? null;
+const DP_LABEL: Record<keyof DesignParams, string> = {
+  ftfLow: 'Floor height (low-rise)', podiumFloors: 'Podium floors', ftfPodium: 'Floor height (podium)', ftfTower: 'Floor height (tower)', towerPlate: 'Tower floor plate', unitSize: 'Unit size',
+};
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+export const MOD_KEY = MAC ? '⌘' : 'Ctrl+';
+
 export default function App() {
   const frame = useMemo(() => new LocalFrame(ORIGIN), []);
   const initialPlot = URL0.plot ?? DEFAULT_PLOT;
-  const [plot, setPlot] = useState<LngLat[]>(initialPlot);
+  // the plot and settings live in one undoable state (undo-bin-rotate spec §2)
+  const roadOfRef = useRef<RoadOf>(() => null);
+  const work = useWorkHistory(
+    { plot: initialPlot, edgeOverride: URL0.edge, wOverride: URL0.w, options: URL0.options, dp: URL0.dp },
+    useCallback<RoadOf>((pl, e) => roadOfRef.current(pl, e), []),
+  );
+  const { plot, edgeOverride, wOverride, options, dp } = work.state;
+  const toast = useToast();
+  const workLive = useRef(work);
+  workLive.current = work;
   const [plotError, setPlotError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(URL0.plotError);
   const [importMsg, setImportMsg] = useState<ImportMsg | null>(null);
-  const [load, setLoad] = useState<{ ring: LngLat[]; token: number }>({ ring: initialPlot, token: 0 });
-  const [edgeOverride, setEdgeOverride] = useState<number | null>(URL0.edge);
-  const [wOverride, setWOverride] = useState<number | null>(URL0.w);
-  const [options, setOptions] = useState<EngineOptions>(URL0.options);
+  const [load, setLoad] = useState<{ ring: LngLat[]; token: number; fit?: boolean }>({ ring: initialPlot, token: 0 });
   const [view, setView] = useState<ViewMode>(URL0.view);
   const [showSky, setShowSky] = useState(true);
   const [showDesigns, setShowDesigns] = useState(URL0.designs);
@@ -89,7 +107,6 @@ export default function App() {
   }, []);
   const closeGuide = useCallback(() => setGuide((g) => ({ ...g, open: false })), []);
   const [camera, setCamera] = useState<{ preset: CameraPreset; token: number }>({ preset: URL0.cam ?? 'fit', token: URL0.cam ? 1 : 0 });
-  const [dp, setDp] = useState<DesignParams>(URL0.dp);
   const [planView, setPlanView] = useState(false);
   const [orbit, setOrbit] = useState(false);
   const [drawToken, setDrawToken] = useState(0);
@@ -122,7 +139,7 @@ export default function App() {
 
   const roadsLocal = useMemo(() => projectRoads(roads, frame), [roads, frame]);
 
-  const onPlotChange = useCallback((ring: LngLat[]) => {
+  const onPlotChange = useCallback((ring: LngLat[], how: PlotHow = 'edit') => {
     if (ring.length > MAX_VERTICES) {
       setPlotError(`Plot has ${ring.length} vertices; the limit is ${MAX_VERTICES}. Keeping the last valid plot (the map may still show your edit; delete vertices or reset).`);
       return;
@@ -132,11 +149,8 @@ export default function App() {
       return;
     }
     setPlotError(null);
-    setPlot((prev) => {
-      if (prev.length !== ring.length) setEdgeOverride(null);
-      return ring;
-    });
-  }, []);
+    work.plotFromMap(ring, how); // a vertex-count change clears the frontage choice in the same step
+  }, [work.plotFromMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const plotLocal = useMemo(() => plot.map((p) => frame.toLocal(p)), [plot, frame]);
   const candidates = useMemo(() => rankFrontage(plotLocal, roadsLocal), [plotLocal, roadsLocal]);
@@ -145,20 +159,28 @@ export default function App() {
   const estimate = frontCand ? estimateRoadWidth(frontCand.road.props) : null;
   const W = wOverride ?? estimate?.W ?? 6;
 
-  // reset a manual W when the governing road changes
-  const roadId = frontCand?.road.props.id ?? null;
-  const lastRoad = useRef<string | null | undefined>(URL0.w !== null ? undefined : roadId);
-  useEffect(() => {
-    if (lastRoad.current === undefined) {
-      // a W from the URL applies to the first governing road found
-      if (roadId !== null) lastRoad.current = roadId;
-      return;
-    }
-    if (lastRoad.current !== roadId) {
-      lastRoad.current = roadId;
-      setWOverride(null);
-    }
-  }, [roadId]);
+  // A typed W is cleared when the governing road changes. That happens inside the plot / frontage action
+  // (history/useWorkHistory.ts settle), not in an effect, so an undo restores the width it recorded.
+  roadOfRef.current = (pl, e) => {
+    const c = rankFrontage(pl.map((q) => frame.toLocal(q)), roadsLocal);
+    const edge = e !== null && e < pl.length ? e : c[0]?.edge ?? 0;
+    return c.find((x) => x.edge === edge)?.road.props.id ?? null;
+  };
+
+  // ---- the settings as labelled, undoable actions
+  const setEdgeOverride = useCallback((e: number | null) => work.set((s) => ({ ...s, edgeOverride: e }), e === null ? 'Frontage: auto' : `Frontage: edge ${e + 1}`), [work.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wShown = useRef(6);
+  const setWOverride = useCallback((w: number | null) => work.set((s) => ({ ...s, wOverride: w }), w === null ? 'Road width: estimate' : `Road width ${fmtW(wShown.current)} → ${fmtW(w)} m`, { coalesceKey: w === null ? undefined : 'w' }), [work.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setOptions = useCallback((o: EngineOptions) => work.set((s) => {
+    // a new building type brings its default unit size in the same step
+    const u = o.use !== s.options.use ? USES[o.use].unit : null;
+    return { ...s, options: o, dp: u ? { ...s.dp, unitSize: u.defaultSize } : s.dp };
+  }, (prev, next) => (next.options.use !== prev.options.use ? `Building type: ${USES[next.options.use].label.toLowerCase()}` : `Rule option: ${changedKey(prev.options, next.options) ?? 'changed'}`)), [work.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setDp = useCallback((d: DesignParams) => work.set((s) => ({ ...s, dp: d }), (prev) => {
+    const k = changedKey(prev.dp, d) as keyof DesignParams | null;
+    return k ? `${DP_LABEL[k]} ${fmtW(prev.dp[k])} → ${fmtW(d[k])}${k === 'unitSize' || k === 'towerPlate' ? ' m²' : k === 'podiumFloors' ? '' : ' m'}` : 'Design parameters';
+  }, { coalesceKey: `dp.${changedKey(dp, d) ?? ''}` }), [work.set, dp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const silently = work.setSilently;
 
   const site: SiteResult | null = useMemo(() => {
     try {
@@ -178,6 +200,7 @@ export default function App() {
     setDesignError(site && (!dA || !dB) ? `The ${!dA ? 'low-rise' : 'high-rise'} starter design could not be computed for this plot (engine error). Try simplifying the plot.` : null);
   }, [site, dA, dB]);
   const wEstimated = wOverride === null;
+  wShown.current = W;
   const zone = useMemo(() => (zoning.length ? checkZone(plot, zoning) : null), [plot, zoning]);
   const ctx: SiteContext | undefined = useMemo(
     () => (zone ? { zone: zone.zone, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
@@ -299,12 +322,11 @@ export default function App() {
   const compareDesign = useCallback((id: DesignId | null) => { setCompare(id); if (id) setShowDesigns(true); }, []);
 
   // ---- import a plot (paste / file / drop): replaces the drawn plot; frontage and W go back to auto
-  const placeImported = useCallback((ring: LngLat[]) => {
+  const placeImported = useCallback((ring: LngLat[], label = 'Import plot') => {
     setLinkError(null);
-    setEdgeOverride(null);
-    setWOverride(null);
-    setLoad((l) => ({ ring, token: l.token + 1 }));
-  }, []);
+    work.set((s) => ({ ...s, plot: ring, edgeOverride: null, wOverride: null }), label);
+    setLoad((l) => ({ ring, token: l.token + 1, fit: true }));
+  }, [work.set]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---- design files: import (JSON) and export (spec §6.1, §1 "Export")
   const importDesign = useCallback((file: DesignFile, loadPlot: boolean, from: string) => {
     let target = plot;
@@ -376,7 +398,7 @@ export default function App() {
     const r = validateDesignFile(json);
     if (!r.ok) { setEditorNotice(`${from}: ${r.errors.slice(0, 3).join('; ')}`); return; }
     setEditorNotice(null);
-    editor.set({ ...editDesignOf(r.file.name, 'import', [], r.file.unitSize ?? dp.unitSize, r.file.basementParking), bands: editBandsOf(toLocalBands(r.file, frame).bands) });
+    editor.set({ ...editDesignOf(r.file.name, 'import', [], r.file.unitSize ?? dp.unitSize, r.file.basementParking), bands: editBandsOf(toLocalBands(r.file, frame).bands) }, `Import ${r.file.name}`);
   }, [editor, dp.unitSize, frame]);
   const saveEdit = useCallback(() => {
     const d = editor.design, sess = editor.session;
@@ -418,12 +440,40 @@ export default function App() {
       const now = performance.now();
       const merge = now - dragAt.current < 600; // one undo step per drag
       dragAt.current = now;
-      ed.set(updateBand(ed.design, ed.session.band, { outline: local }), merge);
+      ed.set(updateBand(ed.design, ed.session.band, { outline: local }), { label: `Edit outline of ${ed.design.bands[ed.session.band]?.name ?? 'band'}`, merge });
     };
     // at most every 100 ms while dragging, plus the last position
     if (performance.now() - dragAt.current > 100) flush();
     else setTimeout(() => { if (pendingRing.current) flush(); }, 110);
   }, [frame]);
+
+  // ---- undo / redo: the editor's history while it is open, the plot and settings otherwise (spec §2.4)
+  const undoWork = useCallback((dir: 'undo' | 'redo') => {
+    const label = dir === 'undo' ? work.undoLabel : work.redoLabel;
+    const before = work.state.plot;
+    const s = dir === 'undo' ? work.undo() : work.redo();
+    if (!s) return;
+    // put the plot back on the map without moving the camera; the map's echo is ignored (same ring)
+    if (!sameRing(s.plot, before)) setLoad((l) => ({ ring: s.plot, token: l.token + 1, fit: false }));
+    setPlotError(null);
+    toast.show(`${dir === 'undo' ? 'Undid' : 'Redid'}: ${label?.toLowerCase() ?? 'change'}`);
+  }, [work, toast]);
+  const keyCtx = useRef({ editorOpen: false, drawing: false, rotating: false });
+  keyCtx.current = { editorOpen: !!editor.session, drawing: drawState === 'drawing', rotating: false };
+  const keyActs = useRef({ undoWork, editor });
+  keyActs.current = { undoWork, editor };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const a = routeKey(e, keyCtx.current);
+      if (a !== 'undo' && a !== 'redo') return;
+      e.preventDefault();
+      const { undoWork: u, editor: ed } = keyActs.current;
+      if (keyCtx.current.editorOpen) (a === 'undo' ? ed.undo : ed.redo)();
+      else u(a);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
 
   const onDropFile = useCallback(async (f: File) => {
     const text = await f.text();
@@ -469,7 +519,7 @@ export default function App() {
       return mapApi.current;
     },
     ready: () => { const l = live.current; return !!mapApi.current && l.dataReady && !!l.site && !!l.viewA && !!l.viewB; },
-    setW: setWOverride,
+    setW: (w) => silently((s) => ({ ...s, wOverride: w })),
     select: selectDesign,
     setView,
     setShow: (s) => {
@@ -479,7 +529,7 @@ export default function App() {
     },
     setOrbit,
     setPlanView,
-    setOptions,
+    setOptions: (o) => silently((s) => ({ ...s, options: o })),
     openGallery: (open) => setGalleryOpen(open),
     openGuide: (entry) => (entry === false ? closeGuide() : openGuide(entry ?? null)),
     openImport: (open) => { const d = document.querySelector<HTMLDetailsElement>('details.import'); if (d) d.open = open; },
@@ -488,12 +538,12 @@ export default function App() {
       return { w: l.wOverride, selected: l.selected, view: l.view, showSky: l.showSky, showDesigns: l.showDesigns, showLabels: l.showLabels, planView: l.planView, options: l.options };
     },
     restore: (s) => {
-      setWOverride(s.w); setSelected(s.selected); setView(s.view); setShowSky(s.showSky); setShowDesigns(s.showDesigns);
-      setShowLabels(s.showLabels); setPlanView(s.planView); setOptions(s.options); setOrbit(false);
+      silently((w) => ({ ...w, wOverride: s.w, options: s.options })); setSelected(s.selected); setView(s.view); setShowSky(s.showSky); setShowDesigns(s.showDesigns);
+      setShowLabels(s.showLabels); setPlanView(s.planView); setOrbit(false);
     },
     read: () => { const l = live.current; return { site: l.site, A: l.viewA, B: l.viewB, roadName: l.roadLabel, wEstimated: l.wEstimated }; },
     settle: () => nextFrames(3),
-  }), [selectDesign]);
+  }), [selectDesign, silently]);
   const watch: Watch = useMemo(() => {
     const { use: _u, nearStation: _n, ...rest } = options;
     return { use: options.use, plotKey: plotKeyOf(plot as [number, number][]), w: W, selected, assumptionsKey: JSON.stringify(rest) };
@@ -512,8 +562,9 @@ export default function App() {
       mine: () => libLive.current.mine,
       editor: () => ({ session: edRef.current.session, design: edRef.current.design, view: edLive.current }),
       toLngLat: (q: [number, number]) => frame.toLngLat(q),
+      work: () => ({ plot: workLive.current.state.plot, w: workLive.current.state.wOverride, edge: workLive.current.state.edgeOverride, steps: workLive.current.h.past.length, labels: [...workLive.current.h.past, workLive.current.h.present].map((x) => `${x.label}@${Math.round(x.at)}`), undoLabel: workLive.current.undoLabel, redoLabel: workLive.current.redoLabel }),
     };
-  }, [preset, selectDesign, compareDesign, placeImported, controls, ob, frame]);
+  }, [preset, selectDesign, compareDesign, placeImported, controls, ob, frame, setDp]);
 
   return (
     <GuideProvider value={{ ix: GUIDE_INDEX, computed, open: openGuide }}>
@@ -531,6 +582,8 @@ export default function App() {
         fitToken={fitToken}
         plot={plot}
         onPlotChange={onPlotChange}
+        onPlotGestureEnd={work.gestureEnd}
+        onPlotGestureStart={work.gestureStart}
         onEdgeClick={(e) => setEdgeOverride(e)}
         onDrawState={setDrawState}
         buildings={buildings}
@@ -554,8 +607,8 @@ export default function App() {
       />
       {editor.session && site ? (
         <Editor site={site} ed={editor} view={editView} starts={library} options={options} onOptions={setOptions}
-          onStartPreset={(id) => { const d = editDesignFor(id); if (d) editor.set(d); }}
-          onStartBlank={() => editor.set(blankDesign(site, dp.ftfLow, dp.unitSize))}
+          onStartPreset={(id) => { const d = editDesignFor(id); if (d) editor.set(d, `Start from ${d.name.replace(/ \(my copy\)$/, '')}`); }}
+          onStartBlank={() => editor.set(blankDesign(site, dp.ftfLow, dp.unitSize), 'Start from a blank')}
           onImportText={editorImport} onSave={saveEdit} onDiscard={closeEditor} notice={editorNotice} onNotice={() => setEditorNotice(null)} />
       ) : (
       <Panel
@@ -598,7 +651,7 @@ export default function App() {
         onDraw={() => setDrawToken((t) => t + 1)}
         onFit={() => setFitToken((t) => t + 1)}
         outsideData={outsideData}
-        onReset={() => { setImportMsg(null); placeImported(DEFAULT_PLOT); }}
+        onReset={() => { setImportMsg(null); placeImported(DEFAULT_PLOT, 'Reset plot'); }}
         computed={computed}
         designA={viewA}
         designB={viewB}
@@ -619,6 +672,8 @@ export default function App() {
         zoneCovered={!zone || zone.zone === DEFAULT_JURISDICTION.zone}
         zoneName={zone?.zone ?? null}
         onEdit={openEditor}
+        undo={{ can: work.canUndo, label: work.undoLabel, run: () => undoWork('undo') }}
+        redo={{ can: work.canRedo, label: work.redoLabel, run: () => undoWork('redo') }}
       />
       )}
       {site && library.length > 0 && !editor.session && ob.phase !== 'tour' && ob.phase !== 'welcome' && (
@@ -637,6 +692,7 @@ export default function App() {
       )}
       <Onboarding ob={ob} c={controls} watch={watch} />
     </div>
+    <Toast msg={toast.msg} onClose={toast.hide} />
     </GuideProvider>
   );
 }

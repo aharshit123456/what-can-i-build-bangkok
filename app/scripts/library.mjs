@@ -221,13 +221,55 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'z', code: 'KeyZ', modifiers: 4, windowsVirtualKeyCode: 90 });
   check('K Cmd/Ctrl+Z undoes the fix', await until(`(window.__gm.editor().view?.fails ?? []).includes('G1')`, 3000));
-  await click('.ed-actions button[aria-label="Redo"]');
+  await click('.ed-actions button[aria-label^="Redo"]');
   check('K redo re-applies it', await until(`!(window.__gm.editor().view?.fails ?? ['x']).includes('G1')`, 3000));
   const nMine = (await evaluate('window.__gm.mine()')).length;
   await click('.ed-actions button.primary', 'Save');
   check('K save adds it to My designs', await until(`window.__gm.mine().length === ${nMine + 1}`, 3000));
   await click('.ed-actions button', 'Close');
   check('K closing shows the saved design selected', await until(`!document.querySelector('.panel.editor') && /^my-/.test(window.__gm.controls.snapshot().selected ?? '')`, 4000));
+
+  // ---- L. undo/redo for the plot and settings (undo-bin-rotate spec §8): drag a corner, undo, redo; reset, undo; typed W coalesces
+  await go('?onboarding=0&w=12');
+  await libReady();
+  await sleep(1500);
+  const areaOf = `((r) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) * 1e10; })(window.__gm.work().plot)`;
+  const a0 = await evaluate(areaOf), plot0 = JSON.stringify(await evaluate('window.__gm.work().plot'));
+  const c = await evaluate(`(() => { const g = window.__gm, r = g.work().plot, m = g.controls.map; const pts = r.map(p => m.project(p));
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length; return { x: pts[0][0], y: pts[0][1], cx, cy }; })()`);
+  {
+    const dl = Math.hypot(c.x - c.cx, c.y - c.cy) || 1, to = { x: c.x + ((c.x - c.cx) / dl) * 60, y: c.y + ((c.y - c.cy) / dl) * 60 };
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: c.x, y: c.y, button: 'left', clickCount: 1, buttons: 1 });
+    for (let k = 1; k <= 20; k++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x + ((to.x - c.x) * k) / 20, y: c.y + ((to.y - c.y) * k) / 20, button: 'left', buttons: 1 }); await sleep(25); }
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: to.x, y: to.y, button: 'left', clickCount: 1 });
+  }
+  await sleep(800);
+  const w1 = await evaluate('window.__gm.work()');
+  const a1 = await evaluate(areaOf);
+  check('L dragging a corner is one undo step ("Move corner")', w1.steps === 1 && w1.undoLabel === 'Move corner' && Math.abs(a1 - a0) > 1, JSON.stringify({ steps: w1.steps, labels: w1.labels, a0, a1 }));
+  await evaluate('document.activeElement?.blur()');
+  const cmdZ = async (shift = false) => {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: shift ? 'Z' : 'z', code: 'KeyZ', modifiers: 4 | (shift ? 8 : 0), windowsVirtualKeyCode: 90 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: shift ? 'Z' : 'z', code: 'KeyZ', modifiers: 4 | (shift ? 8 : 0), windowsVirtualKeyCode: 90 });
+  };
+  await cmdZ();
+  check('L Cmd/Ctrl+Z puts the plot back (same area) and says so', await until(`JSON.stringify(window.__gm.work().plot) === ${JSON.stringify(plot0)}`, 3000) && await until(`/Undid: move corner/.test(document.querySelector('.toast')?.textContent ?? '')`, 2000),
+    JSON.stringify({ a0, now: await evaluate(areaOf) }));
+  await sleep(600); // the map's echo of the restored ring must not add a step
+  check('L the restore is not recorded as a new step', (await evaluate('window.__gm.work()')).redoLabel === 'Move corner');
+  await cmdZ(true);
+  check('L Shift+Cmd/Ctrl+Z redoes it', await until(`Math.abs(${areaOf} - ${a1}) < 0.5`, 3000));
+  await click('button', 'Reset to default plot');
+  await sleep(500);
+  check('L reset is one step ("Reset plot")', (await evaluate('window.__gm.work()')).undoLabel === 'Reset plot');
+  await click('.undo-btns button[aria-label^="Undo"]');
+  check('L the panel ↶ undoes the reset', await until(`Math.abs(${areaOf} - ${a1}) < 0.5`, 3000));
+  // typed road width: 6 → 7 → 12 within a second is one step
+  const steps0 = (await evaluate('window.__gm.work()')).steps;
+  await evaluate(`(async () => { const g = window.__gm; for (const w of [7, 9, 14]) { g.setW(w); await new Promise(r => setTimeout(r, 120)); } })()`);
+  const wk = await evaluate('window.__gm.work()');
+  check('L typing a road width quickly is one step', wk.steps === steps0 + 1 && /^Road width 12 → 14 m$/.test(wk.undoLabel ?? ''), JSON.stringify(wk.undoLabel));
 
   check('H no console errors in the whole run', errors.length === 0, errors.join(' | '));
 } finally {

@@ -40,6 +40,7 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
 - **Rule guide:** every rule code in the app (Z4, B2, H4, G1, OQ R18…) is a chip. Hover or focus it for a one-line card with this plot's value; click it to open the guide at that entry.
   - The guide has three tabs: *Concepts* (what each rule is about, with schematic diagrams), *Laws* (the instruments, their clauses and status; the draft 4th revision is shown as not in force) and *A–Z* (every code, alias and open question).
   - The panel header shows the coverage: Bangkok · Comprehensive Plan 2556 · ย.10, researched from primary texts. Other zones say "not covered".
+- **Undo/redo** (↶ ↷ in the panel header, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z): dragging, adding or deleting a corner, drawing a new plot, reset, import, road width, frontage, building type and design parameters. One drag is one step; typing a value is one step. Inside the editor the same keys undo design edits.
 - **Share and export:**
   - the URL always encodes the current plot and settings;
   - GLB export of the 3D shapes;

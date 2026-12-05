@@ -31,13 +31,17 @@ interface Props {
   center: LngLat;
   initialPlot: LngLat[];
   /** bump `token` to replace the drawn plot with `ring` (reset, import) */
-  load: { ring: LngLat[]; token: number };
+  /** fit: false = put the ring back without moving the camera (undo/redo) */
+  load: { ring: LngLat[]; token: number; fit?: boolean };
   drawToken: number;
   /** bump to re-frame the camera on the current plot ("Zoom to plot" button) */
   fitToken: number;
   /** the current plot ring (lng/lat), used to frame the camera */
   plot: LngLat[];
-  onPlotChange: (ring: LngLat[]) => void;
+  onPlotChange: (ring: LngLat[], how?: 'edit' | 'drawn' | 'placed') => void;
+  /** a corner drag (or other select-mode edit) ended: the next change is a new undo step */
+  onPlotGestureEnd?: () => void;
+  onPlotGestureStart?: () => void;
   onEdgeClick: (edge: number) => void;
   onDrawState: (s: string) => void;
   buildings: FeatureCollection | null;
@@ -209,28 +213,38 @@ export function MapView(p: Props) {
       drawRef.current = draw;
 
       let raf = 0;
-      const emit = () => {
+      const emit = (how: 'edit' | 'drawn' = 'edit') => {
         raf = 0;
         const f = draw.getSnapshot().find((x) => x.geometry.type === 'Polygon');
         if (!f) return;
         const ring = openRing((f.geometry.coordinates as number[][][])[0]) as LngLat[];
         if (ring.length < 3) return;
         if (bandModeRef.current) cb.current.onBandChange?.(ring);
-        else cb.current.onPlotChange(ring);
+        else cb.current.onPlotChange(ring, how);
       };
+      // one drag = one undo step: the gesture lasts while a pointer is down on the map; on release the pending frame
+      // is flushed first, so the drag's last position stays in its step
+      map.getCanvasContainer().addEventListener('pointerdown', () => cb.current.onPlotGestureStart?.(), true);
+      window.addEventListener('pointerup', () => { if (raf) { cancelAnimationFrame(raf); emit(); } cb.current.onPlotGestureEnd?.(); }, true);
       draw.on('change', () => {
         // ignore the half-drawn polygon while in polygon mode; 'finish' emits the closed one
         if (draw.getMode() !== 'select') return;
-        if (!raf) raf = requestAnimationFrame(emit);
+        if (!raf) raf = requestAnimationFrame(() => emit());
       });
       draw.on('finish', (id, ctx) => {
+        if (ctx.mode === 'select') {
+          // flush the last frame of the drag, then close the gesture
+          if (raf) { cancelAnimationFrame(raf); emit(); }
+          cb.current.onPlotGestureEnd?.();
+        }
         if (ctx.mode === 'polygon') {
           const others = draw.getSnapshot().filter((x) => x.id !== id).map((x) => x.id!);
           if (others.length) draw.removeFeatures(others);
           draw.setMode('select');
           draw.selectFeature(id);
           cb.current.onDrawState('edit');
-          emit();
+          if (raf) { cancelAnimationFrame(raf); raf = 0; }
+          emit('drawn');
           const f = draw.getSnapshot().find((x) => x.id === id);
           if (f && f.geometry.type === 'Polygon') fitPlot(openRing((f.geometry.coordinates as number[][][])[0]) as LngLat[]);
         }
@@ -398,14 +412,14 @@ export function MapView(p: Props) {
     }
   }
 
-  function placePlot(draw: TerraDraw, ring: LngLat[], duration = 800) {
+  function placePlot(draw: TerraDraw, ring: LngLat[], duration = 800, fit = true) {
     draw.clear();
     draw.setMode('select');
     const id = crypto.randomUUID();
     const res = draw.addFeatures([{ id, type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] }, properties: { mode: 'polygon' } }]);
     if (res[0]?.valid) draw.selectFeature(id);
-    cb.current.onPlotChange(ring);
-    fitPlot(ring, duration);
+    cb.current.onPlotChange(ring, 'placed');
+    if (fit) fitPlot(ring, duration);
   }
 
   // ---- guided editor: the drawing tool holds the selected band's outline; the plot comes back when editing ends
@@ -441,7 +455,7 @@ export function MapView(p: Props) {
   // ---- reset / draw-new requests
   useEffect(() => {
     if (readyRef.current && drawRef.current && p.load.token > 0) {
-      placePlot(drawRef.current, p.load.ring);
+      placePlot(drawRef.current, p.load.ring, 800, p.load.fit !== false);
       cb.current.onDrawState('edit');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

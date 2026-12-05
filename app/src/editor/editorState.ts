@@ -150,16 +150,5 @@ export const withBands = (d: EditDesign, bands: EditBand[]): EditDesign => ({ ..
 
 export const BAND_USE_LABEL: Record<BandUse, string> = { residential: 'main use', parking: 'parking', retail: 'shops' };
 
-// ---------------------------------------------------------------------------------------------------- history
-
-export interface History { past: EditDesign[]; present: EditDesign; future: EditDesign[] }
+// The editor's undo history is the shared one (history/history.ts), as History<EditDesign> with this cap.
 export const HISTORY_CAP = 50;
-export const startHistory = (d: EditDesign): History => ({ past: [], present: d, future: [] });
-export function push(h: History, d: EditDesign): History {
-  if (d === h.present) return h;
-  return { past: [...h.past, h.present].slice(-HISTORY_CAP), present: d, future: [] };
-}
-export const undo = (h: History): History => (h.past.length ? { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future] } : h);
-export const redo = (h: History): History => (h.future.length ? { past: [...h.past, h.present].slice(-HISTORY_CAP), present: h.future[0], future: h.future.slice(1) } : h);
-/** Replace the present without a new undo step (e.g. while a corner is being dragged). */
-export const replace = (h: History, d: EditDesign): History => ({ ...h, present: d });

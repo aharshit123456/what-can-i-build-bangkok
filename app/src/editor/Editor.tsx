@@ -41,7 +41,7 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
   const fixes = useMemo(() => (r ? suggestFixes(site, d, r) : []), [site, d, r]);
   const fixesFor = (row: string) => fixes.filter((f) => f.row === row);
   const failing = v?.rows.filter((x) => x.status === 'fail') ?? [];
-  const apply = (f: Fix) => { if (!f.apply) return; ed.set(f.apply(d)); setMsg({ text: `Applied: ${f.title}.`, undo: true }); };
+  const apply = (f: Fix) => { if (!f.apply) return; ed.set(f.apply(d), f.title); setMsg({ text: `Applied: ${f.title}.`, undo: true }); };
   const regimeWhy = r ? (r.regime === 'HIGH'
     ? (r.slabHeight >= Y10.highRiseSlab ? `roof slab ${r.slabHeight.toFixed(1)} m ≥ ${Y10.highRiseSlab} m` : `floor area ${fmt(r.totalFloorArea)} m² ≥ ${fmt(Y10.elbGfa)} m²`)
     : `slab ${r.slabHeight.toFixed(1)} m < ${Y10.highRiseSlab} m and ${fmt(r.totalFloorArea)} m² < ${fmt(Y10.elbGfa)} m²`) : '';
@@ -50,11 +50,11 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
       <header className="ed-head">
         <div className="ed-title">
           <span className="ed-kicker">Design editor</span>
-          <input className="ed-dname" value={d.name} aria-label="Design name" onChange={(e) => ed.set({ ...d, name: e.target.value }, true)} />
+          <input className="ed-dname" value={d.name} aria-label="Design name" onChange={(e) => ed.set({ ...d, name: e.target.value }, { merge: true })} />
         </div>
         <div className="ed-actions">
-          <button onClick={ed.undo} disabled={!s.h.past.length} title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button>
-          <button onClick={ed.redo} disabled={!s.h.future.length} title="Redo (Shift+Ctrl/Cmd+Z)" aria-label="Redo">↷</button>
+          <button onClick={ed.undo} disabled={!s.h.past.length} title={ed.undoLabel ? `Undo: ${ed.undoLabel} (Ctrl/Cmd+Z)` : 'Nothing to undo'} aria-label={ed.undoLabel ? `Undo: ${ed.undoLabel}` : 'Undo'}>↶</button>
+          <button onClick={ed.redo} disabled={!s.h.future.length} title={ed.redoLabel ? `Redo: ${ed.redoLabel} (Shift+Ctrl/Cmd+Z)` : 'Nothing to redo'} aria-label={ed.redoLabel ? `Redo: ${ed.redoLabel}` : 'Redo'}>↷</button>
           <button className="primary" onClick={onSave} title="Keep it under My designs for this plot">{s.savedId && !s.dirty ? 'Saved ✓' : 'Save to My designs'}</button>
           {s.dirty && confirmDiscard
             ? <><button className="danger" onClick={onDiscard}>Discard changes</button><button onClick={() => setConfirmDiscard(false)}>Keep editing</button></>
@@ -110,7 +110,7 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
 
       {s.step === 2 && (
         <section className="ed-sec">
-          <BandList site={site} d={d} regime={r?.regime ?? 'LOW'} band={s.band} onSelect={ed.selectBand} onChange={(x) => ed.set(x)} onMsg={(t) => setMsg({ text: t })} />
+          <BandList site={site} d={d} regime={r?.regime ?? 'LOW'} band={s.band} onSelect={ed.selectBand} onChange={(x, label) => ed.set(x, label)} onMsg={(t) => setMsg({ text: t })} />
         </section>
       )}
 
@@ -122,10 +122,10 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
             </select>
           </label>
           <label>{USES[options.use].unit ? `${USES[options.use].unit!.sizeLabel} (m²)` : "Unit size (m²)"}
-            <input type="number" min={20} max={500} value={d.unitSize} onChange={(e) => { const x = Number(e.target.value); if (x >= 20 && x <= 500) ed.set({ ...d, unitSize: x }); }} />
+            <input type="number" min={20} max={500} value={d.unitSize} onChange={(e) => { const x = Number(e.target.value); if (x >= 20 && x <= 500) ed.set({ ...d, unitSize: x }, `Unit size ${x} m²`); }} />
           </label>
           <label>Basement parking
-            <select value={d.basementParking === 'auto' ? 'auto' : d.basementParking === 0 ? 'none' : 'n'} onChange={(e) => ed.set({ ...d, basementParking: e.target.value === 'auto' ? 'auto' : e.target.value === 'none' ? 0 : Math.max(1, r?.stats.parkingRequired ?? 10) })}>
+            <select value={d.basementParking === 'auto' ? 'auto' : d.basementParking === 0 ? 'none' : 'n'} onChange={(e) => ed.set({ ...d, basementParking: e.target.value === 'auto' ? 'auto' : e.target.value === 'none' ? 0 : Math.max(1, r?.stats.parkingRequired ?? 10) }, `Basement parking: ${e.target.value === 'n' ? 'a number of stalls' : e.target.value}`)}>
               <option value="auto">auto: sized to the requirement</option>
               <option value="n">a number of stalls</option>
               <option value="none">none</option>
@@ -133,7 +133,7 @@ export function Editor({ site, ed, view, starts, options, onOptions, onStartPres
           </label>
           {typeof d.basementParking === 'number' && d.basementParking > 0 && (
             <label>Stalls in the basement
-              <input type="number" min={1} max={5000} value={d.basementParking} onChange={(e) => { const x = Math.round(Number(e.target.value)); if (x >= 1 && x <= 5000) ed.set({ ...d, basementParking: x }); }} />
+              <input type="number" min={1} max={5000} value={d.basementParking} onChange={(e) => { const x = Math.round(Number(e.target.value)); if (x >= 1 && x <= 5000) ed.set({ ...d, basementParking: x }, `Basement stalls: ${x}`); }} />
             </label>
           )}
           <p className="hint">Parking on floors you draw (a parking band) counts as provided too. The building type is the app's: changing it here changes it everywhere.</p>

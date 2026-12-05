@@ -1,17 +1,20 @@
-// Editor session state for the app: history, selected band, step; keyboard undo/redo; beforeunload while unsaved.
+// Editor session state for the app: history, selected band, step; beforeunload while unsaved.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { push, redo, replace, startHistory, undo, type EditDesign, type History } from './editorState';
+import { HISTORY_CAP, type EditDesign } from './editorState';
+import { push, redo, redoLabel, replace, startHistory, undo, undoLabel, type History } from '../history/history';
 
 export type EditorStep = 1 | 2 | 3 | 4;
-export interface EditorSession { h: History; band: number | null; step: EditorStep; dirty: boolean; savedId: string | null }
+export interface EditorSession { h: History<EditDesign>; band: number | null; step: EditorStep; dirty: boolean; savedId: string | null }
 
 export interface EditorApi {
   session: EditorSession | null;
   design: EditDesign | null;
   open: (d: EditDesign, step?: EditorStep) => void;
   close: () => void;
-  /** a new undo step (or, with `merge`, replace the present: used while a corner is being dragged) */
-  set: (d: EditDesign, merge?: boolean) => void;
+  /** a new undo step with a label (or, with `merge`, replace the present: used while a corner is being dragged) */
+  set: (d: EditDesign, how?: string | { label?: string; merge?: boolean }) => void;
+  undoLabel: string | null;
+  redoLabel: string | null;
   undo: () => void;
   redo: () => void;
   selectBand: (i: number | null) => void;
@@ -21,12 +24,13 @@ export interface EditorApi {
 
 export function useEditor(): EditorApi {
   const [session, setSession] = useState<EditorSession | null>(null);
-  const open = useCallback((d: EditDesign, step: EditorStep = 2) => setSession({ h: startHistory(d), band: d.bands.length ? 0 : null, step, dirty: false, savedId: null }), []);
+  const open = useCallback((d: EditDesign, step: EditorStep = 2) => setSession({ h: startHistory(d, HISTORY_CAP, 'Open'), band: d.bands.length ? 0 : null, step, dirty: false, savedId: null }), []);
   const close = useCallback(() => setSession(null), []);
-  const set = useCallback((d: EditDesign, merge = false) => setSession((s) => {
+  const set = useCallback((d: EditDesign, how?: string | { label?: string; merge?: boolean }) => setSession((s) => {
     if (!s) return s;
+    const o = typeof how === 'string' ? { label: how } : how ?? {};
     const band = s.band !== null && s.band >= d.bands.length ? (d.bands.length ? d.bands.length - 1 : null) : s.band;
-    return { ...s, h: merge ? replace(s.h, d) : push(s.h, d), band, dirty: true };
+    return { ...s, h: o.merge ? replace(s.h, d) : push(s.h, d, o.label ?? 'Edit design'), band, dirty: true };
   }), []);
   const doUndo = useCallback(() => setSession((s) => (s && s.h.past.length ? fixBand({ ...s, h: undo(s.h), dirty: true }) : s)), []);
   const doRedo = useCallback(() => setSession((s) => (s && s.h.future.length ? fixBand({ ...s, h: redo(s.h), dirty: true }) : s)), []);
@@ -34,21 +38,8 @@ export function useEditor(): EditorApi {
   const setStep = useCallback((step: EditorStep) => setSession((s) => (s ? { ...s, step } : s)), []);
   const markSaved = useCallback((id: string) => setSession((s) => (s ? { ...s, dirty: false, savedId: id } : s)), []);
 
-  const active = !!session;
   const dirty = !!session?.dirty;
-  // Ctrl/Cmd+Z, Shift+Z (and Ctrl+Y); typing fields keep their own undo
-  useEffect(() => {
-    if (!active) return;
-    const k = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-      const key = e.key.toLowerCase();
-      if (key === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); } else if ((key === 'z' && e.shiftKey) || key === 'y') { e.preventDefault(); doRedo(); }
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [active, doUndo, doRedo]);
+  // Cmd/Ctrl+Z is routed by App (history/routeKey.ts): the editor's history while it is open
   useEffect(() => {
     if (!dirty) return;
     const b = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -56,11 +47,12 @@ export function useEditor(): EditorApi {
     return () => window.removeEventListener('beforeunload', b);
   }, [dirty]);
 
-  const design = session?.h.present ?? null;
-  return useMemo(() => ({ session, design, open, close, set, undo: doUndo, redo: doRedo, selectBand, setStep, markSaved }), [session, design, open, close, set, doUndo, doRedo, selectBand, setStep, markSaved]);
+  const design = session?.h.present.state ?? null;
+  const uL = session ? undoLabel(session.h) : null, rL = session ? redoLabel(session.h) : null;
+  return useMemo(() => ({ session, design, open, close, set, undo: doUndo, redo: doRedo, selectBand, setStep, markSaved, undoLabel: uL, redoLabel: rL }), [session, design, open, close, set, doUndo, doRedo, selectBand, setStep, markSaved, uL, rL]);
 }
 
 function fixBand(s: EditorSession): EditorSession {
-  const n = s.h.present.bands.length;
+  const n = s.h.present.state.bands.length;
   return s.band !== null && s.band >= n ? { ...s, band: n ? n - 1 : null } : s;
 }

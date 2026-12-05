@@ -296,6 +296,22 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - **One drag = one undo step:** changes within 600 ms of the previous one replace the present step instead of pushing a new one, and map updates are throttled to every 100 ms.
 - **Browser check** (`scripts/library.mjs` K): Edit a copy → drag a corner 120 px outside the plot → G1 (and 6 other rows) fail → Apply "Clip" → all pass → Cmd+Z → G1 fails again → redo → save → close shows the saved design selected.
 
+## Undo/redo for the plot and settings (2026-12-05, spec `docs/superpowers/specs/2026-12-05-undo-bin-rotate-design.md` §1–§2)
+
+- **One history implementation** (`src/history/history.ts`): labelled steps, a cap, `replace` for drags, coalescing by key within 1 s ("Road width 6 → 12 m" from 6 → 7 → 8 → 12). The editor uses it as `History<EditDesign>` (cap 50) with a label on every operation; the main view as `History<WorkState>` (cap 100).
+- **WorkState** = plot, frontage choice, typed road width, engine options, design parameters (`src/history/useWorkHistory.ts`). `App` reads all five from the history.
+- **Rules that follow from an edit run inside the action** (`settle`), not in effects:
+  - a vertex-count change clears the frontage choice;
+  - a change of governing road clears a typed road width. The old `lastRoad` effect is gone: after an undo it would have wiped out the width the undo restored. If the road is unknown (data not loaded yet), the width is kept, so a `w=` link still applies to the first road found.
+  - a new building type brings its default unit size in the same step (it used to be two setter calls).
+- **One drag = one step:** the gesture lasts while a pointer is held down on the map, and ends on release (the pending frame is flushed first) or terra-draw's select `finish`. Without a held pointer, 400 ms idle ends it.
+  - Found in the browser run: the headless page took about 800 ms per frame during a drag (each change recomputes the site and designs), so an idle-only rule made a 20-move drag into 16 steps. A slow laptop would do the same.
+- **Undo puts the plot back without moving the camera** (`load.fit = false`). The map echoes the ring back through `onPlotChange`; an unchanged ring (within 1e-7°) adds nothing.
+- **Keyboard:** one handler in `App`, routed by the pure `routeKey` (Z, Shift+Z, Ctrl+Y; R and A for rotate later). It ignores text fields (they keep their own undo) and plot drawing. The editor's own listener is gone.
+- **The onboarding tour's changes are not steps** (`setSilently`): the tour sets W and the building type and restores them afterwards.
+- **Feedback:** a toast ("Undid: move corner"), not the message area under the header: the bin needs the same toast with an Undo action.
+- **Browser check** (`scripts/library.mjs` L): drag a corner = one "Move corner" step; Cmd+Z restores the exact ring; the restore adds no step; Shift+Cmd+Z redoes; reset is one step and the panel ↶ undoes it; road width typed 7 → 9 → 14 is one step "Road width 12 → 14 m".
+
 ## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
 
 ### Registries

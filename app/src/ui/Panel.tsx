@@ -70,6 +70,8 @@ interface Props {
   onOpenGuide: () => void;
   /** open the guided editor on a copy of a design (a design of yours: on the design itself), or blank */
   onEdit: (id: string | null) => void;
+  undo: { can: boolean; label: string | null; run: () => void };
+  redo: { can: boolean; label: string | null; run: () => void };
   /** the plot's zone has researched rules (or there is no zone check yet) */
   zoneCovered: boolean;
   zoneName: string | null;
@@ -99,6 +101,8 @@ function wTier(W: number): { text: string; cls: string } {
   return { text: 'W > 20 m: B1 = 2 m · HIGH allowed, any GFA', cls: 'good' };
 }
 
+const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+
 export function Panel(p: Props) {
   const s = p.site;
   const o = p.options;
@@ -109,12 +113,17 @@ export function Panel(p: Props) {
   return (
     <aside className="panel">
       <header>
-        <h1>What can I build here?</h1>
+        <h1>What can I build here?
+          <span className="undo-btns">
+            <button onClick={p.undo.run} disabled={!p.undo.can} title={p.undo.label ? `Undo: ${p.undo.label.toLowerCase()} (${MOD}Z)` : `Nothing to undo (${MOD}Z)`} aria-label={p.undo.label ? `Undo: ${p.undo.label.toLowerCase()}` : 'Undo'}>↶</button>
+            <button onClick={p.redo.run} disabled={!p.redo.can} title={p.redo.label ? `Redo: ${p.redo.label.toLowerCase()} (⇧${MOD}Z)` : `Nothing to redo (⇧${MOD}Z)`} aria-label={p.redo.label ? `Redo: ${p.redo.label.toLowerCase()}` : 'Redo'}>↷</button>
+          </span>
+        </h1>
         {p.helpSlot}
         <JurisdictionBadge covered={p.zoneCovered} zone={p.zoneName} onGuide={p.onOpenGuide} />
         <div className="row small usepick">
           <label data-guide="type">Building type{' '}
-            <select value={o.use} onChange={(e) => { const use = e.target.value as BuildingUse; set({ use }); const u = USES[use].unit; if (u) p.onDp({ ...p.dp, unitSize: u.defaultSize }); }}>
+            <select value={o.use} onChange={(e) => { const use = e.target.value as BuildingUse; set({ use }); /* the app sets the type's default unit size in the same undo step */ }}>
               {USE_ORDER.map((u) => <option key={u} value={u}>{USES[u].label} ({USES[u].thai})</option>)}
             </select>
           </label>
