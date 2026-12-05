@@ -591,7 +591,11 @@ export default function App() {
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   const onCopy = useCallback(async () => {
     try { await navigator.clipboard.writeText(shareUrl); }
-    catch { window.prompt('Copy this link', shareUrl); }
+    catch {
+      // no blocking dialog: the address bar always holds the same link
+      toast.show('Couldn’t copy automatically: the address bar holds the link, copy it from there.');
+      return;
+    }
     // a design saved only in this browser isn't in the link: say so, and offer its file (spec §10.1)
     const local = [selected, compare].find((id) => isLocalOnly(id) && library.some((e) => e.id === id));
     if (local) {

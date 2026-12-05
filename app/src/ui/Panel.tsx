@@ -142,7 +142,7 @@ export function Panel(p: Props) {
       <DesignStrip a={p.pinned.low?.view ?? p.designA} b={p.pinned.high?.view ?? p.designB} selected={p.selected} onSelect={p.onSelect} />
       {(() => {
         // tower feasibility on an estimated road width (spec §10.3)
-        const rp = roadPrompt(p.pinned.high?.view ?? p.designB, p.W, p.wIsUser, p.estimate?.detail ?? null);
+        const rp = roadPrompt(p.pinned.highNote ? p.designB : p.pinned.high?.view ?? p.designB, p.W, p.wIsUser, p.estimate?.detail ?? null);
         if (!rp) return null;
         return (
           <div className={`road-prompt ${rp.kind}`} role="note">

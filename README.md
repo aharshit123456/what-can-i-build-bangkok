@@ -43,8 +43,10 @@ Scope: one zone done properly, **ย.10** (very-high-density residential) of the
   - The panel header shows the coverage: Bangkok · Comprehensive Plan 2556 · ย.10, researched from primary texts. Other zones say "not covered".
 - **Undo/redo** (↶ ↷ in the panel header, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z): dragging, adding or deleting a corner, drawing a new plot, reset, import, road width, frontage, building type and design parameters. One drag is one step; typing a value is one step. Inside the editor the same keys undo design edits.
 - **A bin for deleted designs:** deleting one of *My designs* moves it to the bin; the message offers Undo, and the bin (under the design list) restores it or deletes it for good. Designs are kept in the bin for 30 days.
+- **Estimated road widths are flagged where they matter:** when a tower's feasibility rests on an estimated road width (it fails H1 on it, or passes only if it is right), a line under the design cards says so and *Enter the road width* takes you to a field for the measured right-of-way.
 - **Share and export:**
   - the URL always encodes the current plot and settings;
+  - your own designs are not in the link (they live in your browser): *Copy link* says so and offers the design file;
   - GLB export of the 3D shapes;
   - CSV export of every number and checklist row.
 

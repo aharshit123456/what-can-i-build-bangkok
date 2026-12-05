@@ -336,6 +336,14 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
   - the band ring given to the map was memoised on its reload token only, so after Esc the map got the stale rotated ring back and its echo moved the band. The ring now always follows the band; the token only says when to reload.
 - **Browser check** (`scripts/library.mjs` M): R 90 Enter turns the tower band +90° about its centroid as one labelled step; Cmd+Z puts it back; R with the mouse turns it live and Esc restores it with no step; ↺ 90° on the whole building keeps every band's offset.
 
+## Gap fixes §10.1 and §10.3 (2026-12-05, undo-bin-rotate spec)
+
+- **§10.1 Local-only designs in a share link:** `isLocalOnly(sel)` in `share.ts` (`my-<n>`). *Copy link* with one of *My designs* selected (or as the compare pick) copies the link as usual and shows a 12 s toast: saved only in this browser, the link opens the plot and settings, [Download design]. The tooltip says so too. A recipient whose browser doesn't have `sel=my-<n>` gets "This link points at a design saved in someone else's browser…" (before, nothing was selected and nothing was said); if it is in their own bin, they are told to restore it.
+- **§10.3 Estimated road width:** `roadPrompt(view, W, wIsUser, detail)` in `ui/roadPrompt.ts` (tested). It reads the high-rise card's H1 row and `wIsUser`, no new rule logic: H1 fails with an estimated W < 10 m → "The road width is estimated (6 m, from the road class, residential). A tower needs at least 10 m. Measure the right-of-way, then [Enter the road width]"; an estimated W ≥ 10 m with a passing tower → "This tower passes only if the estimated 12 m road width is right."
+  - The prompt sits under the two design cards (the cards are buttons, so it can't go inside one).
+  - The road width was a slider only; a number field "Measured right-of-way: [ ] m" was added for a typed value (Enter or leaving the field applies it, one undo step). The prompt's button scrolls to it and focuses it.
+- **Test runs in parallel:** the browser scripts take `CDP_PORT` (each had a fixed Chrome debugging port).
+
 ## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
 
 ### Registries
