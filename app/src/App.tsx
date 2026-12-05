@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useAfterPaint } from './useAfterPaint';
 import type { Feature, FeatureCollection } from 'geojson';
 import { MapView, type CameraPreset, type DesignId } from './map/MapView';
 import { Panel } from './ui/Panel';
@@ -201,29 +202,38 @@ export default function App() {
   }, { coalesceKey: `dp.${changedKey(dp, d) ?? ''}` }), [work.set, dp]); // eslint-disable-line react-hooks/exhaustive-deps
   const silently = work.setSilently;
 
+  // The site, the designs and the library follow the inputs one frame late: a slider, a select or a dragged corner
+  // paints first, then the heavy recompute runs, at most once per frame (useAfterPaint). When the input stops they
+  // are computed from the latest values, exactly as before.
+  const heavyIn = useMemo(() => ({ plotLocal, frontEdge, W, options, dp }), [plotLocal, frontEdge, W, options, dp]);
+  const lag = useAfterPaint(heavyIn);
   const site: SiteResult | null = useMemo(() => {
     try {
-      return computeSite({ plot: plotLocal, frontEdge, roadWidth: W, options });
+      return computeSite({ plot: lag.plotLocal, frontEdge: lag.frontEdge, roadWidth: lag.W, options: lag.options });
     } catch (e) {
       console.error(e);
       return null;
     }
-  }, [plotLocal, frontEdge, W, options]);
+  }, [lag.plotLocal, lag.frontEdge, lag.W, lag.options]);
+  const siteDp = lag.dp; // the design parameters the site's designs are built with
 
   // A design that throws must not take the page down: the card shows the error instead.
   const [designError, setDesignError] = useState<string | null>(null);
   const safe = (f: () => ReturnType<typeof designA>) => { try { return f(); } catch (e) { console.error(e); return null; } };
-  const dA = useMemo(() => (site ? safe(() => designA(site, dp)) : null), [site, dp]);
-  const dB = useMemo(() => (site ? safe(() => designB(site, dp)) : null), [site, dp]);
+  const dA = useMemo(() => (site ? safe(() => designA(site, siteDp)) : null), [site, siteDp]);
+  const dB = useMemo(() => (site ? safe(() => designB(site, siteDp)) : null), [site, siteDp]);
   useEffect(() => {
     setDesignError(site && (!dA || !dB) ? `The ${!dA ? 'low-rise' : 'high-rise'} starter design could not be computed for this plot (engine error). Try simplifying the plot.` : null);
   }, [site, dA, dB]);
   const wEstimated = wOverride === null;
   wShown.current = W;
   const zone = useMemo(() => (zoning.length ? checkZone(plot, zoning) : null), [plot, zoning]);
+  // a new object only when a value changes: a dragged corner gives a new zone check on every move, almost always
+  // with the same answer, and a new ctx would re-judge both designs and rebuild their 3D massing
+  const ctxKey = zone ? JSON.stringify([zone.zone, zone.category, zone.crossesBoundary, zone.otherZones, !!frontCand]) : '';
   const ctx: SiteContext | undefined = useMemo(
     () => (zone ? { zone: zone.zone, category: zone.category, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
-    [zone, frontCand],
+    [ctxKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const viewA: DesignView | null = useMemo(() => (site && dA ? { d: dA, v: designVerdict(dA, site, wEstimated, ctx) } : null), [site, dA, wEstimated, ctx]);
   const viewB: DesignView | null = useMemo(() => (site && dB ? { d: dB, v: designVerdict(dB, site, wEstimated, ctx) } : null), [site, dB, wEstimated, ctx]);
@@ -235,25 +245,40 @@ export default function App() {
   const mineChecked = useMemo(() => {
     if (!site) return [];
     return mine.filter((m) => m.plot === plotHash && !inBin(m)).map((m) => {
-      try { const { d, note } = evaluateFile(site, frame, m.id, m.file, dp.unitSize); return { m, d: d as DesignResult | null, note, error: undefined as string | undefined }; }
+      try { const { d, note } = evaluateFile(site, frame, m.id, m.file, siteDp.unitSize); return { m, d: d as DesignResult | null, note, error: undefined as string | undefined }; }
       catch (e) { console.error(e); return { m, d: null, note: '', error: `could not be checked: ${(e as Error).message ?? e}` }; }
     });
-  }, [site, frame, mine, plotHash, dp.unitSize]);
+  }, [site, frame, mine, plotHash, siteDp.unitSize]);
 
   // ---- starter library (spec §3): all presets checked without meshes, debounced 150 ms after an edit.
   // A and B come from the live designs above, so the pinned/tour designs are never stale.
+  // While a pointer is held on the map (a plot corner being dragged), the re-check waits: it starts on release.
   const [presetRes, setPresetRes] = useState<{ site: SiteResult; dp: DesignParams; res: PresetResult[] } | null>(null);
+  const mapHeld = useRef(false);
+  const presetWaiting = useRef(false);
+  const [presetKick, setPresetKick] = useState(0);
+  const presetLive = useRef(presetRes);
+  presetLive.current = presetRes;
   useEffect(() => {
     if (!site) { setPresetRes(null); return; }
+    const done = presetLive.current;
+    if (done && done.site === site && done.dp === siteDp) return; // already checked (a release after a pan)
+    if (mapHeld.current) { presetWaiting.current = true; return; }
     let cancel = () => {};
     const t = setTimeout(() => {
-      try { cancel = runPresetsSliced(site, dp, (res) => setPresetRes({ site, dp, res })); } catch (e) { console.error(e); }
+      try { cancel = runPresetsSliced(site, siteDp, (res) => setPresetRes({ site, dp: siteDp, res }), undefined, undefined, () => mapHeld.current); } catch (e) { console.error(e); }
     }, 150);
     return () => { clearTimeout(t); cancel(); };
-  }, [site, dp]);
+  }, [site, siteDp, presetKick]);
+  const onMapGestureStart = useCallback(() => { mapHeld.current = true; work.gestureStart(); }, [work.gestureStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onMapGestureEnd = useCallback(() => {
+    mapHeld.current = false;
+    work.gestureEnd();
+    if (presetWaiting.current) { presetWaiting.current = false; setPresetKick((k) => k + 1); }
+  }, [work.gestureEnd]); // eslint-disable-line react-hooks/exhaustive-deps
   const library: LibEntry[] = useMemo(() => {
     if (!site) return [];
-    const res = presetRes && presetRes.site === site && presetRes.dp === dp ? presetRes.res : [];
+    const res = presetRes && presetRes.site === site && presetRes.dp === siteDp ? presetRes.res : [];
     const live = res.map((r) => (r.id === 'A' && dA ? { ...r, design: dA } : r.id === 'B' && dB ? { ...r, design: dB } : r));
     if (!live.length) {
       // before the first library run: just A and B, so the cards never flash empty
@@ -265,7 +290,7 @@ export default function App() {
       intent: `Your design (${sourceLabel(m.file.source)})`, notes: note, view: d ? { d, v: verdict(d) } : null, error,
     }));
     return rankEntries([...mineEntries, ...presetEntries(live, verdict)]);
-  }, [site, dp, presetRes, dA, dB, wEstimated, ctx, mineChecked]);
+  }, [site, siteDp, presetRes, dA, dB, wEstimated, ctx, mineChecked]);
   const pinned = useMemo(() => (site ? pinnedPair(library, site) : { low: null, high: null, highNote: null }), [library, site]);
   const byId = useCallback((id: string | null) => (id ? library.find((e) => e.id === id) ?? null : null), [library]);
   const selView = byId(selected)?.view ?? (selected === 'A' ? viewA : selected === 'B' ? viewB : null);
@@ -773,8 +798,8 @@ export default function App() {
         fitToken={fitToken}
         plot={plot}
         onPlotChange={onPlotChange}
-        onPlotGestureEnd={work.gestureEnd}
-        onPlotGestureStart={work.gestureStart}
+        onPlotGestureEnd={onMapGestureEnd}
+        onPlotGestureStart={onMapGestureStart}
         onEdgeClick={(e) => setEdgeOverride(e)}
         onDrawState={setDrawState}
         buildings={buildings}

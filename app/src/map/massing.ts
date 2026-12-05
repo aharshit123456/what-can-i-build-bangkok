@@ -203,6 +203,17 @@ export function polysArea(polys: Polys): number {
  * box on the top roof.
  */
 export function buildMassing(d: DesignResult, sky: SkyPlane, pal: Palette): MassingData | null {
+  // a pure function of its arguments: the 3D view asks again for the same design whenever only its verdict object
+  // is new (a dragged corner, a new road width before the designs follow), so the last result per design is kept
+  const hit = lastMassing.get(d);
+  if (hit && hit.sky === sky && hit.pal === pal) return hit.m;
+  const m = buildMassingNow(d, sky, pal);
+  lastMassing.set(d, { sky, pal, m });
+  return m;
+}
+const lastMassing = new WeakMap<DesignResult, { sky: SkyPlane; pal: Palette; m: MassingData | null }>();
+
+function buildMassingNow(d: DesignResult, sky: SkyPlane, pal: Palette): MassingData | null {
   if (!d.floors.length) return null;
   const B = new Builder();
   const S = new Scope();

@@ -536,16 +536,19 @@ export function runPresets(site: SiteResult, dp: DesignParams, withMesh: (id: st
  * runPresets spread over several tasks, so the browser can paint between presets: all 20 in one task took
  * up to 164 ms after an edit (profiled 2026-12-05), a visible hitch. Each slice runs whole presets for about
  * `sliceMs`, then yields. Results arrive once, in preset order, through `done`. Returns a cancel function.
+ * While `paused()` is true no preset runs.
  */
 export function runPresetsSliced(
   site: SiteResult, dp: DesignParams, done: (res: PresetResult[]) => void,
-  withMesh: (id: string) => boolean = () => false, sliceMs = 8,
+  withMesh: (id: string) => boolean = () => false, sliceMs = 8, paused: () => boolean = () => false,
 ): () => void {
   let cancelled = false;
   let i = 0;
   const out: PresetResult[] = [];
   const step = () => {
     if (cancelled) return;
+    // `paused` (a plot corner is held): look again in 100 ms, without running a preset
+    if (paused()) { setTimeout(step, 100); return; }
     const t0 = performance.now();
     while (i < PRESETS.length && performance.now() - t0 < sliceMs) out.push(runPreset(PRESETS[i++], site, dp, withMesh));
     if (i < PRESETS.length) yieldThen(step);
