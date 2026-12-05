@@ -529,29 +529,61 @@ function dMin(c: Ctx, base: CrossSection): number {
 
 /** Build and check every preset. A preset that throws is reported as an error; the others are unaffected. */
 export function runPresets(site: SiteResult, dp: DesignParams, withMesh: (id: string) => boolean = () => false): PresetResult[] {
-  return PRESETS.map((p) => {
-    const base = { id: p.id, name: p.name, family: p.family, intent: p.intent, design: null, bands: [] as LocalBand[], notes: '' };
-    const S = new Scope();
-    try {
-      const out = p.build({ S, site, dp, withMesh: withMesh(p.id) });
-      if ('notApplicable' in out) return { ...base, notApplicable: out.notApplicable };
-      if ('result' in out) {
-        const d = out.result;
-        return { ...base, design: d, bands: bandsFromFloors(d.floors, (f) => (f.use === 'parking' ? 'Podium' : f.use === 'retail' ? 'Shops' : p.id === 'B' ? 'Tower' : 'Floors')) };
-      }
-      const floors = floorsOf(out.bands);
-      const d = evaluateDesign(site, {
-        id: p.id, name: p.name, floors, unitSize: dp.unitSize, basementParking: out.basementParking,
-        binding: out.binding && out.binding.rule !== 'cap' ? out.binding : out.binding?.rule === 'cap' ? { rule: 'B2', note: '150-storey guard reached' } : undefined,
-        regimeHint: out.regimeHint, towerPlate: out.towerPlate ?? null, withMesh: withMesh(p.id),
-      });
-      return { ...base, design: d, bands: out.bands, notes: out.notes ?? '' };
-    } catch (e) {
-      return { ...base, error: typeof e === 'number' ? `geometry kernel error (${e})` : (e as Error).message ?? String(e) };
-    } finally {
-      S.free();
+  return PRESETS.map((p) => runPreset(p, site, dp, withMesh));
+}
+
+/**
+ * runPresets spread over several tasks, so the browser can paint between presets: all 20 in one task took
+ * up to 164 ms after an edit (profiled 2026-12-05), a visible hitch. Each slice runs whole presets for about
+ * `sliceMs`, then yields. Results arrive once, in preset order, through `done`. Returns a cancel function.
+ */
+export function runPresetsSliced(
+  site: SiteResult, dp: DesignParams, done: (res: PresetResult[]) => void,
+  withMesh: (id: string) => boolean = () => false, sliceMs = 8,
+): () => void {
+  let cancelled = false;
+  let i = 0;
+  const out: PresetResult[] = [];
+  const step = () => {
+    if (cancelled) return;
+    const t0 = performance.now();
+    while (i < PRESETS.length && performance.now() - t0 < sliceMs) out.push(runPreset(PRESETS[i++], site, dp, withMesh));
+    if (i < PRESETS.length) yieldThen(step);
+    else done(out);
+  };
+  yieldThen(step);
+  return () => { cancelled = true; };
+}
+
+/** Run `f` in a new task without setTimeout's 4 ms clamp. */
+function yieldThen(f: () => void): void {
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => { ch.port1.close(); f(); };
+  ch.port2.postMessage(null);
+}
+
+function runPreset(p: Preset, site: SiteResult, dp: DesignParams, withMesh: (id: string) => boolean): PresetResult {
+  const base = { id: p.id, name: p.name, family: p.family, intent: p.intent, design: null, bands: [] as LocalBand[], notes: '' };
+  const S = new Scope();
+  try {
+    const out = p.build({ S, site, dp, withMesh: withMesh(p.id) });
+    if ('notApplicable' in out) return { ...base, notApplicable: out.notApplicable };
+    if ('result' in out) {
+      const d = out.result;
+      return { ...base, design: d, bands: bandsFromFloors(d.floors, (f) => (f.use === 'parking' ? 'Podium' : f.use === 'retail' ? 'Shops' : p.id === 'B' ? 'Tower' : 'Floors')) };
     }
-  });
+    const floors = floorsOf(out.bands);
+    const d = evaluateDesign(site, {
+      id: p.id, name: p.name, floors, unitSize: dp.unitSize, basementParking: out.basementParking,
+      binding: out.binding && out.binding.rule !== 'cap' ? out.binding : out.binding?.rule === 'cap' ? { rule: 'B2', note: '150-storey guard reached' } : undefined,
+      regimeHint: out.regimeHint, towerPlate: out.towerPlate ?? null, withMesh: withMesh(p.id),
+    });
+    return { ...base, design: d, bands: out.bands, notes: out.notes ?? '' };
+  } catch (e) {
+    return { ...base, error: typeof e === 'number' ? `geometry kernel error (${e})` : (e as Error).message ?? String(e) };
+  } finally {
+    S.free();
+  }
 }
 
 export const PRESET_IDS = PRESETS.map((p) => p.id);

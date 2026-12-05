@@ -9,8 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "breakit": "node scripts/breakit.mjs",
-    "profile": "node scripts/profile-session.mjs"
+    "breakit": "node scripts/breakit.mjs"
   },
   "dependencies": {
     "manifold-3d": "^3.5.5",

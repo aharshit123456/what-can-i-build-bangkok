@@ -5,9 +5,8 @@ import { Panel } from './ui/Panel';
 import { LocalFrame, type LngLat } from './geo/projection';
 import { isSelfIntersecting, pointInRing } from './geo/polygon';
 import { computeSite } from './engine/envelope';
-import { timed } from './perf';
 import { designA, designB, type DesignParams } from './engine/designs';
-import { runPresets, bandsFromFloors, type PresetResult } from './design/presets';
+import { runPresetsSliced, bandsFromFloors, type PresetResult } from './design/presets';
 import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
 import { fromLocalBands, lngLatOf } from './design/convert';
@@ -160,7 +159,7 @@ export default function App() {
 
   const site: SiteResult | null = useMemo(() => {
     try {
-      return timed('computeSite', () => computeSite({ plot: plotLocal, frontEdge, roadWidth: W, options }));
+      return computeSite({ plot: plotLocal, frontEdge, roadWidth: W, options });
     } catch (e) {
       console.error(e);
       return null;
@@ -170,8 +169,8 @@ export default function App() {
   // A design that throws must not take the page down: the card shows the error instead.
   const [designError, setDesignError] = useState<string | null>(null);
   const safe = (f: () => ReturnType<typeof designA>) => { try { return f(); } catch (e) { console.error(e); return null; } };
-  const dA = useMemo(() => (site ? safe(() => timed('designA', () => designA(site, dp))) : null), [site, dp]);
-  const dB = useMemo(() => (site ? safe(() => timed('designB', () => designB(site, dp))) : null), [site, dp]);
+  const dA = useMemo(() => (site ? safe(() => designA(site, dp)) : null), [site, dp]);
+  const dB = useMemo(() => (site ? safe(() => designB(site, dp)) : null), [site, dp]);
   useEffect(() => {
     setDesignError(site && (!dA || !dB) ? `The ${!dA ? 'low-rise' : 'high-rise'} starter design could not be computed for this plot (engine error). Try simplifying the plot.` : null);
   }, [site, dA, dB]);
@@ -201,10 +200,11 @@ export default function App() {
   const [presetRes, setPresetRes] = useState<{ site: SiteResult; dp: DesignParams; res: PresetResult[] } | null>(null);
   useEffect(() => {
     if (!site) { setPresetRes(null); return; }
+    let cancel = () => {};
     const t = setTimeout(() => {
-      try { setPresetRes({ site, dp, res: timed('runPresets', () => runPresets(site, dp)) }); } catch (e) { console.error(e); }
+      try { cancel = runPresetsSliced(site, dp, (res) => setPresetRes({ site, dp, res })); } catch (e) { console.error(e); }
     }, 150);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); cancel(); };
   }, [site, dp]);
   const library: LibEntry[] = useMemo(() => {
     if (!site) return [];

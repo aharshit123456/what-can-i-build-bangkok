@@ -13,8 +13,31 @@ function polysOf(f: ZoneFeature): LngLat[][][] {
   return f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
 }
 
+// Bounding-box index, built once per zoning array: the ray-cast test only runs on the few polygons whose
+// box contains the point, not on all ~500 (that full scan made plot dragging stutter: profiled 2026-12-05).
+interface ZonePoly { f: ZoneFeature; poly: Vec2[][]; w: number; s: number; e: number; n: number }
+const zoneIndex = new WeakMap<ZoneFeature[], ZonePoly[]>();
+function indexOf(features: ZoneFeature[]): ZonePoly[] {
+  let idx = zoneIndex.get(features);
+  if (idx) return idx;
+  idx = [];
+  for (const f of features) {
+    for (const poly of polysOf(f)) {
+      let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+      for (const [x, y] of poly[0] ?? []) { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+      idx.push({ f, poly: poly as Vec2[][], w, s, e, n });
+    }
+  }
+  zoneIndex.set(features, idx);
+  return idx;
+}
+
 export function zoneAt(p: LngLat, features: ZoneFeature[]): ZoneFeature | null {
-  for (const f of features) for (const poly of polysOf(f)) if (pointInPolygon(p as Vec2, poly as Vec2[][])) return f;
+  const [x, y] = p;
+  for (const z of indexOf(features)) {
+    if (x < z.w || x > z.e || y < z.s || y > z.n) continue;
+    if (pointInPolygon(p as Vec2, z.poly)) return z.f;
+  }
   return null;
 }
 

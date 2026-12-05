@@ -12,7 +12,6 @@ import type { DesignResult } from '../engine/designs';
 import type { Verdict } from '../engine/verdict';
 import { fmt } from '../engine/limits';
 import { buildMassing, hatch, PALETTE_A, PALETTE_B } from './massing';
-import { timed } from '../perf';
 
 export interface SceneVisibility {
   low: boolean;
@@ -253,10 +252,43 @@ export class ThreeLayer implements CustomLayerInterface {
     this.renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext, antialias: true });
     this.renderer.autoClear = false;
     this.renderer.localClippingEnabled = true;
+    // Shader checks query the GPU synchronously; keep them for development only.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    this.warmUpShaders();
     this.labels = new Labels(map.getContainer());
     this.labels.revealOf = (g) => (g in this.reveal ? this.reveal[g as RevealKey] : 1);
     this.rebuildSiteLabels();
     this.rebuildDesigns();
+  }
+
+  /**
+   * Compile every material's shader program in the background as soon as the layer exists. Otherwise the
+   * first frame that shows an envelope, a design or a failing (ghost) design blocks the main thread while
+   * the GPU compiles (profiled 2026-12-05: 0.3–1 s stalls when the tour and the first designs appeared).
+   * compile() keys programs on the real materials, lights and clipping planes, so stand-in objects that
+   * share those materials produce exactly the programs the scene uses later. Not awaited: rendering goes on,
+   * and a program that isn't ready yet is simply waited for as before.
+   */
+  private warmUpShaders(): void {
+    const r = this.renderer;
+    if (!r) return;
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    tri.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    const warm = new THREE.Group();
+    const all: THREE.Material[] = [this.mats, this.dmats.A, this.dmats.B].flatMap((o) => Object.values(o) as THREE.Material[]);
+    for (const m of all) warm.add((m as THREE.LineBasicMaterial).isLineBasicMaterial ? new THREE.LineSegments(tri, m) : new THREE.Mesh(tri, m));
+    this.root.add(warm);
+    try {
+      // compile() runs synchronously inside compileAsync and collects the materials; the objects can go at once
+      r.compileAsync(this.scene, this.camera).catch(() => {});
+    } catch (e) {
+      console.warn('shader warm-up skipped', e);
+    } finally {
+      this.root.remove(warm);
+      tri.dispose();
+    }
   }
 
   onRemove(): void {
@@ -275,9 +307,9 @@ export class ThreeLayer implements CustomLayerInterface {
     this.camera.projectionMatrix = m.multiply(this.model);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     this.renderer.resetState();
-    timed('three.render', () => this.renderer!.render(this.scene, this.camera));
+    this.renderer.render(this.scene, this.camera);
     const c = this.map.getCanvas();
-    timed('labels.place', () => this.labels?.place(this.camera.projectionMatrix, c.clientWidth, c.clientHeight, this.vis));
+    this.labels?.place(this.camera.projectionMatrix, c.clientWidth, c.clientHeight, this.vis);
   }
 
   setVisibility(v: SceneVisibility): void {
@@ -352,7 +384,7 @@ export class ThreeLayer implements CustomLayerInterface {
       if (!view || !site) continue;
       const { d, v } = view;
       const mats = this.dmats[id];
-      const massing = timed('buildMassing', () => buildMassing(d, site.sky, id === 'A' ? PALETTE_A : PALETTE_B));
+      const massing = buildMassing(d, site.sky, id === 'A' ? PALETTE_A : PALETTE_B);
       const failing = v.status === 'fail';
       if (massing) {
         const geom = new THREE.BufferGeometry();
