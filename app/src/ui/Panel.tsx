@@ -11,6 +11,7 @@ import { RULES, RULE_COLORS, PROFILE, type RuleDef } from '../rules/y10';
 import { USES, USE_ORDER, type BuildingUse } from '../rules/uses';
 import type { FrontageCandidate, WidthEstimate, ZoneCheck } from '../data/site';
 import { roadName } from '../data/site';
+import { zoneLabel } from '../data/zoneLabel';
 import type { ViewMode } from '../App';
 import type { LibEntry, Pinned } from '../design/library';
 import { LibraryList, CompareDiff } from './Library';
@@ -79,7 +80,12 @@ interface Props {
   redo: { can: boolean; label: string | null; run: () => void };
   /** the plot's zone has researched rules (or there is no zone check yet) */
   zoneCovered: boolean;
+  /** the plot's zone in plain words ("ย.9 · high-density residential") */
   zoneName: string | null;
+  /** plot outside ย.10 (or across a boundary: 'zone') or outside the mapped area ('data'): move it; the last move's result */
+  move: { kind: 'zone' | 'data' | null; note: { kind: 'moved' | 'tooLarge'; text: string } | null; run: () => void };
+  showZoneAreas: boolean;
+  onShowZoneAreas: (b: boolean) => void;
   onOpenGallery: () => void;
   dp: DesignParams;
   onDp: (d: DesignParams) => void;
@@ -142,6 +148,7 @@ export function Panel(p: Props) {
       </header>
       {p.loadError && <div className="warn">Data failed to load: {p.loadError}</div>}
       <DesignStrip a={p.pinned.low?.view ?? p.designA} b={p.pinned.high?.view ?? p.designB} selected={p.selected} onSelect={p.onSelect} />
+      <ZoneMove move={p.move} zone={p.zone} onDefault={p.onReset} />
       {(() => {
         // tower feasibility on an estimated road width (spec §10.3)
         const rp = roadPrompt(p.pinned.highNote ? p.designB : p.pinned.high?.view ?? p.designB, p.W, p.wIsUser, p.estimate?.detail ?? null);
@@ -186,7 +193,7 @@ export function Panel(p: Props) {
       <Section title="2 · Zone (2013 plan)">
         {!p.zone ? <div className="hint">loading zoning…</div> : (
           <>
-            <div className={`zone ${isY10 ? 'good' : 'bad'}`}>{p.zone.zone ?? 'outside the zoning data'} {p.zone.category ? `(${p.zone.category})` : ''}</div>
+            <div className={`zone ${isY10 ? 'good' : 'bad'}`}>{p.zone.zone ? zoneLabel(p.zone.zone, p.zone.category) : 'outside the zoning data'}</div>
             {!isY10 && <div className="warn">Rules only encoded for ย.10. The numbers below still use ย.10 rules.</div>}
             {p.zone.crossesBoundary && <div className="warn">The plot crosses a zone boundary (also touches {p.zone.otherZones.join(', ')}). Using the zone at the centroid (G4).</div>}
             <div className="hint">Point-in-polygon of the plot centroid. Zoning polygons: Kanesuan/KNS.MAP (unofficial, S2).</div>
@@ -236,6 +243,9 @@ export function Panel(p: Props) {
           <label className="chk"><input type="checkbox" checked={p.showSky} onChange={(e) => p.onShowSky(e.target.checked)} /> sky plane</label>
           <label className="chk"><input type="checkbox" checked={p.showDesigns} onChange={(e) => p.onShowDesigns(e.target.checked)} /> designs</label>
           <label className="chk"><input type="checkbox" checked={p.showLabels} onChange={(e) => p.onShowLabels(e.target.checked)} /> 3D labels</label>
+          <label className="chk" title={`Where ${PROFILE.zone} is in the 2013 plan (unofficial digitisation). On by itself while the plot is outside ${PROFILE.zone}.`}>
+            <input type="checkbox" className="zone-areas-chk" checked={p.showZoneAreas} onChange={(e) => p.onShowZoneAreas(e.target.checked)} /> Show {PROFILE.zone} areas
+          </label>
         </div>
         <div className="row presets">
           <span className="hint">Camera</span>
@@ -542,6 +552,26 @@ function Legend() {
       <div><i style={{ background: '#e11d48' }} />frontage (governing road edge)</div>
     </div>
   );
+}
+
+/** Under the verdicts: move a plot that is outside ย.10 (or the mapped area) to the nearest spot that fits (spec §10.5). */
+function ZoneMove({ move, zone, onDefault }: { move: Props['move']; zone: ZoneCheck | null; onDefault: () => void }) {
+  const Z = PROFILE.zone;
+  if (move.note?.kind === 'tooLarge') {
+    return <div className="zone-move" role="note">{move.note.text} <button className="link" onClick={onDefault}>Use the default plot</button></div>;
+  }
+  if (move.kind) {
+    const why = move.kind === 'data' ? '3D buildings and roads are mapped around Thong Lo and Ekkamai only.'
+      : zone?.zone === Z ? `Part of the plot is in ${zone.otherZones.join(', ')}.` : `The rules are encoded for ${Z} only.`;
+    return (
+      <div className="zone-move" role="note">
+        {why}<br />
+        <button className="primary zone-move-btn" onClick={move.run}>{move.kind === 'data' ? 'Move into the mapped area' : `Move to a ${Z} plot nearby`}</button>
+      </div>
+    );
+  }
+  if (move.note?.kind === 'moved') return <div className="zone-move done" role="status">{move.note.text} Undo puts it back ({MOD}Z).</div>;
+  return null;
 }
 
 function JurisdictionBadge({ covered, zone, onGuide }: { covered: boolean; zone: string | null; onGuide: () => void }) {

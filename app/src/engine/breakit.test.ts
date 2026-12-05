@@ -40,6 +40,9 @@ describe('break-it regressions', () => {
       expect(v.status).toBe('fail');
       expect(v.headline).toMatch(/NOT ASSESSED/);
     }
+    // the zone is named in plain words, from the data's category (spec §10.5)
+    expect(designVerdict(a, site, false, ctx({ zone: 'ย.9', category: 'residential_high' })).headline)
+      .toBe('NOT ASSESSED: this plot is in ย.9 (high-density residential). The rules are encoded for ย.10 only; the figures below use ย.10 rules for illustration.');
   });
   it('a plot across a zone boundary, or with no road found, is at best conditional', () => {
     const site = computeSite({ plot: rect(40, 50), frontEdge: 0, roadWidth: 12, options: DEFAULT_OPTIONS });

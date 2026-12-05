@@ -30,6 +30,8 @@ import {
   buildingHeight, checkZone, estimateRoadWidth, projectRoads, rankFrontage,
   type RoadFeature, type ZoneFeature,
 } from './data/site';
+import { placeInZone } from './data/placeInZone';
+import { zoneLabel } from './data/zoneLabel';
 import type { DesignView, SceneVisibility } from './map/ThreeLayer';
 import { DEFAULT_PLOT } from './defaultPlot';
 import { decodeShare, encodeShare, isLocalOnly, type ViewMode } from './share';
@@ -208,7 +210,7 @@ export default function App() {
   wShown.current = W;
   const zone = useMemo(() => (zoning.length ? checkZone(plot, zoning) : null), [plot, zoning]);
   const ctx: SiteContext | undefined = useMemo(
-    () => (zone ? { zone: zone.zone, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
+    () => (zone ? { zone: zone.zone, category: zone.category, supportedZone: DEFAULT_JURISDICTION.zone, crossesBoundary: zone.crossesBoundary, otherZones: zone.otherZones, roadFound: !!frontCand } : undefined),
     [zone, frontCand],
   );
   const viewA: DesignView | null = useMemo(() => (site && dA ? { d: dA, v: designVerdict(dA, site, wEstimated, ctx) } : null), [site, dA, wEstimated, ctx]);
@@ -281,6 +283,17 @@ export default function App() {
     [plot, dataBbox],
   );
 
+  // ---- plots outside ย.10 or outside the mapped area (undo-bin-rotate spec §10.5)
+  const Y10 = DEFAULT_JURISDICTION.zone;
+  const outsideZone = !!zone && (zone.zone !== Y10 || zone.crossesBoundary);
+  // "Show ย.10 areas": on by itself while the plot is outside ย.10 (unless switched off there); the user's own choice otherwise
+  const [areasChoice, setAreasChoice] = useState(false);
+  const [areasOutside, setAreasOutside] = useState<boolean | null>(null);
+  useEffect(() => { if (!outsideZone) setAreasOutside(null); }, [outsideZone]);
+  const showZoneAreas = outsideZone ? areasOutside ?? true : areasChoice;
+  const onShowZoneAreas = useCallback((b: boolean) => (outsideZone ? setAreasOutside(b) : setAreasChoice(b)), [outsideZone]);
+  const moveKind: 'zone' | 'data' | null = !zone || !zoning.length || !dataBbox ? null : outsideZone ? 'zone' : outsideData ? 'data' : null;
+
   const hiddenBuildingIds = useMemo(() => {
     if (!buildings) return [];
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -332,6 +345,22 @@ export default function App() {
     work.set((s) => ({ ...s, plot: ring, edgeOverride: null, wOverride: null }), label);
     setLoad((l) => ({ ring, token: l.token + 1, fit: true }));
   }, [work.set]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the result of the last move, shown while the plot is still the one it applies to
+  const [moveNote, setMoveNote] = useState<{ kind: 'moved' | 'tooLarge'; plot: LngLat[]; text: string } | null>(null);
+  const moveIntoZone = useCallback(() => {
+    if (!dataBbox || !zoning.length || !moveKind) return;
+    const moved = placeInZone(plot, zoning, Y10, dataBbox);
+    if (!moved) { setMoveNote({ kind: 'tooLarge', plot, text: `This plot is too large to fit inside a ${Y10} area here.` }); return; }
+    // terra-draw refuses coordinates with more than 9 decimals: round to ~1 mm
+    const ring = moved.map(([x, y]) => [Math.round(x * 1e8) / 1e8, Math.round(y * 1e8) / 1e8] as LngLat);
+    const c = (r: LngLat[]) => r.map((q) => frame.toLocal(q)).reduce((a, q) => [a[0] + q[0] / r.length, a[1] + q[1] / r.length], [0, 0]);
+    const [a, b] = [c(plot), c(ring)];
+    const dist = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10) * 10;
+    setImportMsg(null);
+    placeImported(ring, moveKind === 'data' ? 'Move plot into the mapped area' : `Move plot into ${Y10}`);
+    setMoveNote({ kind: 'moved', plot: ring, text: `Moved the plot about ${dist} m into ${moveKind === 'data' ? `the mapped area (${Y10})` : Y10}. Its frontage and road width are estimated again: check them.` });
+  }, [dataBbox, zoning, moveKind, plot, Y10, frame, placeImported]);
+  const move = { kind: moveKind, note: moveNote && sameRing(moveNote.plot, plot) ? moveNote : null, run: moveIntoZone };
   // ---- design files: import (JSON) and export (spec §6.1, §1 "Export")
   const importDesign = useCallback((file: DesignFile, loadPlot: boolean, from: string) => {
     let target = plot;
@@ -691,6 +720,8 @@ export default function App() {
 
   // dev-only hook for scripted checks (headless screenshots): window.__gm.preset('street') etc.
   const libLive = useRef({ library, designFileOf, mine });
+  const showLive = useRef(showZoneAreas);
+  showLive.current = showZoneAreas;
   libLive.current = { library, designFileOf, mine };
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -702,6 +733,7 @@ export default function App() {
       mine: () => libLive.current.mine,
       editor: () => ({ session: edRef.current.session, design: edRef.current.design, view: edLive.current, undoLabel: edRef.current.undoLabel, steps: edRef.current.session?.h.past.length ?? 0, select: (i: number) => edRef.current.selectBand(i) }),
       toLngLat: (q: [number, number]) => frame.toLngLat(q),
+      zoneAreas: () => ({ shown: showLive.current, fill: mapApi.current?.layerShown('zone-areas-fill') ?? false, line: mapApi.current?.layerShown('zone-areas-line') ?? false }),
       work: () => ({ plot: workLive.current.state.plot, w: workLive.current.state.wOverride, edge: workLive.current.state.edgeOverride, steps: workLive.current.h.past.length, labels: [...workLive.current.h.past, workLive.current.h.present].map((x) => `${x.label}@${Math.round(x.at)}`), undoLabel: workLive.current.undoLabel, redoLabel: workLive.current.redoLabel }),
     };
   }, [preset, selectDesign, compareDesign, placeImported, controls, ob, frame, setDp]);
@@ -739,6 +771,9 @@ export default function App() {
         rotate={rotateOverlay}
         onRotatePointer={onRotatePointer}
         onRotateEnd={(ok) => (ok ? dispatchRot({ type: 'confirm' }) : cancelRotate())}
+        zoning={zoning}
+        areasZone={Y10}
+        showZoneAreas={showZoneAreas}
         governingRoad={governingRoad}
         roadLabel={roadLabel ?? 'no road found'}
         wEstimated={wEstimated}
@@ -819,7 +854,10 @@ export default function App() {
         helpSlot={<HelpMenu ob={ob} onGuide={() => openGuide()} />}
         onOpenGuide={() => openGuide()}
         zoneCovered={!zone || zone.zone === DEFAULT_JURISDICTION.zone}
-        zoneName={zone?.zone ?? null}
+        zoneName={zone?.zone ? zoneLabel(zone.zone, zone.category) : null}
+        move={move}
+        showZoneAreas={showZoneAreas}
+        onShowZoneAreas={onShowZoneAreas}
         onEdit={openEditor}
         undo={{ can: work.canUndo, label: work.undoLabel, run: () => undoWork('undo') }}
         redo={{ can: work.canRedo, label: work.redoLabel, run: () => undoWork('redo') }}

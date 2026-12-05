@@ -4,6 +4,7 @@
 import type { CheckRow, DesignResult } from './designs';
 import type { SiteResult } from './types';
 import { Y10 } from '../rules/y10';
+import { zoneInWords, zoneLabel } from '../data/zoneLabel';
 
 export type VerdictStatus = 'pass' | 'conditional' | 'fail';
 
@@ -38,6 +39,8 @@ export function accessExplanation(site: SiteResult, wEstimated: boolean, subject
 export interface SiteContext {
   /** zone at the plot centroid; null = outside the zoning data */
   zone: string | null;
+  /** the zone's category in the zoning data (e.g. residential_high), for naming it in plain words */
+  category?: string | null;
   /** zone the rules are encoded for */
   supportedZone: string;
   crossesBoundary: boolean;
@@ -53,7 +56,7 @@ export function contextRows(ctx: SiteContext | undefined): CheckRow[] {
   const zoneOk = ctx.zone === ctx.supportedZone;
   rows.push({
     id: 'G2', label: `Zone is ${ctx.supportedZone} (rules encoded only for ${ctx.supportedZone})`,
-    actual: ctx.zone ?? 'outside the zoning data', limit: ctx.supportedZone,
+    actual: ctx.zone ? zoneLabel(ctx.zone, ctx.category) : 'outside the zoning data', limit: ctx.supportedZone,
     status: zoneOk ? 'pass' : 'fail',
   });
   if (ctx.crossesBoundary) rows.push({ id: 'G4', label: 'Plot inside one zone', actual: `also touches ${ctx.otherZones.join(', ')}`, limit: 'one zone (the centroid zone is used)', status: 'flag' });
@@ -71,7 +74,8 @@ export function designVerdict(d: DesignResult, site: SiteResult, wEstimated: boo
   let status: VerdictStatus = !generated || !d.feasible || failing.length ? 'fail' : open.length ? 'conditional' : 'pass';
   let headline: string;
   if (zoneBad) {
-    headline = `NOT ASSESSED: the plot is in ${ctx!.zone ?? 'no mapped zone'}, and only ${ctx!.supportedZone} rules are encoded. The figures use ${ctx!.supportedZone} rules for illustration only.`;
+    const where = ctx!.zone ? `in ${zoneInWords(ctx!.zone, ctx!.category)}` : 'outside the zoning data';
+    headline = `NOT ASSESSED: this plot is ${where}. The rules are encoded for ${ctx!.supportedZone} only; the figures below use ${ctx!.supportedZone} rules for illustration.`;
     status = 'fail';
   } else if (d.regime === 'HIGH' && !site.high.allowed) {
     headline = accessExplanation(site, wEstimated, d.id === 'B' ? d.name : 'A high-rise');
