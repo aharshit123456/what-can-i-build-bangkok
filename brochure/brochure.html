@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What can I build here? · a field notebook</title>
+<style>
+@page { size: 148mm 210mm; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; padding: 0; }
+@media screen { body { background: #6d6a64; } .page { margin: 8mm auto; box-shadow: 0 3px 14px rgba(0,0,0,.35); } }
+
+:root {
+  --paper: #f6f1e3;
+  --dot: rgba(112, 104, 88, .5);
+  --ink: #23262c;
+  --blue: #23457c;
+  --red: #c23b2e;
+  --green: #2d7a4c;
+  --pencil: #8b8679;
+  --hl: rgba(255, 222, 84, .6);
+  --cover: #20304a;
+}
+.page {
+  width: 148mm; height: 210mm; position: relative; overflow: hidden;
+  break-after: page; page-break-after: always;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle, var(--dot) 0.21mm, transparent 0.29mm);
+  background-size: 5mm 5mm; background-position: 1.5mm 2.5mm;
+  font-family: "Avenir Next", Thonburi, sans-serif; color: var(--ink); font-size: 8.6pt; line-height: 1.42;
+}
+.page:last-child { break-after: auto; page-break-after: auto; }
+.abs { position: absolute; }
+.pn { position: absolute; bottom: 5.5mm; font: 500 7.5pt "Avenir Next"; color: var(--pencil); letter-spacing: .04em; }
+.pn.r { right: 7mm; } .pn.l { left: 7mm; }
+
+.hand { font-family: Noteworthy, "Bradley Hand", cursive; }
+.hand-b { font-family: "Bradley Hand", Noteworthy, cursive; font-weight: 700; }
+.lab { font-family: "DIN Condensed", "Avenir Next Condensed", sans-serif; text-transform: uppercase; letter-spacing: .09em; }
+.th { font-family: Thonburi, sans-serif; }
+
+.kicker { font: 11pt "DIN Condensed"; letter-spacing: .16em; text-transform: uppercase; color: var(--red); }
+h1 { margin: 0; font-family: "DIN Condensed", sans-serif; font-weight: 700; font-size: 25pt; line-height: 1.02; letter-spacing: .03em; text-transform: uppercase; }
+h1 .u { background: linear-gradient(transparent 58%, var(--hl) 58%, var(--hl) 92%, transparent 92%); padding: 0 .6mm; }
+p { margin: 0 0 2.2mm; }
+.note { font-family: Noteworthy, cursive; color: var(--blue); font-size: 9.3pt; line-height: 1.3; }
+.red { color: var(--red); } .green { color: var(--green); } .blue { color: var(--blue); } .pencil { color: var(--pencil); }
+.mark { background: linear-gradient(transparent 52%, var(--hl) 52%, var(--hl) 90%, transparent 90%); }
+b { font-weight: 600; }
+
+/* paper bits */
+.tape { position: absolute; width: 22mm; height: 7mm; background: rgba(232, 214, 160, .72); box-shadow: 0 .3mm .6mm rgba(0,0,0,.08);
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.18) 0 1mm, transparent 1mm 2.2mm); }
+.photo { position: absolute; background: #fff; padding: 2mm 2mm 6.5mm; box-shadow: 0 .8mm 2.4mm rgba(0,0,0,.22); }
+.photo img { display: block; width: 100%; height: auto; }
+.photo .cap { position: absolute; left: 3mm; right: 3mm; bottom: 1.2mm; font-family: Noteworthy, cursive; font-size: 7.6pt; color: var(--blue); line-height: 1.15; }
+.sticky { position: absolute; background: #fbe77c; padding: 3.5mm 3.5mm 3mm; box-shadow: 0 1mm 2.2mm rgba(0,0,0,.18); font-family: Noteworthy, cursive; font-size: 8.8pt; line-height: 1.28; color: #2b2a26; }
+.sticky.pink { background: #f7c6c0; } .sticky.green { background: #cfe8c6; } .sticky.blue { background: #cfe0f2; }
+.stamp { position: absolute; border: .7mm solid var(--red); color: var(--red); padding: 1mm 2.5mm; font: 700 11pt "DIN Condensed"; letter-spacing: .12em; text-transform: uppercase; border-radius: 1.5mm; opacity: .85; }
+.chip { display: inline-block; font: 700 7.4pt "DIN Condensed"; letter-spacing: .06em; padding: .15mm 1.4mm 0; border: .3mm solid currentColor; border-radius: 3mm; margin-right: 1mm; transform: translateY(-.2mm); }
+svg { overflow: visible; }
+svg text { font-family: Noteworthy, cursive; }
+
+/* cover */
+.cover { background: var(--cover); background-image:
+  radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.07), transparent 60%),
+  radial-gradient(ellipse at 80% 90%, rgba(0,0,0,.25), transparent 55%); color: #f3ede0; }
+.cover .grain { position: absolute; inset: 0; opacity: .35; }
+.band { position: absolute; top: 0; bottom: 0; right: 17mm; width: 5.2mm; background: linear-gradient(90deg, #121b2b, #1b2840 45%, #0e1522); box-shadow: -0.6mm 0 1.2mm rgba(0,0,0,.35), 0.6mm 0 1.2mm rgba(0,0,0,.35); }
+.ribbon { position: absolute; bottom: -2mm; left: 40mm; width: 4.5mm; height: 26mm; background: linear-gradient(90deg, #8f2f27, #b8463a, #8f2f27); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%); }
+.label { position: absolute; left: 14mm; top: 44mm; width: 98mm; background: #f4eedf; color: var(--ink); padding: 7mm 7mm 6mm; box-shadow: 0 1mm 3mm rgba(0,0,0,.35); }
+.label:before { content: ""; position: absolute; inset: 1.6mm; border: .25mm solid #b9ae94; pointer-events: none; }
+
+/* contents */
+.toc { position: absolute; left: 12mm; right: 12mm; top: 33mm; }
+.toc .row { display: flex; align-items: baseline; height: 10mm; border-bottom: .25mm solid rgba(35,38,44,.35); }
+.toc .no { width: 12mm; font: 13pt "DIN Condensed"; color: var(--red); }
+.toc .t { flex: 1; font-family: Noteworthy, cursive; font-size: 12pt; color: var(--blue); }
+.toc .pg { width: 10mm; text-align: right; font-family: Noteworthy, cursive; font-size: 12pt; color: var(--blue); }
+
+/* checklist card */
+.card { position: absolute; background: #fffdf6; box-shadow: 0 1mm 3mm rgba(0,0,0,.18); background-image: linear-gradient(rgba(35,69,124,.18) .25mm, transparent .25mm); background-size: 100% 7.4mm; background-position: 0 10.6mm; }
+.card .hd { height: 10.6mm; border-bottom: .5mm solid rgba(194,59,46,.55); padding: 3mm 4mm 0; font: 700 10pt "DIN Condensed"; letter-spacing: .1em; text-transform: uppercase; }
+.card .r { height: 7.4mm; display: flex; align-items: center; padding: 0 3mm 0 2mm; font-size: 8pt; }
+.card .r .ck { width: 7mm; height: 7mm; flex: none; }
+.card .r .code { width: 11mm; flex: none; }
+.card .r .what { flex: 1; }
+.card .r .val { font-family: Noteworthy, cursive; color: var(--blue); font-size: 8.4pt; }
+
+.cols { display: flex; gap: 5mm; }
+.small { font-size: 7.6pt; line-height: 1.38; }
+ul.ink { margin: 0; padding-left: 4mm; } ul.ink li { margin-bottom: 1.2mm; }
+ul.ink li::marker { color: var(--red); }
+
+/* case studies */
+.facts { font: 8pt "DIN Condensed"; letter-spacing: .08em; text-transform: uppercase; color: #6e6757; }
+.facts b { color: var(--ink); font-weight: 700; }
+.cs { position: absolute; background: #fffdf6; box-shadow: 0 1mm 3mm rgba(0,0,0,.16); }
+.cs .hd { padding: 2.4mm 3mm 1.4mm; border-bottom: .5mm solid rgba(194,59,46,.55); font: 700 9pt "DIN Condensed"; letter-spacing: .1em; text-transform: uppercase; }
+.cs .hd span { display: block; font: 400 7pt Noteworthy, cursive; text-transform: none; color: var(--pencil); letter-spacing: 0; margin-top: .3mm; }
+.cs .row { display: flex; gap: 1.6mm; padding: 1.5mm 2.6mm 1.4mm 1.6mm; border-bottom: .25mm solid rgba(35,69,124,.18); }
+.cs .row:last-child { border-bottom: 0; }
+.cs .mk { width: 6mm; flex: none; text-align: center; font: 600 12pt/1 "Avenir Next"; padding-top: .2mm; }
+.cs .mk.eq { color: var(--green); } .cs .mk.ne { color: var(--blue); } .cs .mk.ap { color: #6a4fa0; }
+.cs .tx { flex: 1; font-size: 7pt; line-height: 1.3; }
+.cs .tx .k { font: 700 7.6pt "DIN Condensed"; letter-spacing: .06em; }
+.cs .tx .why { font-family: Noteworthy, cursive; color: var(--blue); font-size: 7.3pt; line-height: 1.2; display: block; margin-top: .4mm; }
+table.mx { border-collapse: collapse; width: 100%; background: #fffdf6; box-shadow: 0 1mm 3mm rgba(0,0,0,.14); }
+table.mx th { font: 700 8.4pt "DIN Condensed"; letter-spacing: .08em; text-transform: uppercase; padding: 2mm 1.2mm 1.2mm; border-bottom: .5mm solid rgba(194,59,46,.55); text-align: center; }
+table.mx th:first-child { text-align: left; padding-left: 3mm; }
+table.mx td { border-bottom: .25mm solid rgba(35,69,124,.18); padding: 1.5mm 1.2mm; text-align: center; font: 600 12pt/1 "Avenir Next"; }
+table.mx td:first-child { text-align: left; padding-left: 3mm; font: 400 8pt/1.2 "Avenir Next"; }
+table.mx td:first-child small { display: block; font: 7pt Noteworthy, cursive; color: var(--pencil); }
+table.mx tr:last-child td { border-bottom: 0; }
+.eq { color: var(--green); } .ne { color: var(--blue); } .ap { color: #6a4fa0; }
+.ann { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.clip { position: absolute; background: #fff; padding: 1.2mm; box-shadow: 0 .8mm 2.2mm rgba(0,0,0,.22); }
+.clip img { display: block; width: 100%; }
+.fig-cap { font: 7pt "DIN Condensed"; letter-spacing: .12em; text-transform: uppercase; color: var(--pencil); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<section class="page cover">
+  <svg class="grain" width="100%" height="100%"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .22 0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>
+  <div class="band"></div>
+  <div class="ribbon"></div>
+  <div class="label">
+    <div class="lab" style="font-size:8pt;color:var(--red);letter-spacing:.22em">Field notebook · Bangkok</div>
+    <div style="font: 700 30pt/0.98 'DIN Condensed'; letter-spacing:.03em; text-transform:uppercase; margin-top:2mm">What can I<br>build here?</div>
+    <div class="hand" style="font-size:11.5pt;color:var(--blue);margin-top:3mm;line-height:1.25">One plot. The real rules.<br>The space they allow, and designs that fit.</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:5mm">
+      <div class="lab" style="font-size:8pt;color:#6e6757">Zone <span class="th" style="text-transform:none;letter-spacing:0">ย.10</span> · Comprehensive Plan B.E. 2556</div>
+      <div class="lab" style="font-size:8pt;color:#6e6757">No. 01</div>
+    </div>
+  </div>
+  <svg class="abs" style="left:18mm;top:128mm" width="96mm" height="56mm" viewBox="0 0 96 56" data-sketch="coverIso"></svg>
+</section>
+
+<!-- ============================================================ CONTENTS -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:14mm">
+    <div class="lab" style="font-size:16pt;letter-spacing:.2em">Contents</div>
+  </div>
+  <div class="toc">
+    <div class="row"><span class="no">01</span><span class="t">The question</span><span class="pg">2</span></div>
+    <div class="row"><span class="no">02</span><span class="t">How it works, in four steps</span><span class="pg">3</span></div>
+    <div class="row"><span class="no">03</span><span class="t">The envelope: what the law allows</span><span class="pg">4</span></div>
+    <div class="row"><span class="no">04</span><span class="t">On the real site</span><span class="pg">5</span></div>
+    <div class="row"><span class="no">05</span><span class="t">Twenty starting points</span><span class="pg">6</span></div>
+    <div class="row"><span class="no">06</span><span class="t">Every check, in plain words</span><span class="pg">7</span></div>
+    <div class="row"><span class="no">07</span><span class="t">Your own designs</span><span class="pg">8</span></div>
+    <div class="row"><span class="no">08</span><span class="t">Take it with you</span><span class="pg">9</span></div>
+    <div class="row"><span class="no">09</span><span class="t">Where the numbers come from</span><span class="pg">10</span></div>
+    <div class="row"><span class="no">10</span><span class="t">Case studies: four real towers</span><span class="pg">11</span></div>
+    <div class="row"><span class="no">11</span><span class="t">What the towers taught the engine</span><span class="pg">20</span></div>
+  </div>
+  <div class="sticky" style="left:70mm;top:154mm;width:56mm;transform:rotate(3deg)">
+    Open it in a browser, draw a plot in Bangkok, and read it like this notebook, page by page.
+  </div>
+  <svg class="abs" style="left:14mm;top:152mm" width="50mm" height="36mm" viewBox="0 0 50 36" data-sketch="pencilDoodle"></svg>
+  <div class="pn r">1</div>
+</section>
+
+<!-- ============================================================ 01 THE QUESTION -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">01 · The question</div>
+    <h1 style="margin-top:1.5mm">A plot. A soi.<br><span class="u">What can I build here?</span></h1>
+  </div>
+  <svg class="abs" style="left:8mm;top:44mm" width="132mm" height="92mm" viewBox="0 0 132 92" data-sketch="plotPlan"></svg>
+  <div class="abs" style="left:12mm;top:142mm;width:72mm">
+    <p>Before anyone pays for a design, a landowner wants a straight answer: <b>how big</b> can it be, <b>how tall</b>, and is a <b>tower</b> possible at all?</p>
+    <p>In Bangkok that answer sits across a city plan, four ministerial regulations and a city bylaw, and it can turn on a few metres of road.</p>
+    <p><span class="mark">This tool answers it for one plot at a time, in the browser, in seconds.</span></p>
+  </div>
+  <div class="sticky" style="left:89mm;top:143mm;width:46mm;transform:rotate(-2.5deg)">
+    Tower or five storeys?<br>On a 6 m soi: five storeys.<br>Measure 10 m: a tower may pass.
+    <div style="font-size:7pt;margin-top:1.5mm;color:#6b5a1c">rule H1: a high-rise needs a 10 m road</div>
+  </div>
+  <div class="abs" style="left:12mm;top:184mm;right:12mm" >
+    <div class="lab small pencil" style="letter-spacing:.14em">Made for</div>
+    <div class="hand blue" style="font-size:9.5pt">developers · architects · brokers · anyone learning Thai building rules</div>
+  </div>
+  <div class="pn l">2</div>
+</section>
+
+<!-- ============================================================ 02 HOW IT WORKS -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">02 · How it works</div>
+    <h1 style="margin-top:1.5mm">Four steps, <span class="u">live</span></h1>
+  </div>
+  <svg class="abs" style="left:10mm;top:38mm" width="34mm" height="160mm" viewBox="0 0 34 160" data-sketch="steps"></svg>
+  <div class="abs" style="left:48mm;top:40mm;right:12mm">
+    <div class="lab" style="font-size:12pt"><span class="red">1</span> &nbsp;The plot</div>
+    <p class="small">Draw it on the map and drag the corners, or paste survey coordinates (lat/lng, or UTM 47N on WGS 84 or Indian 1975), or drop a GeoJSON or KML file from Google Earth.</p>
+  </div>
+  <div class="abs" style="left:48mm;top:80mm;right:12mm">
+    <div class="lab" style="font-size:12pt"><span class="red">2</span> &nbsp;The rules that apply</div>
+    <p class="small">It finds the zone (<span class="th">ย.10</span>, very high-density residential, of the 2013 plan), the road the plot faces and its width, and takes the building type: condo, rental apartment, condo over shops, hotel, office or retail.</p>
+  </div>
+  <div class="abs" style="left:48mm;top:120mm;right:12mm">
+    <div class="lab" style="font-size:12pt"><span class="red">3</span> &nbsp;The envelope</div>
+    <p class="small">The 3D space the law allows, drawn among the real neighbouring buildings. Two of them, because Thai rules change sharply at 23 m and 10,000 m².</p>
+  </div>
+  <div class="abs" style="left:48mm;top:158mm;right:12mm">
+    <div class="lab" style="font-size:12pt"><span class="red">4</span> &nbsp;Designs that fit</div>
+    <p class="small">Twenty starting designs, built for this plot and checked against every rule. The best passing low-rise and high-rise are pinned, each with its pass/fail checklist.</p>
+  </div>
+  <div class="note abs" style="left:56mm;top:191mm;transform:rotate(-1.5deg)">edit anything: it all updates as you go ↺</div>
+  <div class="pn r">3</div>
+</section>
+
+<!-- ============================================================ 03 ENVELOPE -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">03 · The envelope</div>
+    <h1 style="margin-top:1.5mm">What the law <span class="u">allows</span></h1>
+  </div>
+  <svg class="abs" style="left:7mm;top:40mm" width="134mm" height="104mm" viewBox="0 0 134 104" data-sketch="section"></svg>
+  <div class="abs lab pencil" style="left:12mm;top:146mm;font-size:7.5pt;letter-spacing:.14em">Section through the plot · road on the left · schematic, W = 12 m</div>
+  <div class="abs cols" style="left:12mm;right:12mm;top:153mm">
+    <div style="flex:1">
+      <div class="lab blue" style="font-size:11pt">Low-rise</div>
+      <p class="small">Under 23 m and under 10,000 m². Road setback, 3 m from the neighbours, 30% open space.</p>
+    </div>
+    <div style="flex:1">
+      <div class="lab" style="font-size:11pt;color:#6a4fa0">High-rise</div>
+      <p class="small">Needs a road of 10 m and 12 m of frontage (18 m of road above 30,000 m²), 6 m from every boundary and a 6 m fire road all round.</p>
+    </div>
+    <div style="flex:1">
+      <div class="lab red" style="font-size:11pt">Both</div>
+      <p class="small">FAR 8 : 1 in <span class="th">ย.10</span>, open space of 4% of the floor area, half of it planted, and the 2 : 1 sky plane from the far side of the road.</p>
+    </div>
+  </div>
+  <div class="pn l">4</div>
+</section>
+
+<!-- ============================================================ 04 REAL SITE -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">04 · On the real site</div>
+    <h1 style="margin-top:1.5mm">Among the <span class="u">neighbours</span></h1>
+  </div>
+  <div class="photo" style="left:13mm;top:40mm;width:96mm;padding-bottom:10mm;transform:rotate(-2deg)">
+    <img src="img/iso.jpg" alt="">
+    <div class="cap">Thong Lo, a 2,000 m² plot on a 12 m soi. The low-rise block passes; this tower fails on planted ground (rule Z4).</div>
+  </div>
+  <div class="tape" style="left:47mm;top:36mm;transform:rotate(-4deg)"></div>
+  <div class="photo" style="left:60mm;top:143mm;width:74mm;transform:rotate(2.6deg)">
+    <img src="img/street.jpg" alt="">
+    <div class="cap">Street level: standing across the road, at eye height.</div>
+  </div>
+  <div class="tape" style="left:117mm;top:140mm;transform:rotate(38deg);width:18mm"></div>
+  <div class="sticky green" style="left:11mm;top:142mm;width:40mm;transform:rotate(-3deg)">
+    Real buildings from OpenStreetMap. The legend says how sure each height is.
+  </div>
+  <div class="note abs" style="left:13mm;top:181mm;width:40mm;transform:rotate(-1deg);font-size:8.4pt">a failing design is drawn red, hatched. never shown as allowed.</div>
+  <div class="pn r">5</div>
+</section>
+
+<!-- ============================================================ 05 TWENTY -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">05 · Twenty starting points</div>
+    <h1 style="margin-top:1.5mm">Built for <span class="u">your</span> plot</h1>
+  </div>
+  <div class="abs lab blue" style="left:12mm;top:40mm;font-size:10.5pt">Low-rise · 6</div>
+  <div class="abs" style="left:10mm;right:10mm;top:45mm;display:flex" data-icons="low"></div>
+  <div class="abs lab" style="left:12mm;top:76mm;font-size:10.5pt">High-rise · 10</div>
+  <div class="abs" style="left:10mm;right:10mm;top:81mm;display:flex;flex-wrap:wrap" data-icons="high"></div>
+  <div class="abs lab red" style="left:12mm;top:146mm;font-size:10.5pt">Common mistakes · 4 <span class="hand" style="text-transform:none;letter-spacing:0;font-size:8.5pt">(fail on purpose: learn why)</span></div>
+  <div class="abs" style="left:10mm;right:10mm;top:151mm;display:flex" data-icons="lesson"></div>
+  <div class="abs small" style="left:12mm;right:12mm;top:183mm">Each is built for the plot you drew, checked against every rule and ranked: passing first, then by floor area. A gallery shows them all to the same scale; pick any two to compare.</div>
+  <div class="pn l">6</div>
+</section>
+
+<!-- ============================================================ 06 CHECKS -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">06 · Every check, in plain words</div>
+    <h1 style="margin-top:1.5mm">Pass, fail, <span class="u">and why</span></h1>
+  </div>
+  <div class="card" style="left:11mm;top:40mm;width:92mm;transform:rotate(-1.2deg)">
+    <div class="hd">Tower on podium · checklist</div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">G1</span></span><span class="what">Every floor inside the plot</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">Z1</span></span><span class="what">Floor area ≤ 8 × plot</span><span class="val">7.7</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">Z3</span></span><span class="what">Open space ≥ 4% of floor area</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="no"></svg><span class="code"><span class="chip red">Z4</span></span><span class="what red">Half the open space planted</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">B1</span></span><span class="what">Road setback</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">B2</span></span><span class="what">Under the 2 : 1 sky plane</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">H1</span></span><span class="what">Road ≥ 10 m for a high-rise</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="ok"></svg><span class="code"><span class="chip">H4</span></span><span class="what">6 m fire road all round</span></div>
+    <div class="r"><svg class="ck" viewBox="0 0 10 10" data-mark="info"></svg><span class="code"><span class="chip blue">B7</span></span><span class="what">EIA needed: ≥ 80 units</span></div>
+  </div>
+  <div class="note abs" style="left:104mm;top:66mm;width:34mm;transform:rotate(2deg);font-size:8.6pt">the rule that binds is named, with the reason, in words</div>
+  <svg class="abs" style="left:92mm;top:64mm" width="16mm" height="30mm" viewBox="0 0 16 30" data-sketch="curlyArrow"></svg>
+  <div class="abs" style="left:12mm;right:12mm;top:124mm">
+    <div class="lab" style="font-size:12pt">Every code is a door</div>
+    <p class="small" style="width:76mm">Hover a code like <span class="chip">Z4</span> to see what it means and this plot's value. Click it to open the <b>rule guide</b>: Concepts with diagrams, the Laws and their clauses, and an A–Z of every code.</p>
+  </div>
+  <div class="abs cols" style="left:12mm;right:12mm;top:150mm;text-align:center">
+    <div style="flex:1"><div style="font:700 26pt 'DIN Condensed'" class="blue">36</div><div class="lab small">concepts</div></div>
+    <div style="flex:1"><div style="font:700 26pt 'DIN Condensed'" class="blue">6</div><div class="lab small">legal instruments</div></div>
+    <div style="flex:1"><div style="font:700 26pt 'DIN Condensed'" class="blue">37</div><div class="lab small">Bangkok rules</div></div>
+    <div style="flex:1"><div style="font:700 26pt 'DIN Condensed'" class="red">27</div><div class="lab small">open questions, logged</div></div>
+  </div>
+  <div class="note abs" style="left:12mm;right:12mm;top:176mm;font-size:8.6pt">Where the law reads two ways, the tool says which reading it took, and why.</div>
+  <div class="pn r">7</div>
+</section>
+
+<!-- ============================================================ 07 YOUR DESIGNS -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">07 · Your own designs</div>
+    <h1 style="margin-top:1.5mm">Bring it, shape it, <span class="u">fix it</span></h1>
+  </div>
+  <svg class="abs" style="left:8mm;top:40mm" width="60mm" height="96mm" viewBox="0 0 60 96" data-sketch="bands"></svg>
+  <div class="abs" style="left:70mm;top:42mm;right:11mm">
+    <div class="lab" style="font-size:11pt">The guided editor</div>
+    <ol class="small" style="margin:1mm 0 0;padding-left:4.5mm">
+      <li><b>Start</b> from a starter, a blank floor or a file.</li>
+      <li><b>Shape the bands</b>: groups of identical floors. Drag an outline on the map; stack, copy, inset.</li>
+      <li><b>Units and parking.</b></li>
+      <li><b>Check</b>: the checklist, live, failing rows first.</li>
+    </ol>
+  </div>
+  <div class="sticky" style="left:72mm;top:88mm;width:62mm;transform:rotate(2deg)">
+    <div style="font-weight:700;margin-bottom:1mm">One-click fixes</div>
+    · clip a band to the envelope<br>
+    · trim to the sky plane<br>
+    · remove top floors to fit a cap<br>
+    · shrink to leave the planting<br>
+    · basement parking to auto
+  </div>
+  <div class="abs" style="left:12mm;right:12mm;top:142mm">
+    <div class="cols">
+      <div style="flex:1">
+        <div class="lab" style="font-size:10.5pt">Import your work</div>
+        <p class="small">A <b>.bkk-design.json</b> file (bands of floors with lng/lat outlines) is checked like any starter and kept under <i>My designs</i> for that plot.</p>
+      </div>
+      <div style="flex:1">
+        <div class="lab" style="font-size:10.5pt">Nothing lost</div>
+        <p class="small"><b>Undo and redo</b> (⌘Z) for the plot, the road, the building type and every design edit. A deleted design goes to the <b>bin</b> first.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pn l">8</div>
+</section>
+
+<!-- ============================================================ 08 TAKE IT -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">08 · Take it with you</div>
+    <h1 style="margin-top:1.5mm">Share, <span class="u">export</span>, hand on</h1>
+  </div>
+  <svg class="abs" style="left:12mm;top:42mm" width="26mm" height="22mm" viewBox="0 0 26 22" data-sketch="link"></svg>
+  <div class="abs" style="left:44mm;top:43mm;right:12mm">
+    <div class="lab" style="font-size:11pt">A link</div>
+    <p class="small">The address bar always holds the plot, road width, frontage, building type and selection. Copy it, send it, and it opens the same view.</p>
+  </div>
+  <svg class="abs" style="left:12mm;top:76mm" width="26mm" height="24mm" viewBox="0 0 26 24" data-sketch="cube"></svg>
+  <div class="abs" style="left:44mm;top:77mm;right:12mm">
+    <div class="lab" style="font-size:11pt">The 3D model · GLB</div>
+    <p class="small">Plot, envelopes, designs and the surrounding buildings, in metres, ready for SketchUp or Blender.</p>
+  </div>
+  <svg class="abs" style="left:12mm;top:108mm" width="26mm" height="24mm" viewBox="0 0 26 24" data-sketch="sheet"></svg>
+  <div class="abs" style="left:44mm;top:109mm;right:12mm">
+    <div class="lab" style="font-size:11pt">Every number · CSV</div>
+    <p class="small">Site, envelopes, designs and every checklist row, with assumptions and sources. Opens in Excel with Thai intact.</p>
+  </div>
+  <svg class="abs" style="left:14mm;top:142mm" width="22mm" height="40mm" viewBox="0 0 22 40" data-sketch="phone"></svg>
+  <div class="abs" style="left:44mm;top:146mm;right:12mm">
+    <div class="lab" style="font-size:11pt">On site, on a phone</div>
+    <p class="small">The layout folds for a phone, for a quick look in a meeting or across the road from the plot.</p>
+    <div class="note" style="margin-top:3mm;font-size:8.4pt">your own designs live in your browser: to share one, send its file.</div>
+  </div>
+  <div class="pn r">9</div>
+</section>
+
+<!-- ============================================================ 09 SOURCES -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">09 · Where the numbers come from</div>
+    <h1 style="margin-top:1.5mm">Sourced, <span class="u">tested</span>, honest</h1>
+  </div>
+  <div class="abs" style="left:12mm;top:40mm;width:70mm">
+    <div class="lab" style="font-size:10.5pt">The law</div>
+    <ul class="ink small">
+      <li>Bangkok Comprehensive Plan B.E. 2556 (in force)</li>
+      <li>Ministerial Regulations 7, 33, 55 and 61</li>
+      <li>Bangkok Building Control Bylaw B.E. 2544</li>
+      <li>EIA notifications B.E. 2566 / 2568</li>
+    </ul>
+    <p class="small" style="margin-top:1.5mm">Read from the primary Thai texts. Every value carries its clause.</p>
+    <div class="lab" style="font-size:10.5pt;margin-top:3mm">The map</div>
+    <ul class="ink small">
+      <li>Zoning: Kanesuan / KNS.MAP digitisation of the 2013 plan (unofficial)</li>
+      <li>Buildings and roads: OpenStreetMap, around Thong Lo and Ekkamai</li>
+      <li>Most building heights and road widths are estimated, and labelled so</li>
+    </ul>
+    <div class="lab" style="font-size:10.5pt;margin-top:3mm">The checks on the checker</div>
+    <ul class="ink small">
+      <li>2,250 random and awkward plots, re-checked independently</li>
+      <li>Scripted browser runs that try to break it</li>
+    </ul>
+  </div>
+  <div class="stamp" style="left:88mm;top:46mm;transform:rotate(-8deg)">Concept stage</div>
+  <div class="note abs" style="left:87mm;top:60mm;width:48mm;font-size:8.6pt">a learning and feasibility tool. not a permit review.</div>
+  <div class="sticky blue" style="left:86mm;top:92mm;width:50mm;transform:rotate(2.5deg)">
+    <div style="font-weight:700;margin-bottom:1mm">Next</div>
+    all 2013 Bangkok zones →<br>the draft plan revision →<br>height overlays →<br>other Thai cities →<br>Mumbai, Bengaluru
+  </div>
+  <div class="note abs" style="left:89mm;top:146mm;width:46mm;font-size:8pt;transform:rotate(1deg)">the rules are data, so a new city is mostly new tables, not a new engine</div>
+  <div class="pn l">10</div>
+</section>
+
+
+<!-- ============================================================ 10 CASE STUDIES -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">10 · Case studies</div>
+    <h1 style="margin-top:1.5mm">Four real towers,<br><span class="u">one honest engine</span></h1>
+  </div>
+  <div class="abs small" style="left:12mm;top:42mm;width:74mm">
+    <p>To see where our engine and Thai practice part ways, we ran four towers that already stand in <span class="th">ย.10</span> through it, exactly as it is.</p>
+    <ul class="ink small">
+      <li><b>Outline and height</b> from OpenStreetMap (a height tag, or floors × 3.2 m).</li>
+      <li><b>Plot</b> guessed from the map: road edges and midway lines to the neighbours. No land records.</li>
+      <li><b>Road width</b> three ways: the app's own pick, Sukhumvit at the app's estimate (14 m on the day, 26 m since), and at about 30 m.</li>
+      <li><b>Checks:</b> H1 road access, B2 sky plane, Z1 floor area, H3/H4 the 6 m gaps.</li>
+    </ul>
+  </div>
+  <div class="sticky pink" style="left:90mm;top:44mm;width:47mm;transform:rotate(2.5deg);font-size:8.2pt">
+    This tests <b>our engine</b>, not the buildings. They were permitted under the rules of their day, on plots we can only guess. A "≠" names a likely reason, not a finding.
+  </div>
+  <div class="abs" style="left:12mm;right:12mm;top:100mm">
+    <table class="mx">
+      <tr><th>Tower <span class="hand" style="text-transform:none;letter-spacing:0;font-weight:400;font-size:7pt;color:var(--pencil)">(built, from listings)</span></th><th>H1</th><th>B2</th><th>Z1</th><th>H3/H4</th></tr>
+      <tr><td>Hyde Heritage Thonglor<small>2022 · 2013 plan</small></td><td class="ne">≠</td><td class="ne">≠</td><td class="ap">≈</td><td class="eq">=</td></tr>
+      <tr><td>The Madison<small>2006/07</small></td><td class="ne">≠</td><td class="ne">≠</td><td class="ne">≠</td><td class="eq">=</td></tr>
+      <tr><td>Fullerton<small>2006</small></td><td class="eq">=</td><td class="ap">≈</td><td class="ne">≠</td><td class="ne">≠</td></tr>
+      <tr><td>Waterford Diamond Tower<small>1997–99</small></td><td class="ne">≠</td><td class="ne">≠</td><td class="ne">≠</td><td class="ne">≠</td></tr>
+    </table>
+  </div>
+  <div class="abs small pencil" style="left:12mm;top:150mm;width:124mm"><span class="eq" style="font-weight:600">=</span> the engine agrees with what stands &nbsp;·&nbsp; <span class="ne" style="font-weight:600">≠</span> it differs, with a likely reason &nbsp;·&nbsp; <span class="ap" style="font-weight:600">≈</span> close, or agrees under a stated condition</div>
+  <div class="note abs" style="left:12mm;top:160mm;width:122mm;font-size:8.4pt">The oldest tower, built 1997–99, differs on every row. Most of the other ≠ come from our side: the road the app picks, and outlines that merge podium and tower (see 11).</div>
+  <div class="abs small pencil" style="left:12mm;top:174mm;width:120mm">The Marque Sukhumvit was left out: it straddles the west edge of our map data, so half its neighbours and roads are missing.</div>
+  <div class="pn r">11</div>
+</section>
+
+<!-- ============================================================ 10.1 HYDE HERITAGE THONGLOR -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:11mm;right:12mm">
+    <div class="kicker">10.1 · Case study</div>
+    <h1 style="margin-top:1mm;font-size:21pt">Hyde Heritage Thonglor</h1>
+    <div class="facts" style="margin-top:1.2mm"><b>45</b> levels · ≈ <b>144 m</b> · outline <b>1,647 m²</b> · plot guess <b>4,034 m²</b> (listing 4,070) · built <b>2022</b></div>
+  </div>
+  <svg class="abs" style="left:8mm;top:38mm" width="132mm" height="74mm" viewBox="0 0 132 74" data-sketch="casePlan" data-case="hyde"></svg>
+  <div class="abs fig-cap" style="left:12mm;top:113mm">Plan · OpenStreetMap · north up · gaps to our guessed plot boundary</div>
+  <svg class="abs" style="left:8mm;top:119mm" width="56mm" height="72mm" viewBox="0 0 56 72" data-sketch="caseSection" data-case="hyde"></svg>
+  <div class="cs" style="left:66mm;top:119mm;width:72mm">
+    <div class="hd">Our engine vs. what was built <span>= agrees · ≠ differs · ≈ close</span></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">H1</span> &nbsp;The app picks Soi 59 (6 m): no tower. On Sukhumvit (47 m frontage) a tower passes.<span class="why">the wider road now governs a corner plot, but only if the side on the soi is ≤ 60 m (MR 55 ข้อ 46); this one is longer</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">B2</span> &nbsp;At the outline’s front the plane allows 75 m; 144 m needs d ≥ 42 m.<span class="why">the outline is likely the podium, with the tower set back</span></div></div>
+      <div class="row"><div class="mk ap">≈</div><div class="tx"><span class="k">Z1</span> &nbsp;45 × 1,647 = 74,116 m² vs 8 × 4,034 = 32,272 m².<span class="why">agrees if a typical floor is ≤ 720 m²: 311 units ÷ 45 ≈ 7 a floor</span></div></div>
+      <div class="row"><div class="mk eq">=</div><div class="tx"><span class="k">H3/H4</span> &nbsp;6.5 to 15.1 m to every guessed boundary.<span class="why">a weak test: two sides are lane guesses</span></div></div>
+  </div>
+  <div class="note abs" style="left:12mm;top:193mm;width:110mm;font-size:8pt;transform:rotate(-.6deg)">the only one of the four likely permitted under the 2013 plan, and the closest match.</div>
+  <div class="pn l">12</div>
+</section>
+
+<!-- ============================================================ 10.1 HYDE IN THE APP -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:10mm;right:12mm">
+    <div class="kicker">10.1 · In the app</div>
+    <h1 style="margin-top:.6mm;font-size:15pt">Hyde Heritage Thonglor, as the app sees it</h1>
+  </div>
+  <div class="photo" style="left:10mm;top:28mm;width:82mm;transform:rotate(-1.2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/hyde-0.jpg" alt=""><svg class="ann" viewBox="0 0 100 85.33" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 39.73, &quot;y&quot;: 7.6, &quot;rx&quot;: 18.0, &quot;ry&quot;: 4.0, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.67, &quot;y&quot;: 20.0, &quot;s&quot;: &quot;FAR 20.8, cap 8&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 72.67, &quot;y1&quot;: 18.93, &quot;x2&quot;: 55.73, &quot;y2&quot;: 16.67, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.67, &quot;y&quot;: 41.6, &quot;s&quot;: &quot;144 m vs a 60 m plane&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 62.4, &quot;y1&quot;: 40.67, &quot;x2&quot;: 54.0, &quot;y2&quot;: 38.67, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 30.53, &quot;y&quot;: 78.67, &quot;rx&quot;: 9.33, &quot;ry&quot;: 3.73, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.67, &quot;y&quot;: 80.0, &quot;s&quot;: &quot;H1 passes here&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 72.67, &quot;y1&quot;: 79.33, &quot;x2&quot;: 40.67, &quot;y2&quot;: 79.33, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59}]"></svg></div>
+    <div class="cap">Frontage moved to Sukhumvit at 30 m. Red: not permitted.</div>
+  </div>
+  <div class="tape" style="left:41.0mm;top:24.8mm;transform:rotate(-3deg)"></div>
+  <div class="photo" style="left:96mm;top:28mm;width:42mm;transform:rotate(2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/hyde-1.jpg" alt=""><svg class="ann" viewBox="0 0 100 125.00" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 53.57, &quot;y&quot;: 18.75, &quot;rx&quot;: 21.43, &quot;ry&quot;: 5.71, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.79, &quot;y&quot;: 7.5, &quot;s&quot;: &quot;15 m to the north lane&quot;, &quot;size&quot;: 4.95, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 23.21, &quot;y&quot;: 67.86, &quot;rx&quot;: 5.36, &quot;ry&quot;: 26.79, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.79, &quot;y&quot;: 123.21, &quot;s&quot;: &quot;6.5 m on the soi side&quot;, &quot;size&quot;: 4.95, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}]"></svg></div>
+    <div class="cap">From above: footprint, 6 m line, plot.</div>
+  </div>
+  <div class="tape" style="left:107.0mm;top:24.8mm;transform:rotate(4deg)"></div>
+  <div class="clip" style="left:96mm;top:97mm;width:42mm;transform:rotate(1.5deg)">
+    <div style="position:relative"><img src="img/cases/hyde-2.jpg" alt=""><svg class="ann" viewBox="0 0 100 109.00" preserveAspectRatio="none" data-marks="[]"></svg></div>
+    
+  </div>
+  <div class="photo" style="left:10mm;top:116mm;width:80mm;transform:rotate(1deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/hyde-3.jpg" alt=""><svg class="ann" viewBox="0 0 100 47.06" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 30.47, &quot;y&quot;: 33.88, &quot;rx&quot;: 11.18, &quot;ry&quot;: 3.06, &quot;w&quot;: 0.6}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.41, &quot;y&quot;: 45.65, &quot;s&quot;: &quot;Soi 59, 6 m (est.): no tower (H1)&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 85.65, &quot;y&quot;: 27.53, &quot;rx&quot;: 9.41, &quot;ry&quot;: 2.59, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.82, &quot;y&quot;: 16.47, &quot;s&quot;: &quot;Sukhumvit only governs if&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.82, &quot;y&quot;: 20.47, &quot;s&quot;: &quot;the soi side is ≤ 60 m: it is 88 m&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}]"></svg></div>
+    <div class="cap">The app's own road pick for this plot.</div>
+  </div>
+  <div class="tape" style="left:40.0mm;top:112.8mm;transform:rotate(2deg)"></div>
+  <div class="note abs" style="left:12mm;top:175mm;width:122mm;font-size:8pt;transform:rotate(-.5deg)">On Sukhumvit the tower fails on floor area and the sky plane, not on access. Every gap clears 6 m: the one row that agrees.</div>
+  <div class="abs small pencil" style="left:12mm;top:196mm;width:110mm;font-size:6.6pt;line-height:1.25">Screenshots from the app. Plot rebuilt as a rectangle from the measured gaps; the tower's OSM outline loaded as a design file. Red = not permitted.</div>
+  <div class="pn r">13</div>
+</section>
+
+
+<!-- ============================================================ 10.2 THE MADISON -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:11mm;right:12mm">
+    <div class="kicker">10.2 · Case study</div>
+    <h1 style="margin-top:1mm;font-size:21pt">The Madison</h1>
+    <div class="facts" style="margin-top:1.2mm"><b>36</b> levels · <b>140 m</b> tag · outline <b>2,106 m²</b> · plot guess <b>4,349 m²</b> (listing 3,920) · built <b>2006/07</b></div>
+  </div>
+  <svg class="abs" style="left:8mm;top:38mm" width="132mm" height="74mm" viewBox="0 0 132 74" data-sketch="casePlan" data-case="madison"></svg>
+  <div class="abs fig-cap" style="left:12mm;top:113mm">Plan · OpenStreetMap · north up · gaps to our guessed plot boundary</div>
+  <svg class="abs" style="left:8mm;top:119mm" width="56mm" height="72mm" viewBox="0 0 56 72" data-sketch="caseSection" data-case="madison"></svg>
+  <div class="cs" style="left:66mm;top:119mm;width:72mm">
+    <div class="hd">Our engine vs. what was built <span>= agrees · ≠ differs · ≈ close</span></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">H1</span> &nbsp;The app picks Soi 41 (6 m): no tower. On Sukhumvit (46 m) a tower passes.<span class="why">the same 60 m corner limit as Hyde (R6)</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">B2</span> &nbsp;Plane allows 79 m at the front; 140 m needs d ≥ 40 m.<span class="why">podium and tower in one outline; the tag may include a crown (R5)</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">Z1</span> &nbsp;75,813 to 92,134 m² vs 34,792 m² on our plot.<span class="why">likely permitted under the 1999 plan; or the outline is the podium</span></div></div>
+      <div class="row"><div class="mk eq">=</div><div class="tx"><span class="k">H3/H4</span> &nbsp;6.4 to 9.6 m on three sides; north not tested.<span class="why">the west gap is 4.4 m if the whole service lane is the neighbour’s</span></div></div>
+  </div>
+  <div class="note abs" style="left:12mm;top:193mm;width:110mm;font-size:8pt;transform:rotate(-.6deg)">B2 is a building-control rule, not a plan rule, so the plan’s era does not explain that row.</div>
+  <div class="pn l">14</div>
+</section>
+
+<!-- ============================================================ 10.2 MADISON IN THE APP -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:10mm;right:12mm">
+    <div class="kicker">10.2 · In the app</div>
+    <h1 style="margin-top:.6mm;font-size:15pt">The Madison, as the app sees it</h1>
+  </div>
+  <div class="photo" style="left:10mm;top:28mm;width:82mm;transform:rotate(-1.2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/madison-0.jpg" alt=""><svg class="ann" viewBox="0 0 100 83.12" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 43.12, &quot;y&quot;: 6.23, &quot;rx&quot;: 17.53, &quot;ry&quot;: 3.9, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.7, &quot;y&quot;: 16.88, &quot;s&quot;: &quot;FAR 19.2, cap 8&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 73.38, &quot;y1&quot;: 15.84, &quot;x2&quot;: 57.92, &quot;y2&quot;: 14.29, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.7, &quot;y&quot;: 37.66, &quot;s&quot;: &quot;140 m vs a 60 m plane&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 63.38, &quot;y1&quot;: 36.75, &quot;x2&quot;: 56.88, &quot;y2&quot;: 34.42, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 32.34, &quot;y&quot;: 71.82, &quot;rx&quot;: 9.09, &quot;ry&quot;: 3.64, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.7, &quot;y&quot;: 77.92, &quot;s&quot;: &quot;H1 passes here&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 73.38, &quot;y1&quot;: 77.01, &quot;x2&quot;: 42.21, &quot;y2&quot;: 73.38, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59}]"></svg></div>
+    <div class="cap">Frontage moved to Sukhumvit at 30 m.</div>
+  </div>
+  <div class="tape" style="left:41.0mm;top:24.8mm;transform:rotate(-3deg)"></div>
+  <div class="photo" style="left:96mm;top:28mm;width:42mm;transform:rotate(2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/madison-1.jpg" alt=""><svg class="ann" viewBox="0 0 100 128.57" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 25.0, &quot;y&quot;: 60.71, &quot;rx&quot;: 5.71, &quot;ry&quot;: 28.57, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 69.64, &quot;y&quot;: 69.64, &quot;rx&quot;: 5.71, &quot;ry&quot;: 28.57, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.79, &quot;y&quot;: 7.5, &quot;s&quot;: &quot;6.4 m and 8.7 m: H3 agrees&quot;, &quot;size&quot;: 4.95, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 1.14}]"></svg></div>
+    <div class="cap">From above: footprint, 6 m line, plot.</div>
+  </div>
+  <div class="tape" style="left:107.0mm;top:24.8mm;transform:rotate(4deg)"></div>
+  <div class="clip" style="left:96mm;top:99mm;width:42mm;transform:rotate(1.5deg)">
+    <div style="position:relative"><img src="img/cases/madison-2.jpg" alt=""><svg class="ann" viewBox="0 0 100 109.00" preserveAspectRatio="none" data-marks="[]"></svg></div>
+    
+  </div>
+  <div class="photo" style="left:10mm;top:116mm;width:80mm;transform:rotate(1deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/madison-3.jpg" alt=""><svg class="ann" viewBox="0 0 100 50.00" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 34.22, &quot;y&quot;: 37.67, &quot;rx&quot;: 10.56, &quot;ry&quot;: 2.89, &quot;w&quot;: 0.6}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.33, &quot;y&quot;: 48.89, &quot;s&quot;: &quot;Soi 41, 6 m (est.): no tower (H1)&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.89, &quot;y&quot;: 23.33, &quot;s&quot;: &quot;our plot runs 95 m along the soi,&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.89, &quot;y&quot;: 27.11, &quot;s&quot;: &quot;past the 60 m corner limit&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}]"></svg></div>
+    <div class="cap">The app's own road pick for this plot.</div>
+  </div>
+  <div class="tape" style="left:40.0mm;top:112.8mm;transform:rotate(2deg)"></div>
+  <div class="note abs" style="left:12mm;top:175mm;width:122mm;font-size:8pt;transform:rotate(-.5deg)">The same story as Hyde: on our plot the soi governs. Move the frontage to Sukhumvit and floor area and the sky plane fail instead.</div>
+  <div class="abs small pencil" style="left:12mm;top:196mm;width:110mm;font-size:6.6pt;line-height:1.25">Screenshots from the app. Plot rebuilt as a rectangle from the measured gaps; the tower's OSM outline loaded as a design file. Red = not permitted.</div>
+  <div class="pn r">15</div>
+</section>
+
+
+<!-- ============================================================ 10.3 FULLERTON -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:11mm;right:12mm">
+    <div class="kicker">10.3 · Case study</div>
+    <h1 style="margin-top:1mm;font-size:21pt">Fullerton</h1>
+    <div class="facts" style="margin-top:1.2mm"><b>37</b> levels · <b>163 m</b> tag · outline <b>1,282 m²</b> · plot guess <b>5,183 m²</b> (listing 3,620) · built <b>2006</b></div>
+  </div>
+  <svg class="abs" style="left:8mm;top:38mm" width="132mm" height="74mm" viewBox="0 0 132 74" data-sketch="casePlan" data-case="fullerton"></svg>
+  <div class="abs fig-cap" style="left:12mm;top:113mm">Plan · OpenStreetMap · north up · gaps to our guessed plot boundary</div>
+  <svg class="abs" style="left:8mm;top:119mm" width="56mm" height="72mm" viewBox="0 0 56 72" data-sketch="caseSection" data-case="fullerton"></svg>
+  <div class="cs" style="left:66mm;top:119mm;width:72mm">
+    <div class="hd">Our engine vs. what was built <span>= agrees · ≠ differs · ≈ close</span></div>
+      <div class="row"><div class="mk eq">=</div><div class="tx"><span class="k">H1</span> &nbsp;The app picks Sukhumvit itself: a tower is allowed.<span class="why">on the day it read 14 m and capped floor area at 30,000 m²; it now reads 26 m</span></div></div>
+      <div class="row"><div class="mk ap">≈</div><div class="tx"><span class="k">B2</span> &nbsp;Plane allows 111 m at the front. 163 m needs d ≥ 51.5 m; 118 m needs d ≥ 29 m.<span class="why">163 m for 37 floors is 4.4 m a floor: the tag likely includes a crown</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">Z1</span> &nbsp;47,441 m² vs 41,464 m² on our plot (fits only with the 20% bonus).<span class="why">likely the 1999 plan; our plot is already bigger than the listing</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">H3/H4</span> &nbsp;2.2 m to the edge of Soi Chumbala on the west.<span class="why">the lane is likely inside the plot; or the outline is offset</span></div></div>
+  </div>
+  <div class="note abs" style="left:12mm;top:193mm;width:110mm;font-size:8pt;transform:rotate(-.6deg)">our plot guess is 40% larger than the listing: the south-east triangle is probably not part of it.</div>
+  <div class="pn l">16</div>
+</section>
+
+<!-- ============================================================ 10.3 FULLERTON IN THE APP -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:10mm;right:12mm">
+    <div class="kicker">10.3 · In the app</div>
+    <h1 style="margin-top:.6mm;font-size:15pt">Fullerton, as the app sees it</h1>
+  </div>
+  <div class="photo" style="left:10mm;top:28mm;width:82mm;transform:rotate(-1.2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/fullerton-0.jpg" alt=""><svg class="ann" viewBox="0 0 100 76.92" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 45.13, &quot;y&quot;: 65.64, &quot;rx&quot;: 10.51, &quot;ry&quot;: 3.08, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.72, &quot;y&quot;: 70.51, &quot;s&quot;: &quot;26 m now (was 14 m): H1 passes&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;green&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.72, &quot;y&quot;: 10.26, &quot;s&quot;: &quot;FAR 12.4, cap 8 (Z1)&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;arrow&quot;, &quot;x1&quot;: 67.95, &quot;y1&quot;: 9.23, &quot;x2&quot;: 61.54, &quot;y2&quot;: 11.54, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 26.92, &quot;y&quot;: 47.44, &quot;rx&quot;: 6.15, &quot;ry&quot;: 14.74, &quot;c&quot;: &quot;orange&quot;, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.28, &quot;y&quot;: 6.41, &quot;s&quot;: &quot;orange: zone edge&quot;, &quot;c&quot;: &quot;#b5651d&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.28, &quot;y&quot;: 10.51, &quot;s&quot;: &quot;(the plot touches it, G4)&quot;, &quot;c&quot;: &quot;#b5651d&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}]"></svg></div>
+    <div class="cap">Frontage on Sukhumvit, width from the app's own estimate.</div>
+  </div>
+  <div class="tape" style="left:41.0mm;top:24.8mm;transform:rotate(-3deg)"></div>
+  <div class="photo" style="left:96mm;top:28mm;width:42mm;transform:rotate(2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/fullerton-1.jpg" alt=""><svg class="ann" viewBox="0 0 100 110.61" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 13.64, &quot;y&quot;: 39.39, &quot;rx&quot;: 5.15, &quot;ry&quot;: 26.52, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.82, &quot;y&quot;: 108.18, &quot;s&quot;: &quot;2.2 m to Soi Chumbala (H3: 6 m)&quot;, &quot;size&quot;: 4.76, &quot;w&quot;: 1.14}]"></svg></div>
+    <div class="cap">From above: footprint, 6 m line, plot.</div>
+  </div>
+  <div class="tape" style="left:107.0mm;top:24.8mm;transform:rotate(4deg)"></div>
+  <div class="clip" style="left:96mm;top:90mm;width:42mm;transform:rotate(1.5deg)">
+    <div style="position:relative"><img src="img/cases/fullerton-2.jpg" alt=""><svg class="ann" viewBox="0 0 100 114.33" preserveAspectRatio="none" data-marks="[]"></svg></div>
+    
+  </div>
+  <div class="photo" style="left:10mm;top:112mm;width:80mm;transform:rotate(1deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/fullerton-3.jpg" alt=""><svg class="ann" viewBox="0 0 100 50.00" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 20.12, &quot;y&quot;: 6.88, &quot;rx&quot;: 15.62, &quot;ry&quot;: 3.5, &quot;w&quot;: 0.6}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.75, &quot;y&quot;: 21.25, &quot;s&quot;: &quot;163 m tag against it (B2)&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}]"></svg></div>
+    <div class="cap">At 30 m the sky plane allows 60 m at the front.</div>
+  </div>
+  <div class="tape" style="left:40.0mm;top:108.8mm;transform:rotate(2deg)"></div>
+  <div class="note abs" style="left:12mm;top:175mm;width:122mm;font-size:8pt;transform:rotate(-.5deg)">The road-width fix shows here: Sukhumvit reads 26 m, so a tower may stand. The 2.2 m gap to Soi Chumbala is the row that differs most.</div>
+  <div class="abs small pencil" style="left:12mm;top:196mm;width:110mm;font-size:6.6pt;line-height:1.25">Screenshots from the app. Plot rebuilt as a rectangle from the measured gaps; the tower's OSM outline loaded as a design file. Red = not permitted.</div>
+  <div class="pn r">17</div>
+</section>
+
+
+<!-- ============================================================ 10.4 WATERFORD DIAMOND TOWER -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:11mm;right:12mm">
+    <div class="kicker">10.4 · Case study</div>
+    <h1 style="margin-top:1mm;font-size:21pt">Waterford Diamond Tower</h1>
+    <div class="facts" style="margin-top:1.2mm"><b>46</b> levels · ≈ <b>147 m</b> · outline <b>2,234 m²</b> · plot guess <b>3,735 m²</b> (listing 3,320) · built <b>1997–99</b></div>
+  </div>
+  <svg class="abs" style="left:8mm;top:38mm" width="132mm" height="74mm" viewBox="0 0 132 74" data-sketch="casePlan" data-case="waterford"></svg>
+  <div class="abs fig-cap" style="left:12mm;top:113mm">Plan · OpenStreetMap · north up · gaps to our guessed plot boundary</div>
+  <svg class="abs" style="left:8mm;top:119mm" width="56mm" height="72mm" viewBox="0 0 56 72" data-sketch="caseSection" data-case="waterford"></svg>
+  <div class="cs" style="left:66mm;top:119mm;width:72mm">
+    <div class="hd">Our engine vs. what was built <span>= agrees · ≠ differs · ≈ close</span></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">H1</span> &nbsp;Every road near it is a soi or lane at its 6 m default: no tower.<span class="why">the permit likely predates the 1997 access rule; or Soi 30/1 is wider</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">B2</span> &nbsp;Even on a 10 m road the plane allows 52 m against about 147 m.<span class="why">the permit likely predates the rules we encode</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">Z1</span> &nbsp;102,762 m² vs 29,880 m²: 3.4 times the limit.<span class="why">before the 1999 plan’s FAR limits (unchecked); the outline may include a podium</span></div></div>
+      <div class="row"><div class="mk ne">≠</div><div class="tx"><span class="k">H3/H4</span> &nbsp;3.9 to 4.9 m to the guessed boundaries.<span class="why">G.M. Mansion (20 levels) is 7 m away: no line gives both 6 m</span></div></div>
+  </div>
+  <div class="note abs" style="left:12mm;top:193mm;width:110mm;font-size:8pt;transform:rotate(-.6deg)">every row differs, and every likely reason is the same one: it is older than the rules.</div>
+  <div class="pn l">18</div>
+</section>
+
+<!-- ============================================================ 10.4 WATERFORD IN THE APP -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:10mm;right:12mm">
+    <div class="kicker">10.4 · In the app</div>
+    <h1 style="margin-top:.6mm;font-size:15pt">Waterford Diamond Tower, as the app sees it</h1>
+  </div>
+  <div class="photo" style="left:10mm;top:28mm;width:82mm;transform:rotate(-1.2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/waterford-0.jpg" alt=""><svg class="ann" viewBox="0 0 100 80.00" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 46.12, &quot;y&quot;: 14.12, &quot;rx&quot;: 23.75, &quot;ry&quot;: 4.0, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.75, &quot;y&quot;: 28.75, &quot;s&quot;: &quot;8 rules fail,&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.75, &quot;y&quot;: 33.0, &quot;s&quot;: &quot;H1 to H4&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 38.75, &quot;y&quot;: 60.0, &quot;rx&quot;: 11.0, &quot;ry&quot;: 3.0, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.59}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.88, &quot;y&quot;: 75.0, &quot;s&quot;: &quot;even at 10 m the plane allows 20 m&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.59, &quot;size&quot;: 2.83}]"></svg></div>
+    <div class="cap">The north lane, as if it were a 10 m road.</div>
+  </div>
+  <div class="tape" style="left:41.0mm;top:24.8mm;transform:rotate(-3deg)"></div>
+  <div class="photo" style="left:96mm;top:28mm;width:42mm;transform:rotate(2deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/waterford-1.jpg" alt=""><svg class="ann" viewBox="0 0 100 107.35" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 28.24, &quot;y&quot;: 61.76, &quot;rx&quot;: 3.24, &quot;ry&quot;: 27.94, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 71.91, &quot;y&quot;: 61.76, &quot;rx&quot;: 3.24, &quot;ry&quot;: 27.94, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.76, &quot;y&quot;: 105.15, &quot;s&quot;: &quot;3.9 m and 4.9 m (H3: 6 m)&quot;, &quot;size&quot;: 4.76, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.76, &quot;y&quot;: 76.47, &quot;s&quot;: &quot;G.M. Mansion&quot;, &quot;size&quot;: 4.57, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 1.14}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.76, &quot;y&quot;: 81.18, &quot;s&quot;: &quot;20 levels&quot;, &quot;size&quot;: 4.57, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 1.14}]"></svg></div>
+    <div class="cap">From above: footprint, 6 m line, plot.</div>
+  </div>
+  <div class="tape" style="left:107.0mm;top:24.8mm;transform:rotate(4deg)"></div>
+  <div class="clip" style="left:96mm;top:88mm;width:42mm;transform:rotate(1.5deg)">
+    <div style="position:relative"><img src="img/cases/waterford-2.jpg" alt=""><svg class="ann" viewBox="0 0 100 168.33" preserveAspectRatio="none" data-marks="[]"></svg></div>
+    
+  </div>
+  <div class="photo" style="left:10mm;top:112mm;width:80mm;transform:rotate(1deg);padding-bottom:8mm">
+    <div style="position:relative"><img src="img/cases/waterford-3.jpg" alt=""><svg class="ann" viewBox="0 0 100 50.00" preserveAspectRatio="none" data-marks="[{&quot;t&quot;: &quot;ring&quot;, &quot;x&quot;: 34.11, &quot;y&quot;: 37.44, &quot;rx&quot;: 10.56, &quot;ry&quot;: 2.89, &quot;w&quot;: 0.6}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 1.33, &quot;y&quot;: 48.89, &quot;s&quot;: &quot;Soi 30/1, 6 m (est.): no tower (H1)&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}, {&quot;t&quot;: &quot;note&quot;, &quot;x&quot;: 98.89, &quot;y&quot;: 24.44, &quot;s&quot;: &quot;every road near it is a soi or a lane&quot;, &quot;anchor&quot;: &quot;end&quot;, &quot;c&quot;: &quot;blue&quot;, &quot;w&quot;: 0.6, &quot;size&quot;: 2.9}]"></svg></div>
+    <div class="cap">The app's own road pick for this plot.</div>
+  </div>
+  <div class="tape" style="left:40.0mm;top:108.8mm;transform:rotate(2deg)"></div>
+  <div class="note abs" style="left:12mm;top:175mm;width:122mm;font-size:8pt;transform:rotate(-.5deg)">Almost every rule that decides size fails here. Built in 1997–99, it is older than most of the rules we encode.</div>
+  <div class="abs small pencil" style="left:12mm;top:196mm;width:110mm;font-size:6.6pt;line-height:1.25">Screenshots from the app. Plot rebuilt as a rectangle from the measured gaps; the tower's OSM outline loaded as a design file. Red = not permitted.</div>
+  <div class="pn r">19</div>
+</section>
+
+
+<!-- ============================================================ 11 LESSONS -->
+<section class="page">
+  <div class="abs" style="left:12mm;top:12mm;right:12mm">
+    <div class="kicker">11 · What the towers taught the engine</div>
+    <h1 style="margin-top:1.5mm">Five things <span class="u">we learnt</span></h1>
+  </div>
+  <div class="stamp" style="left:104mm;top:16mm;transform:rotate(-7deg);font-size:10pt;color:var(--green);border-color:var(--green)">2 fixed same day</div>
+  <svg class="abs" style="left:10mm;top:39mm" width="58mm" height="56mm" viewBox="0 0 58 56" data-sketch="cornerLesson"></svg>
+  <div class="abs" style="left:72mm;top:41mm;right:11mm">
+    <div class="lab" style="font-size:10.5pt"><span class="red">1</span> &nbsp;Corner plots picked the soi <span class="green">· fixed</span></div>
+    <p class="small">The app scored edges by distance to a road, so the long soi side won at 6 m and H1 failed, though the plot has 46–47 m on Sukhumvit. Now the wider road governs a corner plot (MR 55 ข้อ 46) when the side on the soi is 60 m or less. Past 60 m the soi still governs: a cautious reading (R6), and why Hyde and The Madison still show it.</p>
+  </div>
+  <div class="abs" style="left:12mm;right:11mm;top:100mm">
+    <div class="lab" style="font-size:10.5pt"><span class="red">2</span> &nbsp;Sukhumvit is two roads in the data <span class="green">· fixed</span></div>
+    <p class="small">Each one-way half was read as the whole road, 14 m, so the 30,000 m² cap for roads under 18 m bound wrongly. The app now finds the other carriageway: 26 m at Soi 59 (about 30 m by our reading).</p>
+    <div class="lab" style="font-size:10.5pt;margin-top:1.5mm"><span class="red">3</span> &nbsp;One outline, one height</div>
+    <p class="small">OpenStreetMap gives podium and tower as one prism, so a sky-plane test on it is weak. A real test needs the tower outline apart from the podium.</p>
+    <div class="lab" style="font-size:10.5pt;margin-top:1.5mm"><span class="red">4</span> &nbsp;Kerb-drawn plots touch "unzoned"</div>
+    <p class="small">The zoning map leaves the road corridor out, so a plot drawn to the kerb shows a zone-crossing warning. It is a mapping edge, not a zone question.</p>
+    <div class="lab" style="font-size:10.5pt;margin-top:1.5mm"><span class="red">5</span> &nbsp;R10 untested</div>
+    <p class="small">The arterial-road frontage strips. Three of the four plots face Sukhumvit, exactly the case it covers.</p>
+  </div>
+  <div class="sticky blue" style="left:76mm;top:160mm;width:58mm;transform:rotate(-2deg);font-size:8pt">
+    <div style="font-weight:700;margin-bottom:.8mm">Not verified</div>
+    plots (map guesses) · plot sizes and years (listing sites) · permit dates · Sukhumvit ≈ 30 m (read off the map) · OSM tags as they are
+  </div>
+  <div class="note abs" style="left:12mm;top:166mm;width:60mm;font-size:8.2pt;transform:rotate(-1deg)">nothing here appears in the app: no named building, no verdict. notes only.</div>
+  <div class="pn l">20</div>
+</section>
+
+<!-- ============================================================ BACK -->
+<section class="page cover">
+  <svg class="grain" width="100%" height="100%"><rect width="100%" height="100%" filter="url(#g)"/></svg>
+  <div class="band"></div>
+  <div class="label" style="top:72mm">
+    <div class="lab" style="font-size:8pt;color:var(--red);letter-spacing:.22em">Open it</div>
+    <div style="font: 700 21pt/1.05 'DIN Condensed'; letter-spacing:.02em; margin-top:2mm; word-break:break-all">aharshit123456.github.io/<br>what-can-i-build-bangkok</div>
+    <div class="hand" style="font-size:10pt;color:var(--blue);margin-top:3mm">Any modern browser. No sign-up. Nothing to install.</div>
+  </div>
+</section>
+
+<script src="case-data.js"></script>
+<script>
+// ----------------------------------------------------------------- sketch kit: deterministic, hand-drawn ink lines
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647, (seed - 1) / 2147483646);
+const jit = (a) => (rnd() - 0.5) * 2 * a;
+const NS = 'http://www.w3.org/2000/svg';
+const C = { ink: '#23262c', blue: '#23457c', red: '#c23b2e', green: '#2d7a4c', pencil: '#8b8679', purple: '#6a4fa0', hl: 'rgba(255,222,84,.6)', orange: '#c86a12' };
+
+function el(svg, tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+
+function strokeD(x1, y1, x2, y2, r) {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  const dx = (x2 - x1) / len, dy = (y2 - y1) / len, nx = -dy, ny = dx;
+  const bow = Math.min(r, 0.25 + len * 0.012) ;
+  const os = Math.min(0.8, len * 0.02);
+  const sx = x1 - dx * os * rnd() + jit(r * 0.25), sy = y1 - dy * os * rnd() + jit(r * 0.25);
+  const ex = x2 + dx * os * rnd() + jit(r * 0.25), ey = y2 + dy * os * rnd() + jit(r * 0.25);
+  const b = jit(bow), mx = (sx + ex) / 2 + nx * b, my = (sy + ey) / 2 + ny * b;
+  return `M${sx.toFixed(2)} ${sy.toFixed(2)}Q${mx.toFixed(2)} ${my.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+}
+
+function kit(svg) {
+  const K = {
+    line(x1, y1, x2, y2, o = {}) {
+      const w = o.w ?? 0.35, col = o.c ?? C.ink, passes = o.passes ?? 2, r = o.r ?? 0.5;
+      let d = '';
+      for (let i = 0; i < passes; i++) d += strokeD(x1, y1, x2, y2, r * (i ? 1.3 : 1));
+      el(svg, 'path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-dasharray': o.dash ?? 'none', opacity: o.op ?? 1 });
+    },
+    poly(pts, o = {}) {
+      if (o.fill) el(svg, 'path', { d: 'M' + pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z', fill: o.fill, stroke: 'none', opacity: o.fop ?? 1 });
+      const n = pts.length, closed = o.open ? n - 1 : n;
+      for (let i = 0; i < closed; i++) { const a = pts[i], b = pts[(i + 1) % n]; K.line(a[0], a[1], b[0], b[1], o); }
+    },
+    rect(x, y, w, h, o = {}) { K.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], o); },
+    hatch(pts, o = {}) {
+      const id = 'h' + Math.floor(rnd() * 1e9);
+      const cp = el(svg, 'clipPath', { id });
+      el(cp, 'path', { d: 'M' + pts.map((p) => p.join(' ')).join('L') + 'Z' });
+      const g = el(svg, 'g', { 'clip-path': `url(#${id})` });
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const sp = o.sp ?? 1.6, ang = (o.ang ?? 45) * Math.PI / 180, L = (x1 - x0) + (y1 - y0);
+      const sub = kit(g);
+      for (let t = -L; t < L * 2; t += sp) {
+        const ax = x0 + t, ay = y0, bx = ax - Math.cos(ang) * L * 2, by = ay + Math.sin(ang) * L * 2;
+        sub.line(ax, ay, bx, by, { w: o.w ?? 0.18, c: o.c ?? C.ink, passes: 1, r: 0.3, op: o.op ?? 0.7 });
+      }
+    },
+    text(x, y, s, o = {}) {
+      const t = el(svg, 'text', { x, y, fill: o.c ?? C.blue, 'font-size': o.size ?? 3, 'text-anchor': o.anchor ?? 'start', transform: o.rot ? `rotate(${o.rot} ${x} ${y})` : '', 'font-family': o.font ?? 'Noteworthy, cursive', 'font-weight': o.weight ?? 400, 'letter-spacing': o.ls ?? 0 });
+      t.textContent = s; return t;
+    },
+    label(x, y, s, o = {}) { return K.text(x, y, s.toUpperCase(), { font: "'DIN Condensed', sans-serif", ls: 0.25, c: o.c ?? C.ink, size: o.size ?? 2.6, ...o }); },
+    circle(cx, cy, r, o = {}) {
+      const pts = []; const n = 28, st = rnd() * 6.28;
+      for (let i = 0; i <= n + 3; i++) { const a = st + (i / n) * 6.283; const rr = r * (1 + jit(0.04)); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+      el(svg, 'path', { d: 'M' + pts.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L'), fill: o.fill ?? 'none', stroke: o.c ?? C.ink, 'stroke-width': o.w ?? 0.35, 'stroke-linecap': 'round' });
+    },
+    arrow(x1, y1, x2, y2, o = {}) {
+      K.line(x1, y1, x2, y2, o);
+      const a = Math.atan2(y2 - y1, x2 - x1), h = o.head ?? 1.6;
+      K.line(x2, y2, x2 - Math.cos(a - 0.45) * h, y2 - Math.sin(a - 0.45) * h, { ...o, passes: 1 });
+      K.line(x2, y2, x2 - Math.cos(a + 0.45) * h, y2 - Math.sin(a + 0.45) * h, { ...o, passes: 1 });
+    },
+    dim(x1, y1, x2, y2, s, o = {}) {
+      const c = o.c ?? C.blue;
+      K.arrow((x1 + x2) / 2, (y1 + y2) / 2, x1, y1, { c, w: 0.25, passes: 1, head: 1.2 });
+      K.arrow((x1 + x2) / 2, (y1 + y2) / 2, x2, y2, { c, w: 0.25, passes: 1, head: 1.2 });
+      if (s) K.text((x1 + x2) / 2 + (o.dx ?? 0), (y1 + y2) / 2 + (o.dy ?? -1), s, { c, size: o.size ?? 2.6, anchor: 'middle', rot: o.rot });
+    },
+    curve(pts, o = {}) {
+      let d = `M${pts[0][0]} ${pts[0][1]}`;
+      for (let i = 1; i < pts.length - 1; i += 2) d += `Q${pts[i][0]} ${pts[i][1]} ${pts[i + 1][0]} ${pts[i + 1][1]}`;
+      el(svg, 'path', { d, fill: 'none', stroke: o.c ?? C.ink, 'stroke-width': o.w ?? 0.35, 'stroke-linecap': 'round', 'stroke-dasharray': o.dash ?? 'none' });
+    },
+  };
+  return K;
+}
+
+// isometric boxes
+function iso(K, ox, oy, s) {
+  const c = Math.cos(Math.PI / 6), sn = 0.5;
+  const P = (x, y, z) => [ox + (x - y) * c * s, oy + (x + y) * sn * s - z * s];
+  return {
+    P,
+    plot(o = {}) { K.poly([P(0, 0, 0), P(10, 0, 0), P(10, 10, 0), P(0, 10, 0)], { c: o.c ?? C.pencil, w: 0.22, passes: 1, dash: '0.9 0.7', fill: o.fill, fop: 0.5 }); },
+    box(x, y, z, w, d, h, o = {}) {
+      const col = o.c ?? C.ink, lw = o.w ?? 0.3;
+      const top = [P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)];
+      const left = [P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)];
+      const right = [P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)];
+      K.poly(left, { fill: o.lf ?? '#efe8d6', c: col, w: lw, r: 0.25 });
+      K.poly(right, { fill: o.rf ?? '#e2d9c3', c: col, w: lw, r: 0.25 });
+      if (!o.nohatch) K.hatch(right, { sp: o.sp ?? 0.9, w: 0.12, c: col, op: 0.55, ang: 60 });
+      K.poly(top, { fill: o.tf ?? '#fbf7ec', c: col, w: lw, r: 0.25 });
+      if (o.floors) { // floor lines on the left face
+        for (let k = 1; k < o.floors; k++) { const zz = z + (h * k) / o.floors; const a = P(x, y + d, zz), b = P(x + w, y + d, zz); K.line(a[0], a[1], b[0], b[1], { c: col, w: 0.12, passes: 1, r: 0.15, op: 0.6 }); }
+      }
+    },
+  };
+}
+
+// ----------------------------------------------------------------- icons for the 20 starters
+const ICONS = {
+  low: [
+    ['Low-rise block', (I) => I.box(1, 2, 0, 8, 6, 2.6, { floors: 4 })],
+    ['Terraced low-rise', (I) => { I.box(1, 1, 0, 8, 8, 1.2); I.box(1, 1, 1.2, 8, 5.5, 1.2); I.box(1, 1, 2.4, 8, 3, 1.2); }],
+    ['Courtyard block', (I) => { I.box(1, 1, 0, 8, 2.2, 2.4); I.box(1, 3.2, 0, 2.2, 3.6, 2.4); I.box(6.8, 3.2, 0, 2.2, 3.6, 2.4); I.box(1, 6.8, 0, 8, 2.2, 2.4); }],
+    ['Twin bars', (I) => { I.box(1, 1, 0, 8, 2.6, 2.8); I.box(1, 6, 0, 8, 2.6, 2.8); }],
+    ['L-shaped block', (I) => { I.box(1, 1, 0, 3, 8, 2.6); I.box(4, 1, 0, 5, 3, 2.6); }],
+    ['Low-rise over shops', (I) => { I.box(0.6, 0.6, 0, 8.8, 8.8, 0.9, { tf: '#f4dcc3' }); I.box(1.6, 1.6, 0.9, 6.8, 6.8, 2, { floors: 3 }); }],
+  ],
+  high: [
+    ['Tower on podium', (I) => { I.box(1, 1, 0, 8, 8, 1.3); I.box(3, 3, 1.3, 4, 4, 7.5, { floors: 8 }); }],
+    ['Tower, smaller podium', (I) => { I.box(2.2, 2.2, 0, 5.6, 5.6, 1.3); I.box(3.3, 3.3, 1.3, 3.4, 3.4, 7.5, { floors: 8 }); }],
+    ['Point tower', (I) => I.box(3.5, 3.5, 0, 3, 3, 9.5, { floors: 10 })],
+    ['Slab tower', (I) => I.box(1, 3.8, 0, 8, 2.4, 8, { floors: 9 })],
+    ['Terraced tower', (I) => { I.box(2, 2, 0, 6, 6, 3); I.box(2.6, 2.6, 3, 4.8, 4.8, 3); I.box(3.2, 3.2, 6, 3.6, 3.6, 3); }],
+    ['Tallest tower', (I) => I.box(4, 4, 0, 2, 2, 11.5, { floors: 12 })],
+    ['Most floor area', (I) => I.box(2.2, 2.2, 0, 5.6, 5.6, 8, { floors: 9 })],
+    ['Mid-rise, just over 23 m', (I) => I.box(1.5, 1.5, 0, 7, 7, 3.4, { floors: 7 })],
+    ['Tower at the front', (I) => I.box(2.4, 5.6, 0, 5.2, 3.4, 8.5, { floors: 9 })],
+    ['Tower on retail podium', (I) => { I.box(0.6, 0.6, 0, 8.8, 8.8, 1.1, { tf: '#f4dcc3' }); I.box(3, 3, 1.1, 4, 4, 7.5, { floors: 8 }); }],
+  ],
+  lesson: [
+    ['No setbacks', (I) => I.box(0, 0, 0, 10, 10, 3, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1' })],
+    ['Tower on a narrow soi', (I, K) => { I.box(3, 3, 0, 4, 4, 9, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1' }); const a = I.P(10.8, 0, 0), b = I.P(10.8, 10, 0); K.line(a[0], a[1], b[0], b[1], { c: C.red, w: 0.25, passes: 1 }); const e = I.P(12.4, 0, 0), f = I.P(12.4, 10, 0); K.line(e[0], e[1], f[0], f[1], { c: C.red, w: 0.25, passes: 1 }); }],
+    ['Podium over the fire lane', (I) => { I.box(0.2, 0.2, 0, 9.6, 9.6, 1.3, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1' }); I.box(3, 3, 1.3, 4, 4, 7, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1' }); }],
+    ['Over the FAR cap', (I) => I.box(1, 1, 0, 8, 8, 9.5, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1', floors: 10 })],
+  ],
+};
+
+function drawIcons() {
+  document.querySelectorAll('[data-icons]').forEach((host) => {
+    const fam = host.dataset.icons, list = ICONS[fam];
+    const per = fam === 'low' ? 6 : fam === 'high' ? 5 : 4;
+    const wmm = 128 / per;
+    list.forEach(([name, draw]) => {
+      const cell = document.createElement('div');
+      cell.style.cssText = `width:${wmm}mm;text-align:center`;
+      const svg = document.createElementNS(NS, 'svg');
+      const hmm = fam === 'low' ? 22 : fam === 'high' ? 26 : 25;
+      svg.setAttribute('width', `${wmm}mm`); svg.setAttribute('height', `${hmm}mm`);
+      svg.setAttribute('viewBox', fam === 'low' ? '0 14 44 32' : '0 0 44 46');
+      const K = kit(svg), s = 1.75;
+      const I = iso(K, 22, 26.5, s);
+      I.plot({ fill: fam === 'lesson' ? 'rgba(194,59,46,.08)' : 'rgba(255,222,84,.25)' });
+      draw(I, K);
+      cell.appendChild(svg);
+      const cap = document.createElement('div');
+      cap.className = 'hand';
+      cap.style.cssText = `font-size:6.6pt;line-height:1.1;color:${fam === 'lesson' ? '#c23b2e' : '#23457c'};margin-top:-.5mm;padding:0 .5mm`;
+      cap.textContent = name;
+      cell.appendChild(cap);
+      host.appendChild(cell);
+    });
+  });
+}
+
+// ----------------------------------------------------------------- page sketches
+const SK = {
+  coverIso(svg) {
+    const K = kit(svg); const col = '#e9e2d0';
+    const I = iso(K, 48, 30, 2.5);
+    const o = { c: col, lf: 'rgba(255,255,255,.04)', rf: 'rgba(255,255,255,.08)', tf: 'rgba(255,255,255,.02)', nohatch: false, sp: 1.1 };
+    K.poly([I.P(-2, -2, 0), I.P(12, -2, 0), I.P(12, 12, 0), I.P(-2, 12, 0)], { c: 'rgba(233,226,208,.35)', w: 0.2, passes: 1, dash: '1 1' });
+    I.box(1, 1, 0, 8, 8, 1.4, o); I.box(3, 3, 1.4, 4, 4, 8, { ...o, floors: 9 });
+    const a = I.P(-2, 13.5, 0), b = I.P(12, 13.5, 0); K.line(a[0], a[1], b[0], b[1], { c: col, w: 0.25, passes: 1, op: 0.7 });
+    K.text(a[0] + 4, a[1] + 5, 'soi', { c: col, size: 3.2 });
+  },
+  pencilDoodle(svg) {
+    const K = kit(svg);
+    K.circle(12, 14, 9, { c: C.pencil, w: 0.25 }); K.line(12, 3, 12, 25, { c: C.pencil, w: 0.2, passes: 1 }); K.line(1, 14, 23, 14, { c: C.pencil, w: 0.2, passes: 1 });
+    K.poly([[12, 6.5], [14, 14], [12, 12.5], [10, 14]], { c: C.ink, w: 0.3, fill: C.ink, passes: 1 });
+    K.text(12, 2.2, 'N', { c: C.ink, size: 3.4, anchor: 'middle', font: "'DIN Condensed'" });
+    K.text(26, 26, 'Bangkok, 13.72° N', { c: C.pencil, size: 3.1 });
+  },
+  plotPlan(svg) {
+    const K = kit(svg);
+    // neighbours
+    const nb = [[[4, 6], [22, 5], [21, 30], [5, 31]], [[95, 4], [126, 6], [125, 34], [93, 33]], [[4, 36], [17, 36], [16, 62], [3, 61]], [[98, 40], [127, 41], [126, 64], [97, 63]], [[28, 2], [86, 1], [86, 12], [29, 13]]];
+    nb.forEach((p) => { K.poly(p, { c: C.ink, w: 0.28, fill: '#ece5d3' }); K.hatch(p, { sp: 1.4, w: 0.13, op: 0.5 }); });
+    // plot
+    const plot = [[26, 19], [86, 16], [91, 63], [23, 66]];
+    K.poly(plot, { c: C.ink, w: 0.6, fill: C.hl, r: 0.4 });
+    plot.forEach(([x, y]) => K.circle(x, y, 0.9, { fill: C.ink, w: 0.2 }));
+    K.text(56, 40, '2,000 m²', { c: C.ink, size: 4.4, anchor: 'middle' });
+    K.text(56, 46.5, 'zone ย.10', { c: C.blue, size: 3.6, anchor: 'middle', font: 'Thonburi, sans-serif' });
+    K.text(56, 51.5, 'very high-density residential', { c: C.blue, size: 2.7, anchor: 'middle' });
+    // soi
+    K.line(0, 71, 132, 69.5, { w: 0.5 }); K.line(0, 84, 132, 82.5, { w: 0.5 });
+    K.line(0, 77.5, 132, 76, { w: 0.2, dash: '2.4 1.8', passes: 1, c: C.pencil });
+    K.label(108, 80.4, 'Soi Thong Lo 5', { size: 3, c: C.ink });
+    K.dim(46, 71, 46, 83.7, '', {});
+    K.text(49, 79, 'W = ?', { c: C.red, size: 4.6, weight: 700 });
+    K.line(23, 66.5, 91, 63.5, { c: C.red, w: 0.8, passes: 2 });
+    K.text(70, 68.2, 'frontage', { c: C.red, size: 2.6 });
+    // north + scale
+    K.arrow(122, 58, 122, 47, { w: 0.35, head: 1.8 }); K.text(122, 45.5, 'N', { c: C.ink, size: 3.4, anchor: 'middle', font: "'DIN Condensed'" });
+    K.line(100, 89, 120, 89, { w: 0.4, passes: 1 }); K.line(100, 88, 100, 90, { w: 0.3, passes: 1 }); K.line(110, 88.3, 110, 89.7, { w: 0.3, passes: 1 }); K.line(120, 88, 120, 90, { w: 0.3, passes: 1 });
+    K.text(110, 92.6, '0     10     20 m', { c: C.pencil, size: 2.3, anchor: 'middle' });
+    // callout
+    K.curve([[90, 24], [104, 20], [110, 26]], { c: C.blue, w: 0.3 }); K.text(100, 30, 'how tall?', { c: C.blue, size: 3.6 });
+    K.curve([[30, 22], [20, 20], [14, 26]], { c: C.blue, w: 0.3 });
+  },
+  steps(svg) {
+    const K = kit(svg);
+    // 1 plot with cursor
+    K.poly([[4, 6], [26, 3], [29, 22], [6, 24]], { w: 0.4, fill: C.hl });
+    [[4, 6], [26, 3], [29, 22], [6, 24]].forEach(([x, y]) => K.circle(x, y, 0.8, { fill: C.ink, w: 0.2 }));
+    K.poly([[29, 22], [33, 31], [31, 30.5], [32.6, 34], [31.6, 34.4], [30, 31], [28.5, 32.5]], { w: 0.25, fill: '#fff', passes: 1 });
+    K.arrow(16, 34, 16, 41, { c: C.red, w: 0.3 });
+    // 2 zone patches
+    K.poly([[2, 46], [18, 44], [17, 60], [3, 62]], { fill: 'rgba(106,79,160,.12)', w: 0.3 }); K.text(10, 55, 'ย.10', { c: C.ink, size: 3.2, anchor: 'middle', font: 'Thonburi' });
+    K.poly([[18, 44], [31, 45], [30, 61], [17, 60]], { fill: 'rgba(45,122,76,.1)', w: 0.3 }); K.text(24, 55, 'ย.9', { c: C.pencil, size: 3, anchor: 'middle', font: 'Thonburi' });
+    K.line(0, 66, 33, 65, { w: 0.4 }); K.line(0, 70, 33, 69, { w: 0.4 }); K.text(16, 73.5, 'road W', { c: C.blue, size: 2.6, anchor: 'middle' });
+    K.arrow(16, 75, 16, 81, { c: C.red, w: 0.3 });
+    // 3 envelope
+    const I = iso(K, 17, 92, 1.45);
+    K.poly([I.P(0, 0, 0), I.P(10, 0, 0), I.P(10, 10, 0), I.P(0, 10, 0)], { c: C.pencil, w: 0.2, passes: 1, dash: '0.8 0.6' });
+    const env = { c: C.blue, lf: 'rgba(35,69,124,.06)', rf: 'rgba(35,69,124,.1)', tf: 'rgba(35,69,124,.04)', sp: 1.2 };
+    I.box(1, 1, 0, 8, 8, 4, env);
+    // sky plane slant
+    const a = I.P(1, 9, 4), b = I.P(9, 9, 4), c = I.P(9, 1, 12), d = I.P(1, 1, 12);
+    K.poly([a, b, c, d], { c: C.purple, w: 0.25, fill: 'rgba(106,79,160,.08)', dash: '1 0.7', passes: 1 });
+    K.arrow(16, 116, 16, 122, { c: C.red, w: 0.3 });
+    // 4 designs
+    const J1 = iso(K, 7, 141, 0.9), J2 = iso(K, 17, 141, 0.9), J3 = iso(K, 27, 141, 0.9);
+    J1.box(1, 1, 0, 8, 6, 4); J2.box(2, 2, 0, 6, 6, 9); J3.box(3, 3, 0, 4, 4, 14, { c: C.red, lf: '#f6d7d0', rf: '#efc4bb', tf: '#fbe6e1' });
+    K.text(7, 156, '✓', { c: C.green, size: 5, anchor: 'middle' }); K.text(17, 156, '✓', { c: C.green, size: 5, anchor: 'middle' }); K.text(27, 156, '✗', { c: C.red, size: 5, anchor: 'middle' });
+  },
+  section(svg) {
+    const K = kit(svg);
+    // scale: 2 units per metre in a 134 x 104 box; x from -16 m, z up to 48 m
+    const X = (x) => 6 + (x + 14) * 2.0, Z = (z) => 90 - z * 1.72;
+    // ground
+    K.line(X(-15), Z(0), X(45), Z(0), { w: 0.6 });
+    K.hatch([[X(-15), Z(0)], [X(45), Z(0)], [X(45), Z(0) + 3], [X(-15), Z(0) + 3]], { sp: 1.3, w: 0.13, op: 0.45 });
+    // road
+    K.poly([[X(-12), Z(0)], [X(0), Z(0)], [X(0), Z(0) + 1.2], [X(-12), Z(0) + 1.2]], { fill: '#d9d3c4', w: 0.3, passes: 1 });
+    K.label(X(-6), Z(0) + 6, 'road', { anchor: 'middle', size: 2.6 });
+    K.dim(X(-12), Z(0) + 9, X(0), Z(0) + 9, '', {}); K.text(X(-6), Z(0) + 13, 'W = 12 m', { c: C.blue, size: 2.8, anchor: 'middle' });
+    // plot
+    K.line(X(0), Z(0) - 1.5, X(0), Z(0) + 1.5, { w: 0.5, c: C.red, passes: 1 }); K.line(X(40), Z(0) - 1.5, X(40), Z(0) + 1.5, { w: 0.5, c: C.red, passes: 1 });
+    K.text(X(0), Z(0) + 6, 'plot', { c: C.red, size: 2.6, anchor: 'middle' }); K.text(X(40), Z(0) + 6, 'rear boundary', { c: C.red, size: 2.6, anchor: 'middle' });
+    // HIGH envelope under the sky plane (x 6..34)
+    const sky = (x) => 2 * (x + 12);
+    const hi = [[X(6), Z(0)], [X(6), Z(sky(6))], [X(12), Z(sky(12))], [X(34), Z(sky(12))], [X(34), Z(0)]];
+    // sky plane line, long
+    K.line(X(-12), Z(0), X(13), Z(sky(13)), { c: C.purple, w: 0.45, dash: '2 1.2' });
+    K.text(X(-4.5), Z(25), '2 : 1 sky plane', { c: C.purple, size: 2.9, rot: -60.5 });
+    K.text(X(-12.6), Z(1.2), 'far edge', { c: C.purple, size: 2.4, anchor: 'end' });
+    K.poly([[X(6), Z(0)], [X(6), Z(36)], [X(12), Z(48)], [X(34), Z(48)], [X(34), Z(0)]], { c: C.purple, w: 0.3, fill: 'rgba(106,79,160,.07)', passes: 1, dash: '1.2 0.8' });
+    // LOW envelope (green)
+    K.poly([[X(1.2), Z(0)], [X(1.2), Z(23)], [X(37), Z(23)], [X(37), Z(0)]], { c: C.green, w: 0.3, fill: 'rgba(45,122,76,.08)', passes: 1, dash: '1.2 0.8' });
+    // 23 m line
+    K.line(X(-15), Z(23), X(45), Z(23), { c: C.red, w: 0.3, dash: '2.4 1.4', passes: 1 });
+    K.text(X(39.5), Z(24.3), '23 m', { c: C.red, size: 3.2, weight: 700 }); K.text(X(39.5), Z(21), 'LOW below', { c: C.red, size: 2.2 }); K.text(X(39.5), Z(27.6), 'HIGH above', { c: C.red, size: 2.2 });
+    // tower massing
+    const tw = [[X(14), Z(0)], [X(14), Z(44)], [X(28), Z(44)], [X(28), Z(0)]];
+    K.poly(tw, { w: 0.55, fill: '#fbf7ec' });
+    for (let z = 3.2; z < 44; z += 3.2) K.line(X(14), Z(z), X(28), Z(z), { w: 0.13, passes: 1, op: 0.6 });
+    K.hatch(tw, { sp: 2.2, w: 0.12, op: 0.35, ang: 70 });
+    K.label(X(21), Z(46), 'tower', { anchor: 'middle', size: 2.7 });
+    // fire road + boundary distance
+    K.dim(X(6), Z(1.6), X(14), Z(1.6), '6 m fire road', { size: 2.1, dy: -1.2 });
+    K.dim(X(34), Z(1.6), X(40), Z(1.6), '6 m', { size: 2.1, dy: -1.2 });
+    K.arrow(X(4.5), Z(9), X(0.7), Z(1.2), { c: C.blue, w: 0.25, passes: 1, head: 1.1 }); K.text(X(4.8), Z(9.6), 'B1 road setback', { c: C.blue, size: 2.2 });
+    // envelope labels
+    K.text(X(32.5), Z(12), 'LOW', { c: C.green, size: 2.6, anchor: 'middle' }); K.text(X(32.5), Z(10), 'envelope', { c: C.green, size: 2.6, anchor: 'middle' });
+    K.text(X(23), Z(50.6), 'HIGH envelope', { c: C.purple, size: 2.6, anchor: 'middle' });
+    // code tags
+    K.label(X(-13), Z(44), 'B2 · H1 · H3 · H4 · Z1–Z4', { size: 2.4, c: C.pencil });
+  },
+  curlyArrow(svg) { const K = kit(svg); K.curve([[14, 2], [2, 6], [8, 14], [14, 20], [3, 27]], { c: C.blue, w: 0.35 }); K.arrow(5, 25, 2.6, 27.6, { c: C.blue, w: 0.35, head: 1.6, passes: 1 }); },
+  bands(svg) {
+    const K = kit(svg);
+    const X0 = 8, X1 = 48, G = 90;
+    K.line(2, G, 58, G, { w: 0.6 }); K.hatch([[2, G], [58, G], [58, G + 3], [2, G + 3]], { sp: 1.2, w: 0.12, op: 0.45 });
+    // podium 3 floors
+    const ph = 3.6;
+    K.poly([[X0, G], [X0, G - ph * 3], [X1, G - ph * 3], [X1, G]], { w: 0.5, fill: '#ece5d3' });
+    for (let k = 1; k < 3; k++) K.line(X0, G - ph * k, X1, G - ph * k, { w: 0.15, passes: 1 });
+    K.hatch([[X0, G], [X0, G - ph * 3], [X1, G - ph * 3], [X1, G]], { sp: 1.4, w: 0.12, op: 0.4 });
+    // tower 14 floors
+    const t0 = G - ph * 3, fh = 4.6;
+    K.poly([[16, t0], [16, t0 - fh * 14], [40, t0 - fh * 14], [40, t0]], { w: 0.5, fill: '#fbf7ec' });
+    for (let k = 1; k < 14; k++) K.line(16, t0 - fh * k, 40, t0 - fh * k, { w: 0.13, passes: 1, op: 0.7 });
+    // brackets + labels
+    K.line(51, G, 51, t0, { c: C.blue, w: 0.3, passes: 1 }); K.text(52.5, G - 4, 'Podium', { c: C.blue, size: 2.6 }); K.text(52.5, G - 1, 'parking · 3', { c: C.blue, size: 2 });
+    K.line(43, t0, 43, t0 - fh * 14, { c: C.blue, w: 0.3, passes: 1 }); K.text(44.5, t0 - 40, 'Tower', { c: C.blue, size: 2.8 }); K.text(44.5, t0 - 36.5, '14 floors', { c: C.blue, size: 2.1 }); K.text(44.5, t0 - 33.5, '× 3.2 m', { c: C.blue, size: 2.1 });
+    K.text(28, 8, 'a design = bands', { c: C.red, size: 3, anchor: 'middle' });
+    K.text(28, 11.6, 'of identical floors', { c: C.red, size: 2.4, anchor: 'middle' });
+    // undo arrows
+    K.curve([[4, 22], [4, 16], [9, 16]], { c: C.ink, w: 0.4 }); K.arrow(8, 16, 10, 16, { w: 0.4, head: 1.3, passes: 1 });
+  },
+  link(svg) { const K = kit(svg); K.circle(8, 11, 5.5, { w: 0.5 }); K.circle(17, 11, 5.5, { w: 0.5 }); K.line(2, 20, 24, 20, { c: C.blue, w: 0.3, passes: 1 }); },
+  cube(svg) { const K = kit(svg); const I = iso(K, 13, 8, 1.15); I.box(0, 0, 0, 10, 10, 8, { floors: 4 }); },
+  sheet(svg) {
+    const K = kit(svg); K.rect(3, 1, 20, 22, { w: 0.45, fill: '#fffdf6' });
+    for (let y = 6; y < 23; y += 3.4) K.line(3, y, 23, y, { w: 0.14, passes: 1 });
+    K.line(9, 1, 9, 23, { w: 0.14, passes: 1 }); K.line(16, 1, 16, 23, { w: 0.14, passes: 1 });
+    K.text(6, 12, '✓', { c: C.green, size: 2.6, anchor: 'middle' }); K.text(6, 15.4, '✗', { c: C.red, size: 2.6, anchor: 'middle' });
+  },
+  phone(svg) {
+    const K = kit(svg); K.poly([[2, 1], [20, 1], [20, 39], [2, 39]], { w: 0.5, fill: '#fffdf6' }); K.line(9, 36.5, 13, 36.5, { w: 0.4, passes: 1 });
+    const I = iso(K, 11, 14, 0.75); I.plot(); I.box(3, 3, 0, 4, 4, 8);
+    for (let y = 22; y < 34; y += 2.6) K.line(5, y, 17, y, { w: 0.14, passes: 1, c: C.pencil });
+  },
+  // ---------------------------------------------------------------- case studies (OSM geometry from case-data.js)
+  casePlan(svg) {
+    const key = svg.dataset.case, D = window.CASES[key], cfg = CASECFG[key];
+    const S = 132 / (cfg.span ?? 150), [cx, cy] = cfg.c;
+    const T = (p) => [66 + (p[0] - cx) * S, 37 + (p[1] - cy) * S];
+    const cid = 'clip-' + key; const cp = el(svg, 'clipPath', { id: cid }); el(cp, 'rect', { x: 0, y: 0, width: 132, height: 74 });
+    const g = el(svg, 'g', { 'clip-path': `url(#${cid})` });
+    const K = kit(g);
+    const RW = { primary: 12, primary_link: 6, secondary: 12, tertiary: 9, unclassified: 6, residential: 6, service: 4 };
+    const dpath = (r) => 'M' + r.map((p) => T(p).map((v) => v.toFixed(2)).join(' ')).join('L');
+    for (const r of D.roads) el(g, 'path', { d: dpath(r.r), fill: 'none', stroke: '#5b5850', 'stroke-width': (RW[r.hw] ?? 5) * S + 0.55, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: 0.8 });
+    for (const r of D.roads) el(g, 'path', { d: dpath(r.r), fill: 'none', stroke: '#e6dfcd', 'stroke-width': (RW[r.hw] ?? 5) * S, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    for (const r of D.roads) if (!/service/.test(r.hw)) el(g, 'path', { d: dpath(r.r), fill: 'none', stroke: C.pencil, 'stroke-width': 0.18, 'stroke-dasharray': '1.6 1.2' });
+    // neighbours
+    for (const n of D.nb) { const pts = n.r.map(T); K.poly(pts, { c: C.ink, w: 0.22, fill: '#ece5d3', passes: 1, r: 0.25 }); K.hatch(pts, { sp: 1.25, w: 0.11, op: 0.45 }); }
+    // the tower
+    const tw = D.tower.map(T);
+    K.poly(tw, { c: C.ink, w: 0.6, fill: C.hl, r: 0.3 });
+    K.hatch(tw, { sp: 0.9, w: 0.12, op: 0.35, ang: 135 });
+    // road names: one label per name, on the longest segment inside the frame
+    const best = {};
+    for (const r of D.roads) {
+      const nm = cfg.roadNames?.[r.nameEn || r.name] ?? null; if (!nm) continue;
+      for (let i = 0; i < r.r.length - 1; i++) {
+        const a = T(r.r[i]), b = T(r.r[i + 1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (m[0] < 10 || m[0] > 120 || m[1] < 5 || m[1] > 70) continue;
+        if (!best[nm] || L > best[nm].L) best[nm] = { L, m, a, b };
+      }
+    }
+    for (const nm in best) {
+      const { m, a, b } = best[nm]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      const t = K.label(m[0], m[1] + 0.9, nm, { size: 2.5, anchor: 'middle', rot: ang, c: C.ink });
+      t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#e6dfcd'); t.setAttribute('stroke-width', '0.9');
+    }
+    // named neighbours
+    for (const [nm, dx, dy, short] of cfg.nbLabels ?? []) {
+      const n = D.nb.find((q) => q.name === nm); if (!n) continue;
+      const xs = n.r.map((p) => p[0]), ys = n.r.map((p) => p[1]);
+      const p = T([(Math.min(...xs) + Math.max(...xs)) / 2 + (dx ?? 0), (Math.min(...ys) + Math.max(...ys)) / 2 + (dy ?? 0)]);
+      const t = K.text(p[0], p[1], (short ?? nm) + (n.lv ? ` · ${n.lv} lv` : ''), { c: C.ink, size: 2.3, anchor: 'middle' });
+      t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#ece5d3'); t.setAttribute('stroke-width', '0.9');
+    }
+    // gaps to the guessed boundary: ray from the outline's vertex mean, out through the face
+    const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+    const ring = D.tower;
+    const o = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+    const near = (p, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], L2 = ex * ex + ey * ey || 1; const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2)); return [a[0] + ex * u, a[1] + ey * u]; };
+    const toward = (spec) => { // closest pair between the outline and the road: [outline point, unit direction]
+      let best = null;
+      const consider = (P, Q) => { const dd = Math.hypot(Q[0] - P[0], Q[1] - P[1]); if (dd > 0.01 && (!best || dd < best.dd)) best = { dd, P, Q }; };
+      for (const r of D.roads) {
+        if (!(r.id === spec || r.name === spec || r.nameEn === spec)) continue;
+        for (let i = 0; i < r.r.length - 1; i++) {
+          for (const v of ring) consider(v, near(v, r.r[i], r.r[i + 1]));
+          for (let j = 0; j < ring.length - 1; j++) consider(near(r.r[i], ring[j], ring[j + 1]), r.r[i]);
+        }
+      }
+      if (!best) { console.warn('no road', spec); return null; }
+      return [best.P, [(best.Q[0] - best.P[0]) / best.dd, (best.Q[1] - best.P[1]) / best.dd]];
+    };
+    for (const [dir, v, off] of cfg.gaps) {
+      const tw2 = DIRS[dir] ? null : toward(dir);
+      const d = DIRS[dir] ?? tw2[1]; const sh = off ?? 0; const nrm = [-d[1], d[0]];
+      const O = [o[0] + nrm[0] * sh, o[1] + nrm[1] * sh];
+      let tmax = 0;
+      for (let i = 0; i < ring.length - 1; i++) {
+        const a = ring[i], b = ring[i + 1], ex = b[0] - a[0], ey = b[1] - a[1];
+        const den = d[0] * ey - d[1] * ex; if (Math.abs(den) < 1e-9) continue;
+        const t = ((a[0] - O[0]) * ey - (a[1] - O[1]) * ex) / den, u = ((a[0] - O[0]) * d[1] - (a[1] - O[1]) * d[0]) / den;
+        if (t > 0 && u >= 0 && u <= 1) tmax = Math.max(tmax, t);
+      }
+      const P0 = tw2 ? tw2[0] : [O[0] + d[0] * tmax, O[1] + d[1] * tmax];
+      const len = v ?? 8, P1 = [P0[0] + d[0] * len, P0[1] + d[1] * len];
+      const col = v == null ? C.pencil : v >= 6 ? C.green : C.red;
+      const a = T(P0), b = T(P1);
+      K.line(a[0], a[1], b[0], b[1], { c: col, w: 0.4, passes: 1, dash: v == null ? '0.8 0.7' : 'none' });
+      const tk = 2.6; K.line(b[0] - nrm[0] * tk, b[1] - nrm[1] * tk, b[0] + nrm[0] * tk, b[1] + nrm[1] * tk, { c: col, w: 0.55, passes: 1, dash: '0.9 0.5' });
+      const lab = v == null ? 'not tested' : `${v} m`;
+      const vert = Math.abs(d[1]) > Math.abs(d[0]);
+      const lp = vert ? [(a[0] + b[0]) / 2 + 3.2, (a[1] + b[1]) / 2 + 1] : [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 3.2];
+      const t = K.text(lp[0], lp[1], lab, { c: col, size: 3, anchor: vert ? 'start' : 'middle', weight: 700 });
+      t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#f6f1e3'); t.setAttribute('stroke-width', '1');
+    }
+    // frame, north, scale
+    const F = kit(svg);
+    F.rect(0.3, 0.3, 131.4, 73.4, { c: C.ink, w: 0.35, passes: 1, r: 0.2 });
+    el(svg, 'rect', { x: 121.5, y: 2.5, width: 7, height: 16, rx: 1.5, fill: '#f6f1e3', opacity: 0.9 });
+    F.arrow(125, 13, 125, 4.5, { w: 0.35, head: 1.6 }); F.text(125, 16.8, 'N', { c: C.ink, size: 3.2, anchor: 'middle', font: "'DIN Condensed'" });
+    const sx = 102, sy = 69.5, sl = 20 * S;
+    el(svg, 'rect', { x: sx - 1.5, y: sy - 3.6, width: sl + 3, height: 6, fill: '#f6f1e3', opacity: 0.85 });
+    F.line(sx, sy, sx + sl, sy, { w: 0.4, passes: 1 }); F.line(sx, sy - 1, sx, sy + 1, { w: 0.3, passes: 1 }); F.line(sx + sl, sy - 1, sx + sl, sy + 1, { w: 0.3, passes: 1 });
+    F.text(sx + sl / 2, sy - 1.4, '20 m', { c: C.pencil, size: 2.3, anchor: 'middle' });
+  },
+  caseSection(svg) {
+    const key = svg.dataset.case, c = CASECFG[key].sec, K = kit(svg);
+    const x0 = -c.W - 4, x1 = Math.max(c.dB, c.need) + 6, z1 = Math.max(c.H, c.H2 ?? 0) + 12;
+    const s = Math.min(50 / (x1 - x0), 56 / z1);
+    const X = (x) => 3 + (x - x0) * s, Z = (z) => 62 - z * s, sky = (x) => 2 * (c.W + x);
+    K.line(X(x0), Z(0), X(x1), Z(0), { w: 0.5 });
+    K.hatch([[X(x0), Z(0)], [X(x1), Z(0)], [X(x1), Z(0) + 1.6], [X(x0), Z(0) + 1.6]], { sp: 1.1, w: 0.12, op: 0.45 });
+    K.poly([[X(-c.W), Z(0)], [X(0), Z(0)], [X(0), Z(0) + 0.9], [X(-c.W), Z(0) + 0.9]], { fill: '#d9d3c4', w: 0.25, passes: 1 });
+    K.text(X(-c.W), Z(0) + 3.6, c.wLab, { c: C.blue, size: 2.2, anchor: 'start' });
+    // tower as one prism
+    const tw = [[X(c.dF), Z(0)], [X(c.dF), Z(c.H)], [X(c.dB), Z(c.H)], [X(c.dB), Z(0)]];
+    K.poly(tw, { w: 0.45, fill: '#fbf7ec' });
+    // the part above the plane
+    const xc = c.H / 2 - c.W;
+    if (xc > c.dF) {
+      const xe = Math.min(xc, c.dB);
+      const tri = [[X(c.dF), Z(sky(c.dF))], [X(c.dF), Z(c.H)], [X(xe), Z(c.H)]];
+      if (xc > c.dB) tri.push([X(c.dB), Z(sky(c.dB))]); else tri.push([X(xe), Z(c.H)]);
+      K.poly(tri, { fill: 'rgba(194,59,46,.07)', c: 'none', w: 0 , passes: 0 });
+      K.hatch(tri, { sp: 0.85, w: 0.14, c: C.red, op: 0.55 });
+    }
+    if (c.H2) { K.line(X(c.dF), Z(c.H2), X(c.dB), Z(c.H2), { c: C.ink, w: 0.3, dash: '1 0.7', passes: 1 }); K.text(X(c.dB) - 0.8, Z(c.H2) - 0.9, `${c.H2} m`, { c: C.ink, size: 2.2, anchor: 'end', weight: 700 }); K.text(X(c.dB) - 0.8, Z(c.H2) + 2.4, 'floors × 3.2', { c: C.pencil, size: 1.7, anchor: 'end' }); }
+    const hl = K.text(Math.min(X((c.dF + c.dB) / 2), 54 - 11), Z(c.H) - 1.2, c.hLab + (c.hLab2 ? ` (${c.hLab2})` : ''), { c: C.ink, size: 2.3, anchor: 'middle', weight: 700 });
+    hl.setAttribute('paint-order', 'stroke'); hl.setAttribute('stroke', '#f6f1e3'); hl.setAttribute('stroke-width', '0.9');
+    // sky plane
+    const zTop = z1 - 3, xTop = zTop / 2 - c.W;
+    K.line(X(-c.W), Z(0), X(xTop), Z(zTop), { c: C.purple, w: 0.45, dash: '1.8 1', passes: 1 });
+    const ang = -Math.atan2(2, 1) * 180 / Math.PI;
+    K.text(X(-c.W + 4) - 1.5, Z(8) - 0.75, '2 : 1 plane', { c: C.purple, size: 2.2, rot: ang });
+    // plane height at the front face
+    const pf = sky(c.dF);
+    K.circle(X(c.dF), Z(pf), 0.55, { c: C.purple, fill: C.purple, w: 0.2 });
+    K.text(X(c.dF) - 1, Z(pf) + 0.8, `${Math.round(pf)} m`, { c: C.purple, size: 2.4, anchor: 'end', weight: 700 });
+    // where a tower this tall would fit
+    K.line(X(c.need), Z(0), X(c.need), Z(c.H), { c: C.green, w: 0.35, dash: '1 0.8', passes: 1 });
+    K.arrow(X(c.dF), Z(0) + 5.6, X(c.need), Z(0) + 5.6, { c: C.green, w: 0.25, passes: 1, head: 1 });
+    K.text(X(c.need) + 0.6, Z(0) + 8.8, `fits from d ≥ ${c.need} m`, { c: C.green, size: 2.2, anchor: c.need > (x1 + x0) / 2 ? 'end' : 'start' });
+    K.label(X(x0), 2.4, 'Section · sky plane (B2)', { size: 2.4, c: C.pencil });
+    K.text(X(x0), 5.4, c.note ?? 'outline drawn as one prism', { c: C.pencil, size: 2 });
+  },
+  cornerLesson(svg) {
+    const K = kit(svg);
+    // Sukhumvit along the bottom, soi on the left
+    K.poly([[0, 41], [58, 41], [58, 54], [0, 54]], { fill: '#e6dfcd', w: 0.35, passes: 1 });
+    K.line(0, 47.5, 58, 47.5, { c: C.pencil, w: 0.2, dash: '2 1.4', passes: 1 });
+    K.label(40, 52.2, 'Sukhumvit ≈ 30 m', { size: 2.6, anchor: 'middle' });
+    K.poly([[4, 0], [10, 0], [10, 41], [4, 41]], { fill: '#e6dfcd', w: 0.35, passes: 1 });
+    K.label(7.6, 22, 'Soi · 6 m', { size: 2.5, anchor: 'middle', rot: -90 });
+    // plot and tower
+    const plot = [[12, 6], [50, 5], [51, 39], [12, 39]];
+    K.poly(plot, { w: 0.5, fill: C.hl });
+    K.poly([[17, 15], [33, 14.5], [33, 34], [17, 34]], { w: 0.45, fill: '#fbf7ec' }); K.hatch([[17, 15], [33, 14.5], [33, 34], [17, 34]], { sp: 1, w: 0.12, op: 0.4 });
+    // what the app picks vs what should count
+    K.line(12, 6, 12, 39, { c: C.red, w: 0.9 });
+    K.text(14, 9.5, 'before: the soi,', { c: C.red, size: 2.3 }); K.text(14, 12.4, 'nearest edge → H1 ✗', { c: C.red, size: 2.3 });
+    K.line(12, 39, 51, 39, { c: C.green, w: 0.9 });
+    K.text(35, 24, 'now: Sukhumvit', { c: C.green, size: 2.3 }); K.text(35, 27, 'if soi side', { c: C.green, size: 2.3 }); K.text(35, 30, '≤ 60 m → H1 ✓', { c: C.green, size: 2.3 });
+  },
+};
+
+// ----------------------------------------------------------------- case-study settings: view centre (m), gaps from app/NOTES.md, section numbers
+const RN = { 'Sukhumvit Road': 'Sukhumvit', 'Soi Sukhumvit 59': 'Soi 59', 'Soi Sukhumvit 41': 'Soi 41', 'Soi Sukhumvit 40': 'Soi 40', 'Soi Sukhumvit 26': 'Soi 26', 'Soi Chumbala': 'Soi Chumbala', 'Soi Sukhumvit 30/1': 'Soi 30/1' };
+const CASECFG = {
+  hyde: { c: [-6, 10], span: 175, roadNames: RN, gaps: [['Sukhumvit Road', 7.6], ['E', 8.8], ['N', 15.1], ['W', 6.5]], nbLabels: [],
+    sec: { W: 30, wLab: 'Sukhumvit ≈ 30 m', dF: 7.6, dB: 76.9, H: 144, hLab: '≈ 144 m', hLab2: '45 × 3.2 m', need: 42 } },
+  madison: { c: [-4, -4], span: 185, roadNames: RN, gaps: [['Sukhumvit Road', 9.6], ['E', 8.7], ['W', 6.4], ['N', null]], nbLabels: [['S-Metro', 0, 4]],
+    sec: { W: 30, wLab: 'Sukhumvit ≈ 30 m', dF: 9.6, dB: 92.8, H: 140, hLab: '140 m', hLab2: 'OSM height tag', need: 40 } },
+  fullerton: { c: [-4, 14], span: 165, roadNames: RN, gaps: [['W', 2.2], ['E', 15], ['N', 6.3], ['Sukhumvit Road', 28.6]], nbLabels: [],
+    sec: { W: 30, wLab: 'Sukhumvit ≈ 30 m', dF: 25.4, dB: 61.7, H: 163, hLab: '163 m', hLab2: 'OSM height tag', H2: 118, need: 51.5 } },
+  waterford: { c: [2, -10], span: 170, roadNames: RN, gaps: [['W', 3.9], ['E', 4.9], ['S', 4.4], ['N', 15.9]], nbLabels: [['G.M. Mansion', 0, 0, 'G.M. Mansion'], ['The Capital Sukhumvit 30/1', 0, 16, 'The Capital']],
+    sec: { W: 10, wLab: 'lane, if 10 m', dF: 15.9, dB: 80.3, H: 147, hLab: '≈ 147 m', hLab2: '46 × 3.2 m', need: 63.5, note: 'a hypothetical 10 m road on the north lane' } },
+};
+
+// hand-drawn rings, arrows and notes over the app screenshots (coordinates in % of the photo width)
+function drawAnnotations() {
+  document.querySelectorAll('svg.ann').forEach((svg) => {
+    const K = kit(svg);
+    for (const m of JSON.parse(svg.dataset.marks || '[]')) {
+      const c = C[m.c] ?? m.c ?? C.red;
+      if (m.t === 'ring') {
+        const pts = []; const n = 36, st = rnd() * 6.28;
+        for (let i = 0; i <= n + 4; i++) { const a = st + (i / n) * 6.283; const k = 1 + jit(0.05) + i * 0.002; pts.push([m.x + Math.cos(a) * m.rx * k, m.y + Math.sin(a) * m.ry * k]); }
+        el(svg, 'path', { d: 'M' + pts.map((q) => q.map((v) => v.toFixed(2)).join(' ')).join('L'), fill: 'none', stroke: c, 'stroke-width': m.w ?? 0.7, 'stroke-linecap': 'round', opacity: 0.92 });
+      } else if (m.t === 'arrow') {
+        K.arrow(m.x1, m.y1, m.x2, m.y2, { c, w: m.w ?? 0.6, head: 2.4, passes: 1 });
+      } else if (m.t === 'note') {
+        const t = K.text(m.x, m.y, m.s, { c, size: m.size ?? 3.6, anchor: m.anchor ?? 'start', weight: 600, rot: m.rot });
+        t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#fffdf6'); t.setAttribute('stroke-width', '1.1'); t.setAttribute('stroke-linejoin', 'round');
+      }
+    }
+  });
+}
+
+function drawMarks() {
+  document.querySelectorAll('[data-mark]').forEach((svg) => {
+    const K = kit(svg), m = svg.dataset.mark;
+    if (m === 'ok') K.curve([[2.2, 5.4], [3.4, 6.6], [4.2, 7.6], [6, 4], [8.2, 2.2]], { c: C.green, w: 0.75 });
+    else if (m === 'no') { K.line(2.5, 2.5, 7.5, 7.5, { c: C.red, w: 0.7 }); K.line(7.5, 2.5, 2.5, 7.5, { c: C.red, w: 0.7 }); }
+    else { K.circle(5, 5, 2.8, { c: C.blue, w: 0.45 }); K.text(5, 6.6, 'i', { c: C.blue, size: 4, anchor: 'middle', font: "'DIN Condensed'" }); }
+  });
+}
+
+document.querySelectorAll('[data-sketch]').forEach((svg) => SK[svg.dataset.sketch]?.(svg));
+drawIcons();
+drawMarks();
+drawAnnotations();
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
