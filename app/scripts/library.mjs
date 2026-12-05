@@ -147,9 +147,29 @@ try {
   await until(`!!document.querySelector('.design-actions input')`, 3000);
   await evaluate(`(() => { const i = document.querySelector('.design-actions input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'Renamed tower'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
   check('F rename', await until(`window.__gm.mine()[0]?.file.name === 'Renamed tower'`, 3000));
-  await click('.design-actions button', 'Delete…');
+  // delete moves it to the bin (undo-bin-rotate spec §3): Undo in the toast, Restore from the bin, Delete forever
+  const inLib = `window.__gm.library().some(e => e.id === 'my-1')`;
+  const binned = `!!window.__gm.mine().find(m => m.id === 'my-1')?.deletedAt`;
   await click('.design-actions button', 'Delete');
-  check('F delete', await until(`window.__gm.mine().length === 0 && !window.__gm.library().some(e => e.source === 'mine')`, 3000));
+  check('F delete moves it to the bin (out of the library, still stored)', await until(`${binned} && !${inLib} && window.__gm.controls.snapshot().selected === null`, 3000));
+  check('F the toast offers Undo and it brings it back', await until(`/Moved .Renamed tower. to the bin/.test(document.querySelector('.toast')?.textContent ?? '')`, 2000)
+    && await click('.toast-act', 'Undo') && await until(`!${binned} && ${inLib}`, 3000));
+  await evaluate(`window.__gm.select('my-1')`);
+  await until(`!!document.querySelector('.design-actions input')`, 3000);
+  await click('.design-actions button', 'Delete');
+  await until(binned, 3000);
+  await evaluate(`document.querySelector('details.bin').open = true`);
+  check('F the bin lists it; Restore brings it back', await until(`/Renamed tower/.test(document.querySelector('details.bin')?.textContent ?? '')`, 2000)
+    && await click('.bin-list button', 'Restore') && await until(`!${binned} && ${inLib}`, 3000));
+  await evaluate(`window.__gm.select('my-1')`);
+  await until(`!!document.querySelector('.design-actions input')`, 3000);
+  await click('.design-actions button', 'Delete');
+  await until(binned, 3000);
+  await evaluate(`document.querySelector('details.bin').open = true`);
+  await click('.bin-list button', 'Delete forever');
+  check('F "Delete forever" asks in place', await until(`/can't be undone/.test(document.querySelector('.bin-ask')?.textContent ?? '')`, 2000));
+  await click('.bin-ask button', 'Delete');
+  check('F delete forever removes it', await until(`window.__gm.mine().length === 0 && !document.querySelector('details.bin')`, 3000));
 
   // ---- G. W = 6: no tower passes, the second card is a low-rise alternative with the H1 reason
   await go('?onboarding=0');

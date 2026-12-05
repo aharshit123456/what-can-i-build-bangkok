@@ -258,3 +258,15 @@ details.dparams summary { cursor: pointer; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 .undo-btns { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
 .undo-btns button { font-size: 15px; line-height: 1; padding: 3px 8px; }
+/* ---- bin for deleted designs (undo-bin-rotate spec §3) */
+.bin { margin: 8px 0; font-size: 12.5px; }
+.bin summary { cursor: pointer; font-weight: 700; color: #4a5563; }
+.bin summary .hint { font-weight: 400; margin-left: 6px; }
+.bin-list { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+.bin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 6px; border: 1px solid #eef0f3; border-radius: 6px; }
+.bin-name { font-weight: 700; }
+.bin-when { color: #6b7480; font-size: 11.5px; }
+.bin-acts { margin-left: auto; display: inline-flex; gap: 4px; }
+.bin button { font-size: 12px; }
+.bin .danger { color: #a0101c; border-color: #f3bcc0; }
+.bin-ask { margin-left: auto; color: #7f1d1d; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }

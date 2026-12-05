@@ -312,6 +312,16 @@ Rendering and UI only. The engine's rule logic and results are unchanged: all 46
 - **Feedback:** a toast ("Undid: move corner"), not the message area under the header: the bin needs the same toast with an Undo action.
 - **Browser check** (`scripts/library.mjs` L): drag a corner = one "Move corner" step; Cmd+Z restores the exact ring; the restore adds no step; Shift+Cmd+Z redoes; reset is one step and the panel ↶ undoes it; road width typed 7 → 9 → 14 is one step "Road width 12 → 14 m".
 
+## Bin for deleted designs (2026-12-05, undo-bin-rotate spec §3)
+
+- **Storage:** one optional field on `MyDesign`, `deletedAt` (ISO time; set = in the bin). The key stays `bkk-designs-v1` and old data loads unchanged, so there is no migration.
+- **Pure functions** in `design/mine.ts`, all tested: `trashDesign`, `untrashDesign`, `deleteForever` (only for a design in the bin), `emptyBin`, `purgeBin` (more than 30 days in the bin; runs on load).
+- **Designs in the bin are left out** of the library, gallery, ranking, compare and share links, so `sel=my-3` for a binned design gives the usual "not found". Their ids stay taken (`nextId` counts them), so a restore never clashes with a newer design.
+- **UI:** Delete is one click: the design goes to the bin and a toast says "Moved ‘X’ to the bin. Undo" for 8 s. The old in-place "Delete?" confirmation is gone. The bin lists only this plot's designs, newest first. *Delete forever* and *Empty bin* ask in place ("This can't be undone.").
+  - *Empty bin* empties this plot's bin only (the bin shows only this plot), so it doesn't use `emptyBin`, which empties every plot's.
+- **Not undone by Cmd+Z** (spec decision): Cmd+Z stays with the plot and settings. Deletion is undone through the toast and the bin.
+- **Browser check** (`scripts/library.mjs` F): delete → in the bin and out of the library → toast Undo → back; delete → Restore from the bin → back; delete → Delete forever asks in place → gone.
+
 ## Rule registry and rule guide (2026-12-05, spec `docs/superpowers/specs/2026-12-05-rule-registry-guide-jurisdictions-design.md`, Part A)
 
 ### Registries

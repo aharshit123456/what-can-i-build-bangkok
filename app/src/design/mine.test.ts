@@ -10,7 +10,7 @@ import { runPresets, bandsFromFloors } from './presets';
 import { toBandSpecs } from './bands';
 import { fromLocalBands } from './convert';
 import { validateDesignFile } from './format';
-import { evaluateFile, plotHashOf, loadAll, saveAll, nextId, MINE_KEY } from './mine';
+import { evaluateFile, plotHashOf, loadAll, saveAll, nextId, MINE_KEY, trashDesign, untrashDesign, deleteForever, emptyBin, purgeBin, inBin, type MyDesign } from './mine';
 
 const frame = new LocalFrame([100.5785, 13.7242]);
 const plot = DEFAULT_PLOT.map((p) => frame.toLocal(p));
@@ -58,5 +58,44 @@ describe('my designs store', () => {
     expect(saveAll([{ id: 'my-1', plot: 'x', file: file as never, added: '' }], st)).toBe(true);
     expect(loadAll(st).map((d) => d.id)).toEqual(['my-1']);
     expect(nextId(loadAll(st))).toBe('my-2');
+  });
+});
+
+describe('the bin', () => {
+  const file = { format: 'bkk-design', version: 1, name: 'x', source: 'editor', crs: 'EPSG:4326', anchor: null, plot: null, basementParking: 'auto',
+    bands: [{ name: 'a', outline: [[100.5785, 13.7242], [100.5786, 13.7242], [100.5786, 13.7243]], z0: 0, floors: 2, floorHeight: 3, use: 'residential' }] } as never;
+  const mk = (id: string, plot = 'p'): MyDesign => ({ id, plot, file, added: '2026-12-01T00:00:00Z' });
+  const t0 = new Date('2026-12-05T12:00:00Z');
+
+  it('trash, untrash, delete forever, empty bin', () => {
+    let all = [mk('my-1'), mk('my-2'), mk('my-3')];
+    all = trashDesign(all, 'my-2', t0);
+    expect(all.filter(inBin).map((d) => d.id)).toEqual(['my-2']);
+    expect(all[1].deletedAt).toBe(t0.toISOString());
+    expect(trashDesign(all, 'my-2', new Date())[1].deletedAt).toBe(t0.toISOString()); // a second delete keeps the first time
+    const back = untrashDesign(all, 'my-2');
+    expect(back[1]).toEqual(mk('my-2'));
+    expect('deletedAt' in back[1]).toBe(false);
+    expect(deleteForever(all, 'my-1')).toEqual(all); // not in the bin: kept
+    expect(deleteForever(all, 'my-2').map((d) => d.id)).toEqual(['my-1', 'my-3']);
+    all = trashDesign(all, 'my-3', t0);
+    expect(emptyBin(all).map((d) => d.id)).toEqual(['my-1']);
+    // the id of a design in the bin stays taken, so a restore never clashes
+    expect(nextId(all)).toBe('my-4');
+  });
+
+  it('purges after 30 days', () => {
+    const all = [trashDesign([mk('my-1')], 'my-1', new Date('2026-11-01T00:00:00Z'))[0], trashDesign([mk('my-2')], 'my-2', new Date('2026-11-20T00:00:00Z'))[0], mk('my-3')];
+    expect(purgeBin(all, t0).map((d) => d.id)).toEqual(['my-2', 'my-3']);
+    const kept = [mk('my-3')];
+    expect(purgeBin(kept, t0)).toBe(kept);
+  });
+
+  it('old data without deletedAt loads unchanged and is not in the bin', () => {
+    const mem = new Map<string, string>([[MINE_KEY, JSON.stringify([mk('my-1')])]]);
+    const st = { getItem: (k: string) => mem.get(k) ?? null };
+    const all = loadAll(st);
+    expect(all).toEqual([mk('my-1')]);
+    expect(all.filter(inBin)).toEqual([]);
   });
 });

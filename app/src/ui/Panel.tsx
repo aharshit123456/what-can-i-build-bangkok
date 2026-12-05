@@ -67,6 +67,8 @@ interface Props {
   onDownloadDesign: (id: string) => void;
   onRenameMine: (id: string, name: string) => void;
   onDeleteMine: (id: string) => void;
+  /** deleted designs of this plot (the bin) */
+  binSlot?: ReactNode;
   onOpenGuide: () => void;
   /** open the guided editor on a copy of a design (a design of yours: on the design itself), or blank */
   onEdit: (id: string | null) => void;
@@ -288,6 +290,7 @@ export function Panel(p: Props) {
               {sel && !pinnedIds.includes(sel.id) && <div className="sel-card">{card(sel)}</div>}
               {sel?.view && cmp?.view && <CompareDiff a={sel.view} b={cmp.view} onClose={() => p.onCompare(null)} />}
               <LibraryList entries={p.library} selected={p.selected} compare={p.compare} onSelect={p.onSelect} onCompare={p.onCompare} />
+              {p.binSlot}
             </>
           );
         })()}
@@ -392,7 +395,6 @@ function DesignStrip({ a, b, selected, onSelect }: { a: DesignView | null; b: De
 /** Download (any design); rename and delete (my designs). */
 function DesignActions({ e, p }: { e: LibEntry; p: Props }) {
   const [name, setName] = useState(e.name);
-  const [confirm, setConfirm] = useState(false);
   return (
     <div className="design-actions">
       <button className="edit-copy" onClick={() => p.onEdit(e.id)} title="Open the guided editor: change the bands, see every check live, apply fixes">✎ {e.source === 'mine' ? 'Edit' : 'Edit a copy'}</button>
@@ -400,9 +402,7 @@ function DesignActions({ e, p }: { e: LibEntry; p: Props }) {
       {e.source === 'mine' && (
         <>
           <input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => p.onRenameMine(e.id, name)} onKeyDown={(ev) => { if (ev.key === 'Enter') p.onRenameMine(e.id, name); }} aria-label="Design name" />
-          {confirm
-            ? <><span>Delete “{e.name}”?</span><button onClick={() => p.onDeleteMine(e.id)}>Delete</button><button onClick={() => setConfirm(false)}>Keep</button></>
-            : <button onClick={() => setConfirm(true)}>Delete…</button>}
+          <button onClick={() => p.onDeleteMine(e.id)} title="Moves it to the bin: Undo in the message, or Restore from the bin">Delete</button>
         </>
       )}
     </div>

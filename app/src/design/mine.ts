@@ -16,6 +16,8 @@ export interface MyDesign {
   plot: string;
   file: DesignFile;
   added: string;
+  /** ISO time it was deleted: set = in the bin (undo-bin-rotate spec §3) */
+  deletedAt?: string;
 }
 
 /**
@@ -80,4 +82,24 @@ export function evaluateFile(site: SiteResult, frame: LocalFrame, id: string, fi
   if (file.use && file.use !== site.options.use) notes.push(`The file is for ${USES[file.use].label.toLowerCase()}; it is checked as ${USES[site.options.use].label.toLowerCase()}, the building type selected now.`);
   if (file.notes) notes.push(file.notes);
   return { d, note: notes.join(' ') };
+}
+
+// ---------------------------------------------------------------------------------------------------- the bin (spec §3)
+
+export const BIN_DAYS = 30;
+export const inBin = (d: MyDesign) => !!d.deletedAt;
+export const trashDesign = (all: MyDesign[], id: string, now = new Date()): MyDesign[] => all.map((d) => (d.id === id && !d.deletedAt ? { ...d, deletedAt: now.toISOString() } : d));
+export const untrashDesign = (all: MyDesign[], id: string): MyDesign[] => all.map((d) => {
+  if (d.id !== id || !d.deletedAt) return d;
+  const { deletedAt: _x, ...rest } = d;
+  return rest;
+});
+/** only a design that is in the bin can be deleted for good */
+export const deleteForever = (all: MyDesign[], id: string): MyDesign[] => all.filter((d) => !(d.id === id && d.deletedAt));
+export const emptyBin = (all: MyDesign[]): MyDesign[] => all.filter((d) => !d.deletedAt);
+/** drop designs that have been in the bin for more than 30 days (run on load) */
+export function purgeBin(all: MyDesign[], now = new Date()): MyDesign[] {
+  const cut = now.getTime() - BIN_DAYS * 864e5;
+  const out = all.filter((d) => !d.deletedAt || !(Date.parse(d.deletedAt) < cut));
+  return out.length === all.length ? all : out;
 }

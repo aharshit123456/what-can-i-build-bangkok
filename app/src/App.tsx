@@ -11,7 +11,8 @@ import { routeKey } from './history/routeKey';
 import { Toast, useToast } from './ui/Toast';
 import { USES } from './rules/uses';
 import { runPresetsSliced, bandsFromFloors, type PresetResult } from './design/presets';
-import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, type MyDesign } from './design/mine';
+import { loadAll, saveAll, nextId, plotHashOf, evaluateFile, inBin, purgeBin, trashDesign, untrashDesign, deleteForever, type MyDesign } from './design/mine';
+import { Bin } from './ui/Bin';
 import { validateDesignFile, designFileName, type DesignFile } from './design/format';
 import { fromLocalBands, lngLatOf, toLocalBands } from './design/convert';
 import { Editor } from './editor/Editor';
@@ -97,7 +98,7 @@ export default function App() {
   const [showLabels, setShowLabels] = useState(true);
   const [selected, setSelected] = useState<DesignId | null>(URL0.sel);
   const [compare, setCompare] = useState<DesignId | null>(null);
-  const [mine, setMine] = useState<MyDesign[]>(() => loadAll());
+  const [mine, setMine] = useState<MyDesign[]>(() => purgeBin(loadAll())); // designs 30 days in the bin go on load
   const [designMsg, setDesignMsg] = useState<DesignMsg | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [guide, setGuide] = useState<GuideState>({ open: false, entry: null, tab: 'concepts', nonce: 0 });
@@ -215,7 +216,7 @@ export default function App() {
   const plotHash = useMemo(() => plotHashOf(plot), [plot]);
   const mineChecked = useMemo(() => {
     if (!site) return [];
-    return mine.filter((m) => m.plot === plotHash).map((m) => {
+    return mine.filter((m) => m.plot === plotHash && !inBin(m)).map((m) => {
       try { const { d, note } = evaluateFile(site, frame, m.id, m.file, dp.unitSize); return { m, d: d as DesignResult | null, note, error: undefined as string | undefined }; }
       catch (e) { console.error(e); return { m, d: null, note: '', error: `could not be checked: ${(e as Error).message ?? e}` }; }
     });
@@ -368,11 +369,15 @@ export default function App() {
     const n = name.trim().slice(0, 120);
     if (n) setMine((all) => all.map((m) => (m.id === id ? { ...m, file: { ...m.file, name: n } } : m)));
   }, []);
+  // delete = move to the bin (undo-bin-rotate spec §3): a toast offers Undo; the bin restores it
   const deleteMine = useCallback((id: string) => {
-    setMine((all) => all.filter((m) => m.id !== id));
+    const name = mine.find((m) => m.id === id)?.file.name ?? 'the design';
+    setMine((all) => trashDesign(all, id));
     setSelected((s) => (s === id ? null : s));
     setCompare((c) => (c === id ? null : c));
-  }, []);
+    toast.show(`Moved “${name}” to the bin.`, { label: 'Undo', run: () => setMine((all) => untrashDesign(all, id)) });
+  }, [mine, toast]);
+  const binItems = useMemo(() => mine.filter((m) => inBin(m) && m.plot === plotHash).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!)), [mine, plotHash]);
 
   // ---- guided editor: open, start from, import, save, close; the selected band's outline is edited on the map
   const editDesignFor = useCallback((id: string): EditDesign | null => {
@@ -662,6 +667,8 @@ export default function App() {
         onDownloadDesign={downloadDesign}
         onRenameMine={renameMine}
         onDeleteMine={deleteMine}
+        binSlot={<Bin items={binItems} onRestore={(id) => { setMine((all) => untrashDesign(all, id)); toast.show(`Restored “${mine.find((m) => m.id === id)?.file.name ?? 'design'}”.`); }}
+          onDeleteForever={(id) => setMine((all) => deleteForever(all, id))} onEmpty={() => setMine((all) => all.filter((m) => !(inBin(m) && m.plot === plotHash)))} />}
         onOpenGallery={() => setGalleryOpen(true)}
         dp={dp}
         onDp={setDp}
