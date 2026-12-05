@@ -10,6 +10,11 @@ Work in the tool should never be lost by accident, and the editor should be able
 1. **Undo/redo for the plot and settings** in the main view (dragging corners, reset, draw new, import, road width, frontage, building type, design parameters). Inside the editor, Cmd+Z keeps undoing design edits, as it does now.
 2. **A bin for deleted designs:** deleting a design from *My designs* is no longer permanent. A toast offers Undo, and the bin can restore it.
 3. **A rotate tool (R key)** in the editor, for one band (a component: podium, tower, shops) or the whole building.
+4. **Four gap fixes** from the use-case review (`research/06-use-cases-and-edge-cases.md` Part 3), in §10:
+   - a warning when a share link points at a design saved only in this browser;
+   - showing designs saved for an earlier shape of the plot;
+   - a clearer prompt when tower feasibility rests on an estimated road width;
+   - a plain message when the browser has no WebGL.
 
 ## Decisions (from the user)
 
@@ -274,15 +279,18 @@ rotating → Esc / right-click → idle
 
 ## 7. Priorities and cut lines
 
-Time at writing: 2026-12-05 about 12:00 UTC. All three items are P0. Work in this order, and commit after each:
+Time at writing: 2026-12-05 about 12:00 UTC. All items are P0. (By 12:30 UTC items 1 and 2 were already built, ahead of these dates.) Work in this order, and commit after each:
 
 | # | Scope | Estimate | Done by (UTC) |
 |---|---|---|---|
 | 1 | §1 generic history; §2 undo/redo for the plot and settings, with buttons and keyboard routing | 3–4 h | 2026-12-06 06:00 |
 | 2 | §3 bin, toast with Undo | ~1 h | 2026-12-06 07:30 |
 | 3 | §4 rotate: selection, ±90° buttons, typed angle, then R with mouse and Shift snap | 2–3 h | 2026-12-06 11:00 |
+| 4 | §10.1 local-design link warning; §10.3 road-width prompt | ~45 min | straight after item 3 |
+| 5 | §10.4 no-WebGL message; §10.2 designs for an earlier plot shape | ~1.5 h | after item 4; everything by 2026-12-06 12:00 |
 
 - **Cut line:** if item 3 runs late, ship the ±90° buttons and the typed angle (both through the same `rotateBands`), and drop the R-and-mouse mode.
+- The gap fixes are small and independent. If time is short, do them in the order 10.1, 10.3, 10.4, 10.2; each is worth more to a reviewer than the R-and-mouse part of rotate.
 - **Stop all feature work by 2026-12-06 12:00 UTC.** The rest of the day is for tests, the deploy and the write-up.
 
 ## 8. Tests (write them; run only when the user allows)
@@ -336,6 +344,17 @@ Time at writing: 2026-12-05 about 12:00 UTC. All three items are P0. Work in thi
 
 **The existing editor tests** keep passing after the move to `history.ts`.
 
+**Gap fixes (§10)**
+
+- `share.test.ts`: `isLocalOnly(sel)` is true for `my-3` and false for preset ids.
+- `design/mine.test.ts`: `nearbyDesigns` finds a design whose plot centroid is 25 m away and leaves out one 200 m away; skips the bin and the current plot; `refileDesign` changes only `plot`.
+- `ui/roadPrompt.test.ts`: the prompt appears for an estimated W with an H1 road failure; it doesn't for a user-typed W; the "passes only if" variant appears for an estimated W ≥ 10 m when the tower passes.
+- `map/webgl.test.ts`: `hasWebGL` with a stub canvas that returns null → false.
+- `scripts/breakit.mjs`:
+  - select a saved design, press Copy link: the warning shows;
+  - save a design, move a corner 30 m: the "earlier shape" line shows, and Move to this plot works;
+  - launch Chrome with `--disable-webgl`: the message shows and the panel still works.
+
 **New `scripts/breakit.mjs` scenarios**
 
 - drag a corner, undo, redo: check the plot and its area;
@@ -343,7 +362,60 @@ Time at writing: 2026-12-05 about 12:00 UTC. All three items are P0. Work in thi
 - delete a design, then Undo from the toast; delete again, then Restore from the bin;
 - in the editor, select the tower, press R, type 90, press Enter: the outline has turned and the checklist re-ran; Cmd+Z puts it back.
 
-## 9. Documentation to update
+## 10. Gap fixes from the use-case review
+
+Source: `research/06-use-cases-and-edge-cases.md`, Part 3, gaps 1–4.
+
+### 10.1 A share link to a design saved only in this browser
+
+*My designs* live in the sender's `localStorage`. A link with `sel=my-3` opens "not found" for anyone else, and the sender isn't told.
+
+- **When:** *Copy link* is pressed while the selection or the compare pick is one of *My designs* (`my-<n>`).
+- **What:**
+  - Copy the link as usual.
+  - Show the toast (§3.3): "Link copied. ‘Courtyard’ is saved only in this browser: the link opens the plot and settings, not this design. To share the design, send its file. [Download design]". The action downloads the `.bkk-design.json` through the existing `downloadDesign`.
+  - The toast stays 12 s, longer than the usual 8 s.
+- **Copy link tooltip:** gains "Your own designs aren't in the link: download them to share."
+- **Recipient side:** when a link's `sel` is `my-<n>` and it isn't in this browser, replace the generic "not found" with: "This link points at a design saved in someone else's browser. Ask them for the design file and import it (Import → Design)."
+- Pure helper in `share.ts`: `isLocalOnly(sel: string): boolean`.
+- **Out of scope:** putting the design itself into the link (compressed bands in the URL). That's a later improvement.
+
+### 10.2 Designs saved for an earlier shape of the plot
+
+*My designs* are filed by `plotHashOf(plot)` (centroid to about 10 m and area to about 20 m²). After a small plot edit, designs saved for the old shape drop out of the list. They are still stored, and undo brings them back, but nothing says so.
+
+- **Pure function** in `design/mine.ts`, with the hash parsed back into its centroid and area:
+  ```ts
+  nearbyDesigns(all: MyDesign[], plotHash: string, maxDistM = 50): MyDesign[]
+  ```
+  It returns designs that aren't in the bin, are not filed under `plotHash`, and whose plot centroid is within `maxDistM` of the current one.
+- **UI:** at the end of *My designs*, when the list is non-empty, show "2 designs are saved for an earlier shape of this plot. [Show]". Show expands a list, and each row has:
+  - **Check on this plot:** files the design under the current plot (`refileDesign(all, id, plotHash)`, which changes only `plot`), with the toast "Moved ‘X’ to this plot. Undo". Its bands are in lng/lat, so they check correctly on the new shape. Anything outside the plot fails G1, and the editor's "Clip" fix applies.
+  - **Open its plot:** loads the design's own plot from its file (`file.plot`), as one work-history step, "Load plot of ‘X’", so Cmd+Z returns. If the file has no plot, this button is hidden.
+- The bin (§3) keeps showing only the current plot's designs.
+
+### 10.3 Tower feasibility on an estimated road width
+
+H1 (a high-rise needs a road of at least 10 m) often decides whether a tower is possible, and an untagged soi is estimated (for example 6 m from its class). The panel says "estimated", but the high-rise card doesn't link the two.
+
+- **When** the road width is not typed by the user (`wIsUser` false):
+  - and the high-rise card fails H1 on road width, the card adds a line: "The road width is estimated (6 m, from the road class). A tower needs at least 10 m. Measure the right-of-way, then [Enter the road width]";
+  - and W ≥ 10 m and the best tower passes, the card adds: "This tower passes only if the estimated 12 m road width is right. [Enter the road width]".
+- The button scrolls to the road-width field and focuses it. It's a normal input, so a typed value is one undo step ("Road width 6 → 12 m").
+- No new rule logic: the condition uses the existing H1 row (its failing reason is the road width) and `wIsUser`. Put it in a pure helper, `roadPrompt(view, W, wIsUser, estimateDetail)`, so it can be tested.
+
+### 10.4 No WebGL, or a lost WebGL context
+
+Without WebGL the map is blank, with no message. If the graphics context is lost (driver reset, GPU memory pressure), the 3D view stops silently.
+
+- **On start:** in `MapView`, before creating the map, test `canvas.getContext('webgl2') || canvas.getContext('webgl')` with a throwaway canvas.
+  - If neither works, don't create the map. Show a message in the map area: "This browser can't show the 3D map (WebGL is turned off or not supported). The rules, numbers and checklists on the right still work. Try another browser, or turn on hardware acceleration."
+  - The panel works as usual: the site is computed from the plot without the map, and the default plot or a plot from a link still loads.
+- **During use:** listen for `webglcontextlost` on the map canvas. Show over the map: "The 3D view stopped (the graphics card reset it). [Reload the view]". The button calls `location.reload()`; the URL holds the state, so nothing is lost except the undo history.
+- Pure helper `hasWebGL(doc = document): boolean` in `map/webgl.ts`.
+
+## 11. Documentation to update
 
 - `README.md` Features: undo/redo for the plot and settings, the bin for deleted designs, and the rotate tool (R) in the editor.
-- `app/NOTES.md`: the `deletedAt` field and the 30-day purge; the decision to leave out design versions and drafts, and why (deadline scope).
+- `README.md` (limits): plots with holes and several parcels together aren't supported; your own designs aren't in share links (send the file).
+- `app/NOTES.md`: the `deletedAt` field and the 30-day purge; the gap fixes of §10; the decision to leave out design versions and drafts, and why (deadline scope).
